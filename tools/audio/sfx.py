@@ -41,11 +41,34 @@ def clean(audio, sr, seconds):
     return mono / (np.abs(mono).max() + 1e-9) * 0.89
 
 
+def loudness(path):
+    """integrated loudness in LUFS, measured by ffmpeg"""
+    run = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128", "-f", "null", "-"],
+                         capture_output=True, text=True)
+    found = [line.split()[1] for line in run.stderr.splitlines() if line.strip().startswith("I:")]
+    value = float(found[-1]) if found else -70.0
+    return value if value > -69 else None
+
+
 def finish(raw, out, level):
-    """Vorbis at the cue's loudness"""
-    af = f"loudnorm=I={level - 6}:TP=-1:LRA=7,aresample=44100"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af", af, "-ac", "1",
-                    "-c:a", "libvorbis", "-q:a", "6", str(out)], check=True)
+    """Vorbis at the cue's loudness. Short, loud sounds get a compressor and a limiter; the gain is
+    corrected by measuring the result, up to four times."""
+    target = level - 6
+    peak = 20 * np.log10(np.abs(sf.read(raw)[0]).max() + 1e-9)
+    room = -1 - peak
+    gain = target - (loudness(raw) or target - 6)
+    for _ in range(4):
+        # At most 12 dB above what the peak allows.
+        gain = min(gain, room + 12)
+        squeeze = "acompressor=threshold=0.3:ratio=3:attack=5:release=90," if gain > room + 2 else ""
+        af = (f"volume={gain:.2f}dB,{squeeze}alimiter=limit=0.71:attack=1:release=60:level=disabled,"
+              "aresample=44100")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af", af, "-ac", "1",
+                        "-c:a", "libvorbis", "-q:a", "6", str(out)], check=True)
+        miss = target - (loudness(out) or target)
+        if abs(miss) < 0.7 or gain >= room + 12:
+            break
+        gain += miss
 
 
 def main():
@@ -91,9 +114,14 @@ def main():
         picks = cue.get("pick")
         if picks is None:
             continue
-        picks = picks if isinstance(picks, list) else [picks]
+        versions = isinstance(picks, list)
+        picks = picks if versions else [picks]
+        # Versions left over from an earlier, longer list would still be played.
+        for old in OUT.glob(f"{name}_*.ogg"):
+            if versions and old.stem.removeprefix(f"{name}_").isdigit():
+                old.unlink()
         for i, number in enumerate(picks):
-            target = f"{name}_{i}.ogg" if len(picks) > 1 else f"{name}.ogg"
+            target = f"{name}_{i}.ogg" if versions else f"{name}.ogg"
             finish(files[int(number) - 1], OUT / target, float(cue["level"]))
             print(f"{target} from take {number}")
     print(f"{sum(len(j[3]) for j in jobs)} takes in art/audio/sfx/")

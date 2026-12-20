@@ -1,0 +1,674 @@
+{
+ "hit_heavy-e594593d3b-1.wav": {
+  "cue": "hit_heavy",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a massive punch into a body, bone-crunching impact, deep low thump, armour rattles, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2,
+  "take": 1,
+  "seconds": 1.3
+ },
+ "hit_heavy-e594593d3b-2.wav": {
+  "cue": "hit_heavy",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a massive punch into a body, bone-crunching impact, deep low thump, armour rattles, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1002,
+  "take": 2,
+  "seconds": 1.3
+ },
+ "hit_heavy-e594593d3b-3.wav": {
+  "cue": "hit_heavy",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a massive punch into a body, bone-crunching impact, deep low thump, armour rattles, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2002,
+  "take": 3,
+  "seconds": 1.3
+ },
+ "hit_heavy-e594593d3b-4.wav": {
+  "cue": "hit_heavy",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a massive punch into a body, bone-crunching impact, deep low thump, armour rattles, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3002,
+  "take": 4,
+  "seconds": 1.3
+ },
+ "hit_light-de9746fc91-1.wav": {
+  "cue": "hit_light",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a fist punching a body, leather armour, short tight thud, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1,
+  "take": 1,
+  "seconds": 0.9
+ },
+ "hit_light-de9746fc91-2.wav": {
+  "cue": "hit_light",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a fist punching a body, leather armour, short tight thud, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1001,
+  "take": 2,
+  "seconds": 0.9
+ },
+ "hit_light-de9746fc91-3.wav": {
+  "cue": "hit_light",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a fist punching a body, leather armour, short tight thud, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2001,
+  "take": 3,
+  "seconds": 0.9
+ },
+ "hit_light-de9746fc91-4.wav": {
+  "cue": "hit_light",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a fist punching a body, leather armour, short tight thud, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3001,
+  "take": 4,
+  "seconds": 0.9
+ },
+ "swing-26271d45c6-1.wav": {
+  "cue": "swing",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a fast fist whooshing through the air, short swish, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3,
+  "take": 1,
+  "seconds": 0.7
+ },
+ "swing-26271d45c6-2.wav": {
+  "cue": "swing",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a fast fist whooshing through the air, short swish, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1003,
+  "take": 2,
+  "seconds": 0.7
+ },
+ "swing-26271d45c6-3.wav": {
+  "cue": "swing",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a fast fist whooshing through the air, short swish, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2003,
+  "take": 3,
+  "seconds": 0.7
+ },
+ "swing-26271d45c6-4.wav": {
+  "cue": "swing",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a fast fist whooshing through the air, short swish, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3003,
+  "take": 4,
+  "seconds": 0.7
+ },
+ "blade-b3fbb81562-1.wav": {
+  "cue": "blade",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a sword slash cutting flesh, sharp metallic swish and a wet slice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 4,
+  "take": 1,
+  "seconds": 1.0
+ },
+ "blade-b3fbb81562-2.wav": {
+  "cue": "blade",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a sword slash cutting flesh, sharp metallic swish and a wet slice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1004,
+  "take": 2,
+  "seconds": 1.0
+ },
+ "blade-b3fbb81562-3.wav": {
+  "cue": "blade",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a sword slash cutting flesh, sharp metallic swish and a wet slice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2004,
+  "take": 3,
+  "seconds": 1.0
+ },
+ "blade-b3fbb81562-4.wav": {
+  "cue": "blade",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a sword slash cutting flesh, sharp metallic swish and a wet slice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3004,
+  "take": 4,
+  "seconds": 1.0
+ },
+ "block-a515c40c83-1.wav": {
+  "cue": "block",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a sword striking a steel shield, sharp metal clang, short, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 5,
+  "take": 1,
+  "seconds": 1.0
+ },
+ "block-a515c40c83-2.wav": {
+  "cue": "block",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a sword striking a steel shield, sharp metal clang, short, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1005,
+  "take": 2,
+  "seconds": 1.0
+ },
+ "block-a515c40c83-3.wav": {
+  "cue": "block",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a sword striking a steel shield, sharp metal clang, short, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2005,
+  "take": 3,
+  "seconds": 1.0
+ },
+ "block-a515c40c83-4.wav": {
+  "cue": "block",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a sword striking a steel shield, sharp metal clang, short, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3005,
+  "take": 4,
+  "seconds": 1.0
+ },
+ "parry-b1fb9ff433-1.wav": {
+  "cue": "parry",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "two swords clash and scrape, bright ringing metal, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 6,
+  "take": 1,
+  "seconds": 1.4
+ },
+ "parry-b1fb9ff433-2.wav": {
+  "cue": "parry",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "two swords clash and scrape, bright ringing metal, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1006,
+  "take": 2,
+  "seconds": 1.4
+ },
+ "parry-b1fb9ff433-3.wav": {
+  "cue": "parry",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "two swords clash and scrape, bright ringing metal, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2006,
+  "take": 3,
+  "seconds": 1.4
+ },
+ "parry-b1fb9ff433-4.wav": {
+  "cue": "parry",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "two swords clash and scrape, bright ringing metal, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3006,
+  "take": 4,
+  "seconds": 1.4
+ },
+ "grab-53be2a1bdb-1.wav": {
+  "cue": "grab",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a rough grab of heavy leather armour and cloth, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 7,
+  "take": 1,
+  "seconds": 0.8
+ },
+ "grab-53be2a1bdb-2.wav": {
+  "cue": "grab",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a rough grab of heavy leather armour and cloth, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1007,
+  "take": 2,
+  "seconds": 0.8
+ },
+ "grab-53be2a1bdb-3.wav": {
+  "cue": "grab",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a rough grab of heavy leather armour and cloth, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2007,
+  "take": 3,
+  "seconds": 0.8
+ },
+ "grab-53be2a1bdb-4.wav": {
+  "cue": "grab",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a rough grab of heavy leather armour and cloth, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3007,
+  "take": 4,
+  "seconds": 0.8
+ },
+ "step-6fc6583b8b-1.wav": {
+  "cue": "step",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "one heavy armoured footstep on a stone floor, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 8,
+  "take": 1,
+  "seconds": 0.6
+ },
+ "step-6fc6583b8b-2.wav": {
+  "cue": "step",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "one heavy armoured footstep on a stone floor, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1008,
+  "take": 2,
+  "seconds": 0.6
+ },
+ "step-6fc6583b8b-3.wav": {
+  "cue": "step",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "one heavy armoured footstep on a stone floor, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2008,
+  "take": 3,
+  "seconds": 0.6
+ },
+ "step-6fc6583b8b-4.wav": {
+  "cue": "step",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "one heavy armoured footstep on a stone floor, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3008,
+  "take": 4,
+  "seconds": 0.6
+ },
+ "crash-58216564eb-1.wav": {
+  "cue": "crash",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a heavy body slams onto a stone floor, thud and rattling armour, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 9,
+  "take": 1,
+  "seconds": 1.4
+ },
+ "crash-58216564eb-2.wav": {
+  "cue": "crash",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a heavy body slams onto a stone floor, thud and rattling armour, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1009,
+  "take": 2,
+  "seconds": 1.4
+ },
+ "crash-58216564eb-3.wav": {
+  "cue": "crash",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a heavy body slams onto a stone floor, thud and rattling armour, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2009,
+  "take": 3,
+  "seconds": 1.4
+ },
+ "crash-58216564eb-4.wav": {
+  "cue": "crash",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a heavy body slams onto a stone floor, thud and rattling armour, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3009,
+  "take": 4,
+  "seconds": 1.4
+ },
+ "sever-8f43d3d9f4-1.wav": {
+  "cue": "sever",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a blade chops through bone, wet crunching slice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 10,
+  "take": 1,
+  "seconds": 1.6
+ },
+ "sever-8f43d3d9f4-2.wav": {
+  "cue": "sever",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a blade chops through bone, wet crunching slice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1010,
+  "take": 2,
+  "seconds": 1.6
+ },
+ "sever-8f43d3d9f4-3.wav": {
+  "cue": "sever",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a blade chops through bone, wet crunching slice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2010,
+  "take": 3,
+  "seconds": 1.6
+ },
+ "sever-8f43d3d9f4-4.wav": {
+  "cue": "sever",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a blade chops through bone, wet crunching slice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3010,
+  "take": 4,
+  "seconds": 1.6
+ },
+ "choke-7ddac72751-1.wav": {
+  "cue": "choke",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a man choking and gasping for air, strangled, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 11,
+  "take": 1,
+  "seconds": 1.8
+ },
+ "choke-7ddac72751-2.wav": {
+  "cue": "choke",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a man choking and gasping for air, strangled, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1011,
+  "take": 2,
+  "seconds": 1.8
+ },
+ "choke-7ddac72751-3.wav": {
+  "cue": "choke",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a man choking and gasping for air, strangled, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2011,
+  "take": 3,
+  "seconds": 1.8
+ },
+ "choke-7ddac72751-4.wav": {
+  "cue": "choke",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a man choking and gasping for air, strangled, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3011,
+  "take": 4,
+  "seconds": 1.8
+ },
+ "drip-5683a7bcdd-1.wav": {
+  "cue": "drip",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a few drops of blood dripping onto stone, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 12,
+  "take": 1,
+  "seconds": 1.6
+ },
+ "drip-5683a7bcdd-2.wav": {
+  "cue": "drip",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a few drops of blood dripping onto stone, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1012,
+  "take": 2,
+  "seconds": 1.6
+ },
+ "drip-5683a7bcdd-3.wav": {
+  "cue": "drip",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a few drops of blood dripping onto stone, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2012,
+  "take": 3,
+  "seconds": 1.6
+ },
+ "drip-5683a7bcdd-4.wav": {
+  "cue": "drip",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a few drops of blood dripping onto stone, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3012,
+  "take": 4,
+  "seconds": 1.6
+ },
+ "gale-1fbe93fb27-1.wav": {
+  "cue": "gale",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a violent gust of wind, roaring whoosh, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 13,
+  "take": 1,
+  "seconds": 2.0
+ },
+ "gale-1fbe93fb27-2.wav": {
+  "cue": "gale",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a violent gust of wind, roaring whoosh, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1013,
+  "take": 2,
+  "seconds": 2.0
+ },
+ "gale-1fbe93fb27-3.wav": {
+  "cue": "gale",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a violent gust of wind, roaring whoosh, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2013,
+  "take": 3,
+  "seconds": 2.0
+ },
+ "gale-1fbe93fb27-4.wav": {
+  "cue": "gale",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a violent gust of wind, roaring whoosh, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3013,
+  "take": 4,
+  "seconds": 2.0
+ },
+ "fire-b20db40d27-1.wav": {
+  "cue": "fire",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a burst of fire, flames igniting with a roaring whoosh, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 14,
+  "take": 1,
+  "seconds": 1.6
+ },
+ "fire-b20db40d27-2.wav": {
+  "cue": "fire",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a burst of fire, flames igniting with a roaring whoosh, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1014,
+  "take": 2,
+  "seconds": 1.6
+ },
+ "fire-b20db40d27-3.wav": {
+  "cue": "fire",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a burst of fire, flames igniting with a roaring whoosh, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2014,
+  "take": 3,
+  "seconds": 1.6
+ },
+ "fire-b20db40d27-4.wav": {
+  "cue": "fire",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a burst of fire, flames igniting with a roaring whoosh, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3014,
+  "take": 4,
+  "seconds": 1.6
+ },
+ "frost-006339d900-1.wav": {
+  "cue": "frost",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "ice crystals forming fast, freezing crackle and cracking ice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 15,
+  "take": 1,
+  "seconds": 2.0
+ },
+ "frost-006339d900-2.wav": {
+  "cue": "frost",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "ice crystals forming fast, freezing crackle and cracking ice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1015,
+  "take": 2,
+  "seconds": 2.0
+ },
+ "frost-006339d900-3.wav": {
+  "cue": "frost",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "ice crystals forming fast, freezing crackle and cracking ice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2015,
+  "take": 3,
+  "seconds": 2.0
+ },
+ "frost-006339d900-4.wav": {
+  "cue": "frost",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "ice crystals forming fast, freezing crackle and cracking ice, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3015,
+  "take": 4,
+  "seconds": 2.0
+ },
+ "crystal-bb3a5860c2-1.wav": {
+  "cue": "crystal",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "crystals bursting out of stone, sharp glassy cracks and tinkling shards, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 16,
+  "take": 1,
+  "seconds": 1.6
+ },
+ "crystal-bb3a5860c2-2.wav": {
+  "cue": "crystal",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "crystals bursting out of stone, sharp glassy cracks and tinkling shards, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1016,
+  "take": 2,
+  "seconds": 1.6
+ },
+ "crystal-bb3a5860c2-3.wav": {
+  "cue": "crystal",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "crystals bursting out of stone, sharp glassy cracks and tinkling shards, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2016,
+  "take": 3,
+  "seconds": 1.6
+ },
+ "crystal-bb3a5860c2-4.wav": {
+  "cue": "crystal",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "crystals bursting out of stone, sharp glassy cracks and tinkling shards, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3016,
+  "take": 4,
+  "seconds": 1.6
+ },
+ "grave-6141b55185-1.wav": {
+  "cue": "grave",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "earth bursting open, rocks crumbling and bones rattling, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 17,
+  "take": 1,
+  "seconds": 2.0
+ },
+ "grave-6141b55185-2.wav": {
+  "cue": "grave",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "earth bursting open, rocks crumbling and bones rattling, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1017,
+  "take": 2,
+  "seconds": 2.0
+ },
+ "grave-6141b55185-3.wav": {
+  "cue": "grave",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "earth bursting open, rocks crumbling and bones rattling, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2017,
+  "take": 3,
+  "seconds": 2.0
+ },
+ "grave-6141b55185-4.wav": {
+  "cue": "grave",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "earth bursting open, rocks crumbling and bones rattling, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3017,
+  "take": 4,
+  "seconds": 2.0
+ },
+ "bats-760f36d11c-1.wav": {
+  "cue": "bats",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a swarm of bats, flapping wings and squeaks rushing past, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 18,
+  "take": 1,
+  "seconds": 2.0
+ },
+ "bats-760f36d11c-2.wav": {
+  "cue": "bats",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a swarm of bats, flapping wings and squeaks rushing past, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1018,
+  "take": 2,
+  "seconds": 2.0
+ },
+ "bats-760f36d11c-3.wav": {
+  "cue": "bats",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a swarm of bats, flapping wings and squeaks rushing past, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2018,
+  "take": 3,
+  "seconds": 2.0
+ },
+ "bats-760f36d11c-4.wav": {
+  "cue": "bats",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a swarm of bats, flapping wings and squeaks rushing past, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3018,
+  "take": 4,
+  "seconds": 2.0
+ },
+ "holy-6117e7238e-1.wav": {
+  "cue": "holy",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a burst of shimmering magical light, bright sparkling shimmer and soft boom, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 19,
+  "take": 1,
+  "seconds": 1.8
+ },
+ "holy-6117e7238e-2.wav": {
+  "cue": "holy",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a burst of shimmering magical light, bright sparkling shimmer and soft boom, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1019,
+  "take": 2,
+  "seconds": 1.8
+ },
+ "holy-6117e7238e-3.wav": {
+  "cue": "holy",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a burst of shimmering magical light, bright sparkling shimmer and soft boom, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2019,
+  "take": 3,
+  "seconds": 1.8
+ },
+ "holy-6117e7238e-4.wav": {
+  "cue": "holy",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a burst of shimmering magical light, bright sparkling shimmer and soft boom, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3019,
+  "take": 4,
+  "seconds": 1.8
+ },
+ "soul-99083fa044-1.wav": {
+  "cue": "soul",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a ghostly spectral whoosh with an eerie distant wail, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 20,
+  "take": 1,
+  "seconds": 2.2
+ },
+ "soul-99083fa044-2.wav": {
+  "cue": "soul",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a ghostly spectral whoosh with an eerie distant wail, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1020,
+  "take": 2,
+  "seconds": 2.2
+ },
+ "soul-99083fa044-3.wav": {
+  "cue": "soul",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a ghostly spectral whoosh with an eerie distant wail, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2020,
+  "take": 3,
+  "seconds": 2.2
+ },
+ "soul-99083fa044-4.wav": {
+  "cue": "soul",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a ghostly spectral whoosh with an eerie distant wail, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3020,
+  "take": 4,
+  "seconds": 2.2
+ },
+ "burst-96d6ee020f-1.wav": {
+  "cue": "burst",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a magical energy explosion, deep boom with crackling sparks, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 21,
+  "take": 1,
+  "seconds": 1.6
+ },
+ "burst-96d6ee020f-2.wav": {
+  "cue": "burst",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a magical energy explosion, deep boom with crackling sparks, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 1021,
+  "take": 2,
+  "seconds": 1.6
+ },
+ "burst-96d6ee020f-3.wav": {
+  "cue": "burst",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a magical energy explosion, deep boom with crackling sparks, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 2021,
+  "take": 3,
+  "seconds": 1.6
+ },
+ "burst-96d6ee020f-4.wav": {
+  "cue": "burst",
+  "model": "stabilityai/stable-audio-open-1.0",
+  "prompt": "a magical energy explosion, deep boom with crackling sparks, close-up, dry, studio recording, sound effect for a fighting game",
+  "seed": 3021,
+  "take": 4,
+  "seconds": 1.6
+ }
+}

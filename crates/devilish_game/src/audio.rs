@@ -31,25 +31,29 @@ const EFFECTS: f32 = -7.0;
 /// A swing is heard this many frames before it can connect.
 const LEAD: u16 = 6;
 
-/// Corrections for files that are louder than the others, in decibels.
-const TRIM: [(&str, f32); 5] = [
+/// Corrections in decibels. Short, sharp sounds stay quieter in their files, because
+/// `tools/audio/sfx.py` stops limiting them before the attack suffers; they get the rest here.
+const TRIM: [(&str, f32); 13] = [
     ("victory", -9.0),
     ("fight", -6.0),
     ("damnation", -5.5),
-    ("soul", -2.0),
-    ("sever", -1.5),
+    ("soul", -0.5),
+    ("sever", 4.0),
+    ("hit_light", 4.5),
+    ("hit_heavy", 4.0),
+    ("drip", 5.0),
+    ("grave", 4.0),
+    ("crystal", 3.5),
+    ("frost", 3.0),
+    ("gale", 3.0),
+    ("crash", 1.5),
 ];
 /// The same sound does not start twice within this time: two at once are only louder.
 const ECHO: f32 = 0.035;
 
-/// Sounds with several versions, so that repetition is less obvious.
-const VARIANTS: [(&str, usize); 5] = [
-    ("hit_light", 3),
-    ("hit_heavy", 3),
-    ("swing", 3),
-    ("blade", 3),
-    ("block", 2),
-];
+/// Sounds that may have several versions (`name_0.ogg`, `name_1.ogg`, ...), so that repetition is
+/// less obvious. As many are played as there are files.
+const VARIANTS: [&str; 5] = ["hit_light", "hit_heavy", "swing", "blade", "block"];
 const SINGLES: [&str; 22] = [
     "gale",
     "fire",
@@ -129,15 +133,19 @@ pub fn plugin(app: &mut App) {
 
 fn load(mut commands: Commands, assets: Res<AssetServer>) {
     let file = |name: String| assets.load(format!("audio/{name}.ogg"));
+    let folder = crate::cli::asset_root().join("audio");
     let mut files: HashMap<_, Vec<_>> = VARIANTS
         .iter()
-        .map(|&(name, count)| {
+        .map(|&name| {
+            let count = (0..)
+                .take_while(|i| folder.join(format!("{name}_{i}.ogg")).exists())
+                .count()
+                .max(1);
             let versions = (0..count).map(|i| file(format!("{name}_{i}")));
             (name, versions.collect())
         })
         .collect();
     files.extend(SINGLES.map(|name| (name, vec![file(name.into())])));
-    let folder = crate::cli::asset_root().join("audio");
     for name in TRACKS {
         if folder.join(format!("{name}.ogg")).exists() {
             files.insert(name, vec![file(name.into())]);
@@ -373,9 +381,7 @@ mod tests {
     #[test]
     fn every_sound_exists() {
         let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/audio");
-        let variants = VARIANTS
-            .iter()
-            .flat_map(|(name, count)| (0..*count).map(move |i| format!("{name}_{i}")));
+        let variants = VARIANTS.iter().map(|name| format!("{name}_0"));
         for name in variants.chain(SINGLES.map(String::from)) {
             assert!(folder.join(format!("{name}.ogg")).exists(), "{name}");
         }

@@ -7,6 +7,9 @@
 - Upstyled effects: star flares, shock rings, light streaks, embers and smoke on every hit; cold
   sparks on blocks; ember trails and white-hot edges on weapons; a burst for Infernal Wrath
 - Tools for generated music (MusicGen) and sound effects (Stable Audio Open) in `tools/audio/`
+- New sound effects for hits, swings, blocks, throws, falls, every magic and the Damnations,
+  generated with Stable Audio Open and chosen by ear; each sound varies in pitch and loudness
+- A new program icon: the forged sigil
 
 ## 0.9.0 (2026-12-20)
 
