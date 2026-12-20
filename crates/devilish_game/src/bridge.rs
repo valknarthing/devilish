@@ -1,5 +1,6 @@
 //! Runs the simulation and hands its results to the rest of the game.
 
+use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -8,15 +9,17 @@ use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
 use devilish_sim::data::{Dir, MAX_METER, Trigger};
 use devilish_sim::rng::Rng;
 use devilish_sim::{
-    Ai, Event, FPS, FighterDef, InputFrame, MoveDef, Phase, Replay, Rules, Stance, Tally,
+    Action, Ai, Event, FPS, FighterDef, InputFrame, MoveDef, Phase, Replay, Rules, Stance, Tally,
     World as Sim,
 };
 
+use crate::arena::home;
 use crate::cli::Options;
 use crate::flow::{Drill, Flow, Mode, Setup, Side};
 use crate::input::Players;
 use crate::loading::Ready;
 use crate::model::{Body, Looks};
+use crate::quit::Leave;
 use crate::training::Training;
 
 /// Millimetres per metre.
@@ -75,6 +78,8 @@ pub struct Match {
     pub previous: [(i32, i32); 2],
     source: Source,
     recording: Replay,
+    /// ID of the arena.
+    pub arena: String,
     /// Points of player one.
     pub tally: Tally,
     /// Step at which this match began: shown moves skip the opening.
@@ -111,7 +116,10 @@ impl Match {
         let [a, b] = &setup.fighters;
         let defs = [load(assets, a)?, load(assets, b)?];
         let source = Source::sides(setup.sides, setup.rules.seed);
-        Ok(Self::new(Sim::new(defs, setup.rules), source))
+        Ok(Self {
+            arena: setup.arena.clone(),
+            ..Self::new(Sim::new(defs, setup.rules), source)
+        })
     }
 
     /// The scene behind the menus: two fighters who face each other and wait.
@@ -127,6 +135,14 @@ impl Match {
 
     /// Loads fighters and prepares the match described by the command line.
     pub fn start(options: &Options, assets: &Path) -> Result<Self, String> {
+        let mut fight = Self::described(options, assets)?;
+        if let Some(arena) = &options.arena {
+            fight.arena.clone_from(arena);
+        }
+        Ok(fight)
+    }
+
+    fn described(options: &Options, assets: &Path) -> Result<Self, String> {
         let (sim, source) = if let Some(path) = &options.replay {
             let text = std::fs::read_to_string(path)
                 .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
@@ -144,10 +160,24 @@ impl Match {
             let defs = [load(assets, a)?, load(assets, b)?];
             let source = match options.mash {
                 _ if options.judgment => {
-                    let script = damnation_inputs(&defs[0])
-                        .ok_or(format!("{} has no Damnation", defs[0].name))?;
-                    let sim = Sim::judgment(defs, Rules::default(), 0);
-                    return Ok(Self::new(sim, Source::script(script)));
+                    let mut sim = Sim::judgment(defs, Rules::default(), 0);
+                    let mut script = VecDeque::from(damnation_inputs(&sim, &options.finisher)?);
+                    if options.swap {
+                        let [one, two] = &mut sim.state.fighters;
+                        std::mem::swap(&mut one.x, &mut two.x);
+                        script
+                            .iter_mut()
+                            .for_each(|input| *input = mirrored(*input));
+                    }
+                    // Screenshots count from the first frame of the scene.
+                    let skips = options.screenshot_at.is_some();
+                    while skips && !matches!(sim.state.fighters[0].action, Action::Damning(_)) {
+                        let Some(input) = script.pop_front() else {
+                            return Err("the finisher does not start".into());
+                        };
+                        sim.step([input, InputFrame::NONE]);
+                    }
+                    return Ok(Self::new(sim, Source::script(script.into())));
                 }
                 _ if options.show.is_some() => {
                     let id = options.show.as_deref().unwrap_or_default();
@@ -184,6 +214,7 @@ impl Match {
         Self {
             recording: Replay::new(&sim),
             previous: positions(&sim),
+            arena: home(&sim.defs[1].id).to_string(),
             tally: Tally::default(),
             first: sim.state.tick,
             sim,
@@ -287,15 +318,30 @@ fn command(trigger: &Trigger, held: u16) -> Vec<InputFrame> {
     script
 }
 
-/// Player one walks up to the beaten opponent and enters the first Damnation.
-fn damnation_inputs(def: &FighterDef) -> Option<Vec<InputFrame>> {
-    let scene = def.damnations.first()?;
-    let start = 2200;
+/// The same input for somebody who faces the other way.
+fn mirrored(input: InputFrame) -> InputFrame {
+    const BOTH: u16 = InputFrame::LEFT | InputFrame::RIGHT;
+    let sides = input.0 & BOTH;
+    if sides == 0 || sides == BOTH {
+        input
+    } else {
+        InputFrame(input.0 ^ BOTH)
+    }
+}
+
+/// Player one walks up to the beaten opponent and enters a finisher, the first one by default.
+fn damnation_inputs(sim: &Sim, id: &str) -> Result<Vec<InputFrame>, String> {
+    let def = &sim.defs[0];
+    let scene = def
+        .finishers()
+        .find(|scene| id.is_empty() || scene.id == id)
+        .ok_or_else(|| format!("{} has no Damnation {id}", def.name))?;
+    let start = sim.state.fighters[1].x - sim.state.fighters[0].x;
     let steps = (start - (scene.range.0 + scene.range.1) / 2) / def.walk_forward;
     let mut script = vec![InputFrame::NONE; 60];
     script.extend(vec![InputFrame(InputFrame::RIGHT); steps.max(0) as usize]);
     script.extend(command(&scene.trigger, 0));
-    Some(script)
+    Ok(script)
 }
 
 /// Inputs that perform the move `id` once, including the moves it follows.
@@ -398,7 +444,7 @@ pub fn begin(
     let Some(fight) = upcoming.0.take() else {
         return;
     };
-    match Looks::load(&assets.0, &fight.sim.defs) {
+    match Looks::load(&assets.0, &fight) {
         Ok(looks) => {
             for entity in &old {
                 commands.entity(entity).despawn();
@@ -501,11 +547,9 @@ fn screenshot(
     commands
         .spawn(Screenshot::primary_window())
         .observe(save_to_disk(options.screenshot.clone()))
-        .observe(
-            |_: On<Remove<Captured>>, mut exit: MessageWriter<AppExit>| {
-                exit.write(AppExit::Success);
-            },
-        );
+        .observe(|_: On<Remove<Captured>>, mut leave: MessageWriter<Leave>| {
+            leave.write(Leave);
+        });
 }
 
 #[cfg(test)]

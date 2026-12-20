@@ -171,4 +171,18 @@
             ],
         ),
     ],
+    damnations: [
+        (
+            id: "carrion", name: "Carrion",
+            trigger: (motion: [Down, Down], button: HK),
+            range: (500, 1800), gap: 700, approach: 26, total: 390,
+            beats: [(44, 5), (216, 18)],
+        ),
+        (
+            id: "tempest", name: "Tempest",
+            trigger: (motion: [Back, Forward], button: LP),
+            range: (700, 2600), gap: 1500, approach: 26, total: 390,
+            beats: [(60, 4), (236, 18)],
+        ),
+    ],
 )

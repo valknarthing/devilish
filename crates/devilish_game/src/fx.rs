@@ -12,12 +12,12 @@ use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use devilish_sim::data::Kind;
-use devilish_sim::{Action, Event, Phase};
+use devilish_sim::{Action, Event};
 
 use crate::bridge::{FightEvent, Fleeting, Match, to_scene};
 use crate::cli::{Gore, Options};
 use crate::flow::Flow;
-use crate::model::{Body, Looks, Magic, Part, PartKind, current_scene, current_strike};
+use crate::model::{Looks, Magic, Part, PartKind, current_scene, current_strike};
 
 /// Upper limit, old particles go first.
 const MAX_PARTICLES: usize = 2600;
@@ -85,6 +85,8 @@ impl Default for Particle {
 pub struct Particles {
     list: VecDeque<Particle>,
     seed: u32,
+    /// Place and strength of a short light.
+    pub glare: Option<(Vec3, f32)>,
 }
 
 impl Default for Particles {
@@ -92,6 +94,7 @@ impl Default for Particles {
         Self {
             list: VecDeque::new(),
             seed: 0x9E37_79B9,
+            glare: None,
         }
     }
 }
@@ -125,14 +128,15 @@ impl Particles {
     }
 
     /// Random direction.
-    fn any(&mut self) -> Vec3 {
+    pub fn any(&mut self) -> Vec3 {
         let up = self.range(-1.0, 1.0);
         let angle = self.range(0.0, std::f32::consts::TAU);
         let flat = (1.0 - up * up).sqrt();
         Vec3::new(angle.cos() * flat, up, angle.sin() * flat)
     }
 
-    fn sparks(&mut self, at: Vec3, along: Vec3, count: usize, speed: f32, color: [f32; 4]) {
+    /// Throws sparks.
+    pub fn sparks(&mut self, at: Vec3, along: Vec3, count: usize, speed: f32, color: [f32; 4]) {
         for _ in 0..count {
             let velocity = (self.any() + along * 0.8) * self.range(0.25, 1.0) * speed;
             let life = self.range(0.16, 0.5);
@@ -151,7 +155,8 @@ impl Particles {
         }
     }
 
-    fn blood(&mut self, at: Vec3, along: Vec3, count: usize, speed: f32) {
+    /// Throws blood.
+    pub fn blood(&mut self, at: Vec3, along: Vec3, count: usize, speed: f32) {
         for _ in 0..count * 2 {
             let velocity = (self.any() * 0.6 + along) * self.range(0.1, 1.0) * speed;
             let size = self.range(0.003, 0.014);
@@ -185,7 +190,7 @@ impl Particles {
     }
 
     /// A tongue of flame or a spark above it.
-    fn flame(&mut self, at: Vec3, force: f32) {
+    pub fn flame(&mut self, at: Vec3, force: f32) {
         let up = self.range(1.2, 3.4) * force;
         let velocity = Vec3::new(self.range(-0.25, 0.25), up, self.range(-0.25, 0.25));
         if self.chance(0.12) {
@@ -203,7 +208,8 @@ impl Particles {
         });
     }
 
-    fn flash(&mut self, at: Vec3, size: f32, color: [f32; 4]) {
+    /// A short bright flash.
+    pub fn flash(&mut self, at: Vec3, size: f32, color: [f32; 4]) {
         self.add(Particle {
             position: at,
             life: 0.11,
@@ -214,7 +220,7 @@ impl Particles {
     }
 
     /// A figure dissolves into black shreds.
-    fn vanish(&mut self, feet: Vec3, color: [f32; 4]) {
+    pub fn vanish(&mut self, feet: Vec3, color: [f32; 4]) {
         for i in 0..70 {
             let at = feet + self.flat(0.3) + Vec3::Y * self.range(0.1, 1.9);
             let out = self.any();
@@ -256,7 +262,8 @@ impl Particles {
         }
     }
 
-    fn dust(&mut self, at: Vec3, count: usize, speed: f32) {
+    /// Dust from the floor.
+    pub fn dust(&mut self, at: Vec3, count: usize, speed: f32) {
         for _ in 0..count {
             let away = self.flat(1.0);
             let life = self.range(0.5, 1.1);
@@ -284,13 +291,6 @@ struct ImpactLight(f32);
 #[derive(Component)]
 struct ProjectileLight;
 
-/// A severed head in flight.
-#[derive(Component)]
-struct FlyingHead {
-    velocity: Vec3,
-    spin: Vec3,
-}
-
 /// Recent positions of a weapon: tip and middle.
 #[derive(Resource, Default)]
 struct Trails([VecDeque<(Vec3, Vec3)>; 2]);
@@ -311,9 +311,6 @@ pub fn plugin(app: &mut App) {
                 projectiles,
                 frost,
                 drink,
-                damnation,
-                heads,
-                fly,
                 fade,
             )
                 .chain(),
@@ -568,7 +565,7 @@ fn drink(time: Res<Time>, fight: Res<Match>, looks: Res<Looks>, mut particles: R
 
 /// Something that breaks through the floor: a bony arm or a ruby.
 #[derive(Component)]
-struct Riser {
+pub struct Riser {
     /// How far it comes out, in metres.
     height: f32,
     age: f32,
@@ -579,11 +576,13 @@ struct Riser {
 /// Seconds a grave hand stays.
 const GRASP: f32 = 0.75;
 
+/// Mesh and material of a bony arm.
 #[derive(Resource)]
-struct Bones(Handle<Mesh>, Handle<StandardMaterial>);
+pub struct Bones(pub Handle<Mesh>, pub Handle<StandardMaterial>);
 
+/// Mesh and material of a ruby.
 #[derive(Resource)]
-struct Rubies(Handle<Mesh>, Handle<StandardMaterial>);
+pub struct Rubies(pub Handle<Mesh>, pub Handle<StandardMaterial>);
 
 /// Forearm, palm and five clawed fingers. The elbow is at the origin.
 fn bony_arm() -> Mesh {
@@ -788,6 +787,29 @@ fn raise_hands(
     }
 }
 
+/// One bony hand that grasps from below.
+pub fn grave_hand(commands: &mut Commands, bones: &Bones, particles: &mut Particles, place: Vec3) {
+    let lean = Quat::from_euler(
+        EulerRot::YXZ,
+        particles.range(-3.0, 3.0),
+        particles.range(-0.1, 0.5),
+        particles.range(-0.4, 0.4),
+    );
+    let height = particles.range(0.5, 0.95);
+    commands.spawn((
+        Fleeting,
+        Riser {
+            height,
+            age: 0.0,
+            place,
+            lean,
+        },
+        Mesh3d(bones.0.clone()),
+        MeshMaterial3d(bones.1.clone()),
+        Transform::from_translation(place - Vec3::Y * 2.0),
+    ));
+}
+
 fn move_hands(
     mut commands: Commands,
     time: Res<Time>,
@@ -810,11 +832,15 @@ fn move_hands(
 
 fn fade(
     time: Res<Time>,
-    mut lights: Query<(&mut ImpactLight, &mut PointLight)>,
+    mut lights: Query<(&mut ImpactLight, &mut PointLight, &mut Transform)>,
     mut particles: ResMut<Particles>,
 ) {
     let delta = time.delta_secs();
-    for (mut impact, mut light) in &mut lights {
+    for (mut impact, mut light, mut place) in &mut lights {
+        if let Some((at, strength)) = particles.glare.take() {
+            impact.0 = strength;
+            place.translation = at + Vec3::Z * 0.7;
+        }
         impact.0 = (impact.0 - delta * 6.0).max(0.0);
         light.intensity = impact.0 * impact.0 * 170_000.0;
     }
@@ -969,7 +995,7 @@ fn projectiles(
 }
 
 /// A whirlwind that stands on `foot` and is `height` metres tall.
-fn whirl(particles: &mut Particles, foot: Vec3, height: f32, delta: f32) {
+pub fn whirl(particles: &mut Particles, foot: Vec3, height: f32, delta: f32) {
     for _ in 0..(delta * 1500.0).ceil() as usize {
         let up = particles.range(0.0, 1.0);
         let angle = particles.range(0.0, std::f32::consts::TAU);
@@ -1083,162 +1109,6 @@ fn burn(
     }
 }
 
-/// Blood or fire at the end of a Damnation.
-fn damnation(
-    time: Res<Time>,
-    fight: Res<Match>,
-    looks: Res<Looks>,
-    options: Res<Options>,
-    parts: Query<(&Part, &GlobalTransform)>,
-    mut bodies: Query<(&Body, &mut Visibility)>,
-    mut particles: ResMut<Particles>,
-    mut before: Local<u16>,
-) {
-    let Some((winner, scene, frame)) = current_scene(&fight.sim, &looks) else {
-        if *before > 0 {
-            for (_, mut visibility) in &mut bodies {
-                *visibility = Visibility::Inherited;
-            }
-        }
-        *before = 0;
-        return;
-    };
-    let loser = 1 - winner;
-    let facing = fight.sim.state.fighters[winner].facing as f32;
-    let since = frame.saturating_sub(scene.sever);
-    let now = *before < scene.sever && frame >= scene.sever;
-    *before = frame;
-    if frame < scene.sever {
-        return;
-    }
-    let neck = parts
-        .iter()
-        .find(|(part, _)| part.who == loser && part.kind == PartKind::LooseHead)
-        .map_or(fight.position(loser, 1.0), |(_, place)| {
-            place.translation() - place.up() * 0.17
-        });
-    let along = Vec3::new(facing, 0.5, 0.0);
-    if now {
-        particles.flash(neck, 0.45, [4.0, 1.3, 0.4, 0.8]);
-        particles.sparks(neck, along, 60, 11.0, [18.0, 6.0, 1.4, 1.0]);
-        if options.gore == Gore::Full {
-            particles.blood(neck, along, 170, 7.5);
-        }
-    }
-    let seconds = f32::from(since) / 60.0;
-    match options.gore {
-        // The pulse weakens.
-        Gore::Full if seconds < 2.6 && fight.sim.state.phase != Phase::Intro => {
-            let pulse = (0.55 + 0.45 * (seconds * 11.0).sin()) * (1.0 - seconds / 2.6);
-            let count = (time.delta_secs() * 420.0 * pulse).round() as usize;
-            let up = Vec3::new(facing * 0.22, 1.0, 0.1);
-            particles.blood(neck, up, count, 3.6 * pulse + 0.4);
-        }
-        Gore::Off if seconds < 1.6 => {
-            let at = fight.position(loser, 1.0);
-            for _ in 0..(time.delta_secs() * 420.0).ceil() as usize {
-                let around = particles.flat(0.4);
-                let up = particles.range(0.0, 1.2);
-                particles.add(Particle {
-                    position: at + around + Vec3::Y * up,
-                    velocity: Vec3::Y * 1.4,
-                    life: 1.0,
-                    size: (0.085, 0.0),
-                    color: [3.2, 0.7, 0.1, 0.5],
-                    stretch: 0.06,
-                    drift: 3.0,
-                    ..default()
-                });
-            }
-            if seconds > 0.9 {
-                for (body, mut visibility) in &mut bodies {
-                    if body.who == loser {
-                        *visibility = Visibility::Hidden;
-                    }
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
-/// Sends a copy of the severed head flying and cleans it up before the next match.
-fn heads(
-    mut commands: Commands,
-    fight: Res<Match>,
-    looks: Res<Looks>,
-    options: Res<Options>,
-    flying: Query<Entity, With<FlyingHead>>,
-    parts: Query<(Entity, &Part, &GlobalTransform)>,
-    children: Query<&Children>,
-    pieces: Query<(&Mesh3d, &MeshMaterial3d<StandardMaterial>)>,
-) {
-    let scene = current_scene(&fight.sim, &looks)
-        .filter(|(_, scene, frame)| options.gore == Gore::Full && *frame >= scene.sever);
-    let Some((winner, ..)) = scene else {
-        for entity in &flying {
-            commands.entity(entity).despawn();
-        }
-        return;
-    };
-    if !flying.is_empty() {
-        return;
-    }
-    for (entity, part, place) in &parts {
-        if part.who == winner || part.kind != PartKind::LooseHead {
-            continue;
-        }
-        let facing = fight.sim.state.fighters[winner].facing as f32;
-        commands
-            .spawn((
-                Fleeting,
-                FlyingHead {
-                    velocity: Vec3::new(facing * 2.3, 3.4, 0.9),
-                    spin: Vec3::new(2.0, 4.0, -facing * 9.0),
-                },
-                place.compute_transform(),
-                Visibility::Visible,
-            ))
-            .with_children(|head| {
-                for piece in children.iter_descendants(entity).chain([entity]) {
-                    if let Ok((mesh, material)) = pieces.get(piece) {
-                        head.spawn((mesh.clone(), material.clone()));
-                    }
-                }
-            });
-    }
-}
-
-fn fly(
-    time: Res<Time>,
-    mut heads: Query<(&mut FlyingHead, &mut Transform)>,
-    mut particles: ResMut<Particles>,
-) {
-    const RADIUS: f32 = 0.13;
-    let delta = time.delta_secs();
-    for (mut head, mut transform) in &mut heads {
-        head.velocity.y -= 9.8 * delta;
-        transform.translation += head.velocity * delta;
-        let turn = Quat::from_scaled_axis(head.spin * delta);
-        transform.rotation = turn * transform.rotation;
-        if transform.translation.y < RADIUS {
-            transform.translation.y = RADIUS;
-            if head.velocity.y < -1.0 {
-                particles.blood(transform.translation, Vec3::Y * 0.5, 14, 1.8);
-            }
-            head.velocity.y *= -0.32;
-            // Rolls on and comes to rest.
-            let rub = (1.0 - 2.6 * delta).max(0.0);
-            head.velocity.x *= rub;
-            head.velocity.z *= rub;
-            head.spin = Vec3::new(head.velocity.z, 0.0, -head.velocity.x) / RADIUS;
-        } else if head.velocity.length() > 1.5 {
-            let back = -head.velocity * 0.12;
-            particles.blood(transform.translation, back, 2, 1.0);
-        }
-    }
-}
-
 /// Remembers where weapons were while they strike.
 fn record_trails(
     fight: Res<Match>,
@@ -1256,7 +1126,7 @@ fn record_trails(
         let look = &looks.0[part.who];
         let striking = match sim.state.fighters[part.who].action {
             Action::Damning(_) => current_scene(sim, &looks)
-                .is_some_and(|(_, s, f)| (s.sever.saturating_sub(14)..s.sever + 12).contains(&f)),
+                .is_some_and(|(_, s, f)| (s.strike.saturating_sub(14)..s.strike + 12).contains(&f)),
             _ => current_strike(sim, part.who, look)
                 .is_some_and(|strike| strike.weapon || (!look.spectral && strike.swings())),
         };

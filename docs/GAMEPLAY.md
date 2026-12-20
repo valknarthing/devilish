@@ -6,7 +6,9 @@ Best of three rounds, 99 seconds each. All times are frames: 60 frames are one s
 
 - **Arcade:** the six other fighters in random order, then the Devil. The Devil's own run has eight
   circles. Losing offers nine seconds to go on against the same opponent, but the score starts again at zero.
-- **Versus, Duel:** single matches with a win counter. The round length is an option.
+  Each fight takes place in the opponent's home.
+- **Versus, Duel:** single matches with a win counter, in an arena of your choice. The round length
+  is an option.
 - **Survival:** one round per enemy. Each victory gives back 20% of full health, and enemies get better.
 - **Training:** F5 records the dummy, F6 plays it, F7 goes back to the middle, F1 shows hit boxes.
   The pause menu offers the same and more, for example practising Damnations.
@@ -77,9 +79,35 @@ ends it properly: stand at the right distance and enter its command.
 
 | Fighter | Damnation | Command | Distance |
 |---|---|---|---|
-| Lucifer | Bow | Down, Down + Heavy punch | close, 0.5 to 1.7 m |
+| Lucifer | Bow | Down, Down + Heavy punch | 0.5 to 1.7 m |
+| Lucifer | Fallen Star | Back, Forward + Heavy kick | 0.5 to 1.8 m |
+| Hel | Frostbite | Down, Down + Light punch | 0.4 to 1.7 m |
+| Hel | Grave Embrace | Forward, Down + Heavy kick | 0.9 to 2.6 m |
+| Lord | Last Communion | Forward, Down + Light punch | 0.3 to 1.4 m |
+| Lord | Blood Moon | Down, Back + Heavy kick | 0.5 to 2.4 m |
+| Queen | Crown of Thorns | Down, Down + Heavy kick | 0.6 to 2.6 m |
+| Queen | Off with the Head | Back, Forward + Heavy punch | 1.2 to 3.4 m |
+| Marquis | Thousand Cuts | Back, Forward + Light punch | 0.5 to 1.9 m |
+| Marquis | Final Curtain | Down, Down + Heavy punch | 0.7 to 2.4 m |
+| Harpy | Carrion | Down, Down + Heavy kick | 0.5 to 1.8 m |
+| Harpy | Tempest | Back, Forward + Light punch | 0.7 to 2.6 m |
+| Reaper | The Last Hour | Down, Down + Light punch | 0.5 to 2.2 m |
+| Reaper | Harvest | Back, Forward + Heavy punch | 0.5 to 1.9 m |
+| Devil | Hellmouth | Down, Down + Heavy kick | 0.7 to 2.6 m |
+| Devil | Skewer | Back, Forward + Heavy punch | 0.6 to 2.2 m |
 
-The other fighters get theirs later.
+Every arena has a **stage kill** that anyone can use: Down, Down + Light kick, up to 1.5 m away.
+
+| Arena | Home of | Stage kill |
+|---|---|---|
+| Shattered Firmament | Lucifer | Cast Out |
+| Gates of Helheim | Hel | The Gate Remembers |
+| Blood Cathedral | Lord | Upon the Altar |
+| Crimson Throne | Queen | Crown Jewels |
+| Rotting Masquerade | Marquis | Last Dance |
+| Storm Aerie | Harpy | Struck Down |
+| Ossuary of Hours | Reaper | Right on Time |
+| Ninth Circle | Devil | Into the Maw |
 
 `--gore` sets what is shown: `full`, `reduced` (little blood, nothing is severed) or `off` (no blood,
 the loser burns away).

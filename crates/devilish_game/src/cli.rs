@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::arena::ARENAS;
 use crate::flow::Mode;
 
 use bevy::prelude::Resource;
@@ -15,6 +16,10 @@ Usage: devilish [options]
 
   --p1 ID, --p2 ID        fighters (default: lucifer, reaper)
   --mode MODE             start with arcade, computer, survival, training or demo
+  --arena ID              firmament, helheim, cathedral, throne, masquerade, aerie, ossuary
+                          or ninth, for matches without menus
+  --swap                  with --finisher: the winner stands on the right
+  --empty                 show the arena alone, for pictures of it
   --autoplay              the computer plays for player one
   --script STEPS          press menu buttons, for example \"ok,down,ok,wait:2,shot:a.png\"
   --mash SEED             both fighters press random buttons
@@ -22,6 +27,7 @@ Usage: devilish [options]
   --replay FILE           play a replay
   --judgment              start with the final judgment and perform player one's Damnation
   --show MOVE             player one performs a move once, for example morningstar
+  --finisher ID           the same with a certain Damnation or the `stage` kill
   --gore full|reduced|off how Damnations end (default: full)
   --fps                   run as fast as possible and report the frame rate
   --mute                  no sound
@@ -49,6 +55,12 @@ pub struct Options {
     pub fighters: [String; 2],
     /// Mode to start with.
     pub mode: Option<Mode>,
+    /// Arena of a match without menus.
+    pub arena: Option<String>,
+    /// The finisher is shown from the other side.
+    pub swap: bool,
+    /// Shows the arena without fighters and displays, for pictures of it.
+    pub empty: bool,
     /// The computer plays for player one.
     pub autoplay: bool,
     /// Steps of an automated check.
@@ -63,6 +75,8 @@ pub struct Options {
     pub replay: Option<PathBuf>,
     /// Start with the final judgment.
     pub judgment: bool,
+    /// ID of the Damnation to perform, or `stage`. Empty: the first one.
+    pub finisher: String,
     /// Move to perform once.
     pub show: Option<String>,
     /// How Damnations end. The saved setting counts unless `gore_given`.
@@ -87,6 +101,9 @@ impl Options {
         let mut options = Self {
             fighters: ["lucifer".into(), "reaper".into()],
             mode: None,
+            arena: None,
+            swap: false,
+            empty: false,
             autoplay: false,
             script: None,
             direct: false,
@@ -94,6 +111,7 @@ impl Options {
             record: None,
             replay: None,
             judgment: false,
+            finisher: String::new(),
             show: None,
             gore: Gore::default(),
             gore_given: false,
@@ -111,7 +129,16 @@ impl Options {
             };
             options.direct |= matches!(
                 arg.as_str(),
-                "--p1" | "--p2" | "--mash" | "--replay" | "--judgment" | "--show" | "--fps"
+                "--p1"
+                    | "--p2"
+                    | "--mash"
+                    | "--replay"
+                    | "--judgment"
+                    | "--finisher"
+                    | "--arena"
+                    | "--empty"
+                    | "--show"
+                    | "--fps"
             );
             match arg.as_str() {
                 "--mode" => {
@@ -124,6 +151,15 @@ impl Options {
                         other => return Err(format!("unknown mode {other}")),
                     });
                 }
+                "--arena" => {
+                    let id = value()?;
+                    if !ARENAS.iter().any(|(known, ..)| *known == id) {
+                        return Err(format!("unknown arena {id}"));
+                    }
+                    options.arena = Some(id);
+                }
+                "--swap" => options.swap = true,
+                "--empty" => options.empty = true,
                 "--autoplay" => options.autoplay = true,
                 "--script" => options.script = Some(value()?),
                 "--p1" => options.fighters[0] = value()?,
@@ -132,6 +168,10 @@ impl Options {
                 "--record" => options.record = Some(value()?.into()),
                 "--replay" => options.replay = Some(value()?.into()),
                 "--judgment" => options.judgment = true,
+                "--finisher" => {
+                    options.judgment = true;
+                    options.finisher = value()?;
+                }
                 "--show" => options.show = Some(value()?),
                 "--gore" => {
                     options.gore_given = true;

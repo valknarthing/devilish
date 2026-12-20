@@ -1,9 +1,6 @@
 """Builds the arena "Shattered Firmament".
 
 Usage: blender -b --factory-startup -P tools/blender/firmament.py -- OUT.glb
-
-One unit is one metre. The fight happens along the X axis at Y = 0, the camera looks along +Y.
-Objects named float_*, halo_* and lamp_* are moved or lit by the game.
 """
 import math
 import random
@@ -11,62 +8,10 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Matrix, Vector, noise
+from mathutils import Matrix, Vector
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = sys.argv[sys.argv.index("--") + 1]
-CENTRE = Vector((0, 2, 0))
-random.seed(7)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-scene = bpy.context.scene
-
-
-def textured(name, texture, tint, roughness=1.0):
-    """A material from a colour, normal and occlusion/roughness/metal map."""
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    tree = mat.node_tree
-    shader = tree.nodes["Principled BSDF"]
-
-    def image(kind, data):
-        node = tree.nodes.new("ShaderNodeTexImage")
-        node.image = bpy.data.images.load(str(ROOT / f"art/textures/{texture}_{kind}.jpg"))
-        if data:
-            node.image.colorspace_settings.name = "Non-Color"
-        return node
-
-    mix = tree.nodes.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    mix.blend_type = "MULTIPLY"
-    mix.inputs["Factor"].default_value = 1
-    mix.inputs["B"].default_value = (*tint, 1)
-    tree.links.new(image("color", False).outputs["Color"], mix.inputs["A"])
-    tree.links.new(mix.outputs["Result"], shader.inputs["Base Color"])
-    bump = tree.nodes.new("ShaderNodeNormalMap")
-    tree.links.new(image("normal", True).outputs["Color"], bump.inputs["Color"])
-    tree.links.new(bump.outputs["Normal"], shader.inputs["Normal"])
-    split = tree.nodes.new("ShaderNodeSeparateColor")
-    tree.links.new(image("arm", True).outputs["Color"], split.inputs["Color"])
-    scale = tree.nodes.new("ShaderNodeMath")
-    scale.operation = "MULTIPLY"
-    scale.inputs[1].default_value = roughness
-    tree.links.new(split.outputs["Green"], scale.inputs[0])
-    tree.links.new(scale.outputs["Value"], shader.inputs["Roughness"])
-    return mat
-
-
-def plain(name, color, metal, rough, glow=None, strength=0):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    shader = mat.node_tree.nodes["Principled BSDF"]
-    shader.inputs["Base Color"].default_value = (*color, 1)
-    shader.inputs["Metallic"].default_value = metal
-    shader.inputs["Roughness"].default_value = rough
-    if glow:
-        shader.inputs["Emission Color"].default_value = (*glow, 1)
-        shader.inputs["Emission Strength"].default_value = strength
-    return mat
-
+sys.path.insert(0, str(Path(__file__).parent))
+from kit import CENTRE, band, bevel, boulder, build, column, export, join, lamp, lathe, place, plain, prism, prop, textured
 
 FLOOR = textured("Floor", "marble_01", (0.17, 0.165, 0.2), 0.62)
 MARBLE = textured("Marble", "marble_rock_02", (0.30, 0.29, 0.33))
@@ -74,121 +19,6 @@ ROCK = textured("Rock", "dark_rock", (0.3, 0.27, 0.3))
 GOLD = plain("Gold", (0.52, 0.33, 0.10), 1.0, 0.34)
 IRON = plain("Iron", (0.035, 0.032, 0.036), 0.9, 0.5)
 CRACK = plain("Crack", (0, 0, 0), 0, 1, (1.0, 0.25, 0.04), 7)
-
-
-def build(name, verts, faces, mat, smooth=False, tile=2.0, shift=None):
-    """A mesh with texture coordinates projected along the main axis of each face."""
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata([tuple(v) for v in verts], [], faces)
-    mesh.update()
-    mesh.materials.append(mat)
-    layer = mesh.uv_layers.new(name="UVMap")
-    shift = shift or Vector((random.random(), random.random()))
-    for poly in mesh.polygons:
-        poly.use_smooth = smooth
-        n = [abs(c) for c in poly.normal]
-        drop = n.index(max(n))
-        for loop in poly.loop_indices:
-            co = mesh.vertices[mesh.loops[loop].vertex_index].co
-            uv = [c for axis, c in enumerate(co) if axis != drop]
-            layer.data[loop].uv = (uv[0] / tile + shift.x, uv[1] / tile + shift.y)
-    obj = bpy.data.objects.new(name, mesh)
-    scene.collection.objects.link(obj)
-    return obj
-
-
-def bevel(obj, width):
-    mod = obj.modifiers.new("bevel", "BEVEL")
-    mod.width = width
-    mod.segments = 1
-    mod.limit_method = "ANGLE"
-    return obj
-
-
-def prism(name, outline, bottom, top, mat, **extra):
-    """Extrudes a counter-clockwise outline."""
-    count = len(outline)
-    verts = [(x, y, bottom) for x, y in outline] + [(x, y, top) for x, y in outline]
-    faces = [tuple(range(count, 2 * count)), tuple(reversed(range(count)))]
-    faces += [(i, (i + 1) % count, count + (i + 1) % count, count + i) for i in range(count)]
-    return build(name, verts, faces, mat, **extra)
-
-
-def lathe(name, profile, mat, steps=40, flute=0.0, top=None, **extra):
-    """Turns a profile of (radius, height). `flute` carves grooves, `top` breaks the column off."""
-    verts, faces = [], []
-    for radius, height in profile:
-        for i in range(steps):
-            angle = 2 * math.pi * i / steps
-            r = radius * (1 - flute * (0.5 + 0.5 * math.cos(angle * 20)))
-            z = height
-            if top is not None:
-                edge = top + 0.45 * noise.noise(Vector((math.cos(angle) * 2, math.sin(angle) * 2, top)))
-                z = min(z, edge)
-            verts.append((r * math.cos(angle), r * math.sin(angle), z))
-    for ring in range(len(profile) - 1):
-        for i in range(steps):
-            j = (i + 1) % steps
-            a, b = ring * steps, (ring + 1) * steps
-            faces.append((a + i, a + j, b + j, b + i))
-    last = (len(profile) - 1) * steps
-    verts.append((0, 0, (top - 0.2) if top is not None else profile[-1][1]))
-    faces += [(last + i, last + (i + 1) % steps, len(verts) - 1) for i in range(steps)]
-    return build(name, verts, faces, mat, smooth=True, **extra)
-
-
-def boulder(name, size, mat, detail=4, flat=False, seed=0.0):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=detail, radius=1)
-    ball = bpy.context.object
-    verts = []
-    for vertex in ball.data.vertices:
-        p = vertex.co.copy()
-        offset = Vector((seed, seed * 2, -seed))
-        p *= 1 + 0.42 * noise.fractal(p * 1.4 + offset, 1.0, 2.0, 4)
-        # Facets make it look split, not melted.
-        p += p.normalized() * 0.16 * (noise.cell(p * 2.6 + offset) - 0.5)
-        if flat and p.z > 0.12:
-            p.z = 0.12 + (p.z - 0.12) * 0.06
-        if flat and p.z < 0:
-            p.z *= 1.5
-            p.xy *= max(0.1, 1 + p.z * 0.42)
-        verts.append(Vector(a * b for a, b in zip(p, size)))
-    faces = [tuple(poly.vertices) for poly in ball.data.polygons]
-    bpy.data.objects.remove(ball)
-    return build(name, verts, faces, mat, tile=3.0)
-
-
-def column(name, height=6.4, broken=None):
-    parts = [
-        prism(name + "_plinth", [(-0.72, -0.72), (0.72, -0.72), (0.72, 0.72), (-0.72, 0.72)], 0, 0.3, MARBLE),
-        lathe(name + "_base", [(0.66, 0.3), (0.7, 0.36), (0.68, 0.44), (0.56, 0.5), (0.6, 0.56), (0.52, 0.62)], MARBLE),
-        lathe(name + "_band", [(0.535, 0.62), (0.545, 0.65), (0.535, 0.70), (0.50, 0.71)], GOLD),
-    ]
-    end = height if broken is None else broken + 0.5
-    shaft = [(0.48 - 0.07 * i / 16, 0.68 + (end - 0.68) * i / 16) for i in range(17)]
-    parts.append(lathe(name + "_shaft", shaft, MARBLE, steps=80, flute=0.11, top=broken))
-    if broken is None:
-        z = height
-        parts.append(lathe(name + "_neck", [(0.42, z - 0.1), (0.46, z - 0.05), (0.42, z)], GOLD))
-        parts.append(lathe(name + "_capital", [(0.41, z), (0.46, z + 0.18), (0.68, z + 0.42), (0.7, z + 0.46)], MARBLE))
-        parts.append(prism(name + "_abacus", [(-0.76, -0.76), (0.76, -0.76), (0.76, 0.76), (-0.76, 0.76)], z + 0.46, z + 0.66, MARBLE))
-    return join(parts, name)
-
-
-def join(parts, name):
-    for part in parts:
-        for mod in list(part.modifiers):
-            with bpy.context.temp_override(object=part, active_object=part, selected_objects=[part]):
-                bpy.ops.object.modifier_apply(modifier=mod.name)
-    with bpy.context.temp_override(active_object=parts[0], object=parts[0], selected_editable_objects=parts, selected_objects=parts):
-        bpy.ops.object.join()
-    parts[0].name = name
-    return parts[0]
-
-
-def place(obj, position, turn=(0, 0, 0)):
-    obj.matrix_world = Matrix.LocRotScale(Vector(position), __import__("mathutils").Euler(turn), None) @ obj.matrix_world
-    return obj
 
 
 static = []
@@ -221,19 +51,6 @@ for number, (inner, outer, count) in enumerate(rings):
         else:
             slab.location.z = random.uniform(-0.012, 0)
         static.append(place(slab, CENTRE))
-
-
-def band(name, radius, width, mat, z):
-    steps = 160
-    verts, faces = [], []
-    for i in range(steps):
-        a = 2 * math.pi * i / steps
-        for r in (radius - width / 2, radius + width / 2):
-            verts.append((r * math.cos(a), r * math.sin(a), z))
-    for i in range(steps):
-        j = (i + 1) % steps
-        faces.append((2 * i, 2 * i + 1, 2 * j + 1, 2 * j))
-    return place(build(name, verts, faces, mat), CENTRE)
 
 
 static += [band("inlay", r, w, GOLD, 0.004) for r, w in ((1.3, 0.09), (2.9, 0.05), (4.7, 0.12), (6.7, 0.05))]
@@ -287,7 +104,7 @@ heights = [2.1, None, 4.4, None, None, 3.2, None, 1.3]
 for i, broken in enumerate(heights):
     a = math.radians(12 + 156 * i / 7)
     position = CENTRE + Vector((math.cos(a) * 9.4, math.sin(a) * 8.2, 0))
-    static.append(place(column(f"column_{i}", broken=broken), position, (0, 0, a)))
+    static.append(place(column(f"column_{i}", MARBLE, GOLD, broken=broken), position, (0, 0, a)))
 
 
 def architrave(i, j, tilt):
@@ -323,30 +140,10 @@ for number, (x, y) in enumerate(((-4.3, 4.6), (4.3, 4.6), (-8.3, 1.9), (8.3, 1.9
         spike = prism("spike", [(-0.02, -0.05), (0.02, -0.05), (0, 0.06)], 0, 0.34, IRON)
         bowl.append(place(spike, (math.cos(a) * 0.5, math.sin(a) * 0.5, 1.42), (0, 0.25 * math.cos(a), a)))
     static.append(place(join(bowl, f"brazier_{number}"), (x, y, 0)))
-    lamp = bpy.data.objects.new(f"lamp_{number}", None)
-    lamp.location = (x, y, 1.6)
-    scene.collection.objects.link(lamp)
+    lamp(f"lamp_{number}", (x, y, 1.6))
 
 # The mourning angel.
-before = set(bpy.data.objects)
-bpy.ops.import_scene.gltf(filepath=str(ROOT / "art/raw/arenas/angel.glb"))
-angel = next(o for o in set(bpy.data.objects) - before if o.type == "MESH")
-angel.parent = None
-bpy.context.view_layer.update()
-low = min((angel.matrix_world @ v.co).z for v in angel.data.vertices)
-high = max((angel.matrix_world @ v.co).z for v in angel.data.vertices)
-scale = 6.6 / (high - low)
-angel.matrix_world = Matrix.Translation((0, 7.6, 0)) @ Matrix.Scale(scale, 4) @ Matrix.Translation((0, 0, -low)) @ angel.matrix_world
-angel.name = "angel"
-for material in angel.data.materials:
-    for node in material.node_tree.nodes:
-        if node.type == "BSDF_PRINCIPLED":
-            # Stone, not polished metal.
-            for link in list(node.inputs["Metallic"].links):
-                material.node_tree.links.remove(link)
-            node.inputs["Metallic"].default_value = 0
-for image in {n.image for m in angel.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image}:
-    image.scale(2048, 2048)
+prop("angel", 6.6, (0, 7.6, 0))
 
 join(static, "ground")
 
@@ -386,7 +183,7 @@ for number, (x, y, z, size) in enumerate(spots):
     parts = [boulder("island", (size, size * 0.8, size * 0.8), ROCK, detail=4, flat=True, seed=number * 1.7 + 9)]
     for k in range(1 + number % 3):
         a = 2.4 * k + number
-        stump = column("ruin", broken=None if k == 0 else random.uniform(1.4, 3.6))
+        stump = column("ruin", MARBLE, GOLD, broken=None if k == 0 else random.uniform(1.4, 3.6))
         parts.append(place(stump, (math.cos(a) * size * 0.42, math.sin(a) * size * 0.3, size * 0.1), (random.uniform(-0.06, 0.06), random.uniform(-0.06, 0.06), a)))
     join(parts, f"float_island_{number}").location = (x, y, z)
 for number in range(16):
@@ -398,12 +195,4 @@ for number in range(16):
 drum = lathe("float_drum", [(0.46, 0), (0.45, 0.8), (0.43, 1.7)], MARBLE, steps=80, flute=0.11, top=1.4)
 drum.location, drum.rotation_euler = (6.6, 9.8, 4.6), (0.9, 0.5, 0.3)
 
-# Tangents need triangles.
-for obj in bpy.data.objects:
-    if obj.type == "MESH":
-        obj.data.name = obj.name
-        obj.modifiers.new("triangles", "TRIANGULATE")
-bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_apply=True, export_tangents=True,
-                          export_image_format="JPEG", export_image_quality=88, export_lights=False, export_cameras=False)
-faces = sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
-print(f"{OUT}: {len(bpy.data.objects)} objects, about {faces} faces")
+export(sys.argv[-1])

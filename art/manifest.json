@@ -1,6 +1,6 @@
 {
   "cap": 1200,
-  "spent": 703,
+  "spent": 793,
   "calls": [
     {"task": "01a29400-a59f-708e-9bf0-003074313a32", "tool": "image_to_image", "model": "nano-banana-pro", "credits": 9, "file": "edits/lucifer/tpose.png", "date": "2026-12-20", "sha256": "e67c204208e0e335b2cfbea1906b6b8945af19859698aa899d0dbc1cb0d955e3"},
     {"task": "01a29400-aeb9-75c8-a52d-bc0168b8d774", "tool": "image_to_image", "model": "nano-banana-pro", "credits": 9, "file": "edits/reaper/tpose.png", "date": "2026-12-20", "sha256": "4bb6a935697ddf820a5cec8dbf47ba481fe6ed702602e3c94e4a5f8299d30516"},
@@ -71,6 +71,18 @@
     {"task": "01a2945b-9628-7432-bb16-4adeef6a7c67", "tool": "animate", "model": "actions 91, 204, 208", "credits": 9, "file": "raw/harpy/clips.glb", "date": "2026-12-20", "sha256": "6043f142dae923a45825ea41e784d1797d7051aa1e7b36f3897b2df1ff55fe69"},
     {"task": "01a2945b-985a-723e-80b9-1d1470a0b992", "tool": "animate", "model": "gust of wings", "credits": 3, "file": "raw/harpy/motion.glb", "date": "2026-12-20", "sha256": "f2152c640184ab0cd6a5855fb9e8f27330ec34f9f08e080816c476027ee631cd"},
     {"task": "01a2945b-9b0c-74c1-aa4c-ef852db4d0e4", "tool": "animate", "model": "actions 85, 220", "credits": 6, "file": "raw/devil/clips.glb", "date": "2026-12-20", "sha256": "3b6cb2350ede4497a7c8f5b43aeacc79fde7d6913b4c665474f59b2e0f6b0891"},
-    {"task": "01a2945b-9d96-752d-8368-c5768603f6fd", "tool": "animate", "model": "hurled spear", "credits": 3, "file": "raw/devil/motion.glb", "date": "2026-12-20", "sha256": "c3ca491cdbae7dba1a952d4c470ac9e4dda5c2b722f2780536d10eae1c9b6111"}
+    {"task": "01a2945b-9d96-752d-8368-c5768603f6fd", "tool": "animate", "model": "hurled spear", "credits": 3, "file": "raw/devil/motion.glb", "date": "2026-12-20", "sha256": "c3ca491cdbae7dba1a952d4c470ac9e4dda5c2b722f2780536d10eae1c9b6111"},
+    {"task": "01a29493-a848-7593-be0d-1dac5b3b06be", "tool": "text_to_3d", "model": "meshy-t2.5, 30000 tris", "credits": 5, "file": "raw/arenas/helgate.glb", "date": "2026-12-20", "sha256": "f98a17edf287ccc9657ded756022873cdc7d1cfe5e0a0419cd6d325ab5d8c127"},
+    {"task": "01a29495-0f33-728b-bd39-43b11eee62a9", "tool": "text_to_3d_refine", "model": "meshy-7 pbr", "credits": 10, "file": "raw/arenas/helgate.glb", "date": "2026-12-20", "sha256": "f98a17edf287ccc9657ded756022873cdc7d1cfe5e0a0419cd6d325ab5d8c127"},
+    {"task": "01a29493-b105-7568-b94d-523d52503842", "tool": "text_to_3d", "model": "meshy-t2.5, 30000 tris", "credits": 5, "file": "raw/arenas/altar.glb", "date": "2026-12-20", "sha256": "bff22a95e08191642c5a36eb9a24029079e3cd6229572d7e91b19a10d5e54a5c"},
+    {"task": "01a29495-1dec-7542-9e84-5d7bde2e4f3f", "tool": "text_to_3d_refine", "model": "meshy-7 pbr", "credits": 10, "file": "raw/arenas/altar.glb", "date": "2026-12-20", "sha256": "bff22a95e08191642c5a36eb9a24029079e3cd6229572d7e91b19a10d5e54a5c"},
+    {"task": "01a29493-ba78-7168-920a-46a881dac163", "tool": "text_to_3d", "model": "meshy-t2.5, 30000 tris", "credits": 5, "file": "raw/arenas/throne.glb", "date": "2026-12-20", "sha256": "f5c47e91ac93d64aa7211d7f349edd4173271bb1d7b70dd82d769569a83da205"},
+    {"task": "01a29495-2bcf-751f-beb4-842ea1debd2e", "tool": "text_to_3d_refine", "model": "meshy-7 pbr", "credits": 10, "file": "raw/arenas/throne.glb", "date": "2026-12-20", "sha256": "f5c47e91ac93d64aa7211d7f349edd4173271bb1d7b70dd82d769569a83da205"},
+    {"task": "01a29493-c9f3-741a-a9f2-04692e38784e", "tool": "text_to_3d", "model": "meshy-t2.5, 30000 tris", "credits": 5, "file": "raw/arenas/dancers.glb", "date": "2026-12-20", "sha256": "a05892a6dfbb4ccf29fcc0a44d3f302be19ae172d7e9d3c0a0b09526e2a63478"},
+    {"task": "01a29495-3668-7679-a0fc-32b72b0e86b1", "tool": "text_to_3d_refine", "model": "meshy-7 pbr", "credits": 10, "file": "raw/arenas/dancers.glb", "date": "2026-12-20", "sha256": "a05892a6dfbb4ccf29fcc0a44d3f302be19ae172d7e9d3c0a0b09526e2a63478"},
+    {"task": "01a29493-d275-7164-802b-0ecb7efdaa67", "tool": "text_to_3d", "model": "meshy-t2.5, 30000 tris", "credits": 5, "file": "raw/arenas/ossuary.glb", "date": "2026-12-20", "sha256": "3892bf767e51cbd882eed61064f39785cae612e33af84de8bb8ccdae7badc271"},
+    {"task": "01a29495-3f7b-77b7-b036-c23e007e9f17", "tool": "text_to_3d_refine", "model": "meshy-7 pbr", "credits": 10, "file": "raw/arenas/ossuary.glb", "date": "2026-12-20", "sha256": "3892bf767e51cbd882eed61064f39785cae612e33af84de8bb8ccdae7badc271"},
+    {"task": "01a29493-e0e3-7607-a01b-5b1a7c23c58e", "tool": "text_to_3d", "model": "meshy-t2.5, 30000 tris", "credits": 5, "file": "raw/arenas/demon.glb", "date": "2026-12-20", "sha256": "6f0cf2a211e20cb38e80e506024c2e16d8e1709aed9432933188299194479259"},
+    {"task": "01a29495-48db-7524-9f53-299fd4625c27", "tool": "text_to_3d_refine", "model": "meshy-7 pbr", "credits": 10, "file": "raw/arenas/demon.glb", "date": "2026-12-20", "sha256": "6f0cf2a211e20cb38e80e506024c2e16d8e1709aed9432933188299194479259"}
   ]
 }

@@ -159,4 +159,18 @@
             ],
         ),
     ],
+    damnations: [
+        (
+            id: "last_hour", name: "The Last Hour",
+            trigger: (motion: [Down, Down], button: LP),
+            range: (500, 2200), gap: 1200, approach: 26, total: 400,
+            beats: [(60, 4), (216, 12)],
+        ),
+        (
+            id: "harvest", name: "Harvest",
+            trigger: (motion: [Back, Forward], button: HP),
+            range: (500, 1900), gap: 1150, approach: 26, total: 390,
+            beats: [(110, 5), (200, 18), (262, 3)],
+        ),
+    ],
 )

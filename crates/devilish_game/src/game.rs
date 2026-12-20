@@ -12,6 +12,7 @@ use crate::cli::Options;
 use crate::flow::{Flow, Mode, Nav, Order, Outcome, Screen};
 use crate::input::Players;
 use crate::loading::Ready;
+use crate::quit::Leave;
 use crate::save::{Place, Save};
 use crate::training::Training;
 
@@ -93,6 +94,8 @@ fn drive(
     if let Phase::MatchOver(winner) = fight.sim.state.phase
         && fight.sim.state.phase_frame > LAST_WORDS
         && ready.0
+        // A rematch was just ordered, and the old match is still there.
+        && flow.screen == before
     {
         let fighter = &fight.sim.state.fighters[0];
         let outcome = Outcome {
@@ -129,6 +132,7 @@ fn obey(
     mut training: ResMut<Training>,
     mut jingles: ResMut<Jingles>,
     mut exit: MessageWriter<AppExit>,
+    mut leave: MessageWriter<Leave>,
 ) {
     let mut orders = flow.bypass_change_detection().take_orders();
     if flow.mode == Mode::Training && flow.fighting() && keys.just_pressed(KeyCode::F7) {
@@ -165,7 +169,7 @@ fn obey(
                 continue;
             }
             Order::Quit => {
-                exit.write(AppExit::Success);
+                leave.write(Leave);
                 continue;
             }
             Order::Sound(name) => {
@@ -201,6 +205,7 @@ fn script(
     mut fight: ResMut<Match>,
     flow: Res<Flow>,
     mut exit: MessageWriter<AppExit>,
+    mut leave: MessageWriter<Leave>,
 ) {
     if !script.running || !ready.0 && flow.screen != Screen::Card {
         return;
@@ -211,7 +216,7 @@ fn script(
     }
     let Some(step) = script.steps.front().cloned() else {
         script.running = false;
-        exit.write(AppExit::Success);
+        leave.write(Leave);
         return;
     };
     script.pause = SCRIPT_PACE;

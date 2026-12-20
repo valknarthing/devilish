@@ -3,9 +3,10 @@
 mod common;
 
 use common::{load, play};
+use devilish_sim::data::Dir;
 use devilish_sim::input::InputFrame as I;
 use devilish_sim::world::STAGE_HALF;
-use devilish_sim::{Action, Event, Phase, Rules, World};
+use devilish_sim::{Action, Event, Phase, ROSTER, Rules, World};
 
 const COMMAND: [(u32, u16); 6] = [
     (3, 0),
@@ -72,4 +73,50 @@ fn wrong_distance_or_phase_does_nothing() {
     assert!(!damned(play(&mut judgment(3000), &COMMAND, 0)));
     let mut fight = common::duel("lucifer", "reaper", 1400);
     assert!(!damned(play(&mut fight, &COMMAND, 0)));
+}
+
+#[test]
+fn every_finisher_works_against_everyone() {
+    let bits = |dir: Dir| match dir {
+        Dir::Up => I::UP,
+        Dir::Down => I::DOWN,
+        Dir::Forward => I::RIGHT,
+        Dir::Back => I::LEFT,
+    };
+    for winner in ROSTER {
+        let count = load(winner).finishers().count();
+        assert_eq!(count, 3, "{winner}: two Damnations and the stage kill");
+        for victim in ROSTER {
+            for index in 0..count {
+                let mut world = World::judgment([winner, victim].map(load), Rules::default(), 0);
+                let scene = world.defs[0].finisher(index).clone();
+                // At both ends of the stage.
+                let middle = (scene.range.0 + scene.range.1) / 2;
+                let wall = STAGE_HALF - 400;
+                let left = if victim < winner {
+                    -wall
+                } else {
+                    wall - middle
+                };
+                world.state.fighters[0].x = left;
+                world.state.fighters[1].x = left + middle;
+                let mut script = vec![(30, 0)];
+                for &dir in &scene.trigger.motion {
+                    script.extend([(1, 0), (2, bits(dir))]);
+                }
+                script.extend([(1, 0), (1, 1 << (4 + scene.trigger.button as u16))]);
+                script.push((u32::from(scene.total) + 60, 0));
+                let events = play(&mut world, &script, 0);
+                let name = format!("{winner} against {victim}: {}", scene.id);
+                let start = Event::DamnationStart { winner: 0, index };
+                assert!(events.contains(&start), "{name} does not start");
+                let beats = events
+                    .iter()
+                    .filter(|event| matches!(event, Event::DamnationBeat { .. }));
+                assert_eq!(beats.count(), scene.beats.len(), "{name}");
+                assert_eq!(world.state.phase, Phase::MatchOver(Some(0)), "{name}");
+                assert!(world.state.fighters.iter().all(|f| f.x.abs() <= STAGE_HALF));
+            }
+        }
+    }
 }

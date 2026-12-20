@@ -31,7 +31,7 @@ pub mod world;
 pub use ai::Ai;
 pub use campaign::{Ladder, Level as Difficulty, Progress, ROSTER, Record};
 pub use collision::Rect;
-pub use data::{DamnationDef, FighterDef, HitDef, Level, MoveDef, Stance};
+pub use data::{DamnationDef, FighterDef, HitDef, Level, MoveDef, STAGE_KILL, Stance};
 pub use fighter::{Action, Fighter};
 pub use input::{Button, InputFrame};
 pub use replay::Replay;

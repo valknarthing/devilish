@@ -174,4 +174,18 @@
             ],
         ),
     ],
+    damnations: [
+        (
+            id: "communion", name: "Last Communion",
+            trigger: (motion: [Forward, Down], button: LP),
+            range: (300, 1400), gap: 500, approach: 24, total: 390,
+            beats: [(40, 5), (70, 5), (240, 12)],
+        ),
+        (
+            id: "blood_moon", name: "Blood Moon",
+            trigger: (motion: [Down, Back], button: HK),
+            range: (500, 2400), gap: 1300, approach: 26, total: 400,
+            beats: [(60, 4), (236, 18)],
+        ),
+    ],
 )

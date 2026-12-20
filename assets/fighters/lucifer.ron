@@ -179,8 +179,13 @@
             id: "bow", name: "Bow",
             trigger: (motion: [Down, Down], button: HP),
             range: (500, 1700), gap: 820, approach: 26, total: 400,
-            // Grip, knees, swing, body on the floor.
             beats: [(44, 8), (158, 4), (240, 18), (300, 3)],
+        ),
+        (
+            id: "fallen_star", name: "Fallen Star",
+            trigger: (motion: [Back, Forward], button: HK),
+            range: (500, 1800), gap: 820, approach: 26, total: 400,
+            beats: [(44, 6), (90, 3), (212, 18)],
         ),
     ],
 )

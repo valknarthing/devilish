@@ -100,6 +100,8 @@ pub struct Ai {
     followed: Option<(Action, u32)>,
     /// Numbers of own and opponent's actions, and the last frame seen.
     counts: [(u32, u16, Action); 2],
+    /// Index of the finisher for this victim.
+    taste: Option<u32>,
     /// Whether the loser will be damned.
     cruel: Option<bool>,
 }
@@ -119,6 +121,7 @@ impl Ai {
             followed: None,
             counts: [(1, 0, Action::Idle); 2],
             cruel: None,
+            taste: None,
         }
     }
 
@@ -551,7 +554,9 @@ impl Ai {
         let chance = self.skill.wit;
         let cruel = *self.cruel.get_or_insert_with(|| self.rng.chance(chance));
         let distance = (world.state.fighters[1 - who].x - me.x).abs();
-        let scene = def.damnations.first().filter(|_| cruel);
+        let count = def.finishers().count() as u32;
+        let taste = *self.taste.get_or_insert_with(|| self.rng.below(count));
+        let scene = cruel.then(|| def.finisher(taste as usize));
         let (near, far) = scene.map_or((0, 900), |scene| scene.range);
         let middle = (near + far) / 2;
         if (distance - middle).abs() > 120.max(def.walk_forward) && distance > 700 {

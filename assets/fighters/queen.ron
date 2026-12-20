@@ -170,4 +170,18 @@
             ],
         ),
     ],
+    damnations: [
+        (
+            id: "crown", name: "Crown of Thorns",
+            trigger: (motion: [Down, Down], button: HK),
+            range: (600, 2600), gap: 1500, approach: 26, total: 380,
+            beats: [(112, 4), (170, 18)],
+        ),
+        (
+            id: "verdict", name: "Off with the Head",
+            trigger: (motion: [Back, Forward], button: HP),
+            range: (1200, 3400), gap: 2200, approach: 26, total: 380,
+            beats: [(170, 18), (262, 3)],
+        ),
+    ],
 )

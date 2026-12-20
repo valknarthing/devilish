@@ -161,4 +161,18 @@
             ],
         ),
     ],
+    damnations: [
+        (
+            id: "frostbite", name: "Frostbite",
+            trigger: (motion: [Down, Down], button: LP),
+            range: (400, 1700), gap: 900, approach: 26, total: 390,
+            beats: [(52, 6), (240, 18)],
+        ),
+        (
+            id: "grave_embrace", name: "Grave Embrace",
+            trigger: (motion: [Forward, Down], button: HK),
+            range: (900, 2600), gap: 1500, approach: 26, total: 390,
+            beats: [(56, 4), (200, 12)],
+        ),
+    ],
 )

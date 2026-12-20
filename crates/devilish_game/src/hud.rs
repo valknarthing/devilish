@@ -10,6 +10,7 @@ use devilish_sim::data::SEGMENT;
 use devilish_sim::{Action, Event, FPS, Phase};
 
 use crate::bridge::{FightEvent, Match};
+use crate::cli::Options;
 use crate::flow::Flow;
 use crate::model::{Looks, current_scene};
 use crate::stage::palette;
@@ -368,7 +369,7 @@ fn update_seals(
 }
 
 /// Title and subtitle for the current moment.
-fn announcement(fight: &Match, hidden: bool) -> (String, String) {
+fn announcement(fight: &Match, looks: &Looks, hidden: bool) -> (String, String) {
     let state = &fight.sim.state;
     let name = |who: usize| fight.sim.defs[who].name.clone();
     let line = |title: &str, subtitle: &str| (title.to_string(), subtitle.to_string());
@@ -400,8 +401,13 @@ fn announcement(fight: &Match, hidden: bool) -> (String, String) {
         Phase::MatchOver(Some(who)) => {
             let damned = state.fighters[1 - who].action;
             if let devilish_sim::Action::Damned(index) = damned {
-                let title = fight.sim.defs[who].damnations[index].name.clone();
-                (title, "Damnation".into())
+                let kill = index >= fight.sim.defs[who].damnations.len();
+                if kill {
+                    (looks.1.name.clone(), "Stage kill".into())
+                } else {
+                    let title = fight.sim.defs[who].damnations[index].name.clone();
+                    (title, "Damnation".into())
+                }
             } else {
                 (format!("{} wins", name(who)), String::new())
             }
@@ -413,11 +419,13 @@ fn announcement(fight: &Match, hidden: bool) -> (String, String) {
 fn update_labels(
     fight: Res<Match>,
     flow: Res<Flow>,
+    looks: Res<Looks>,
+    options: Res<Options>,
     mut banner: Single<(&mut Banner, &mut Visibility)>,
     mut labels: Query<(&Label, &mut Text, &mut TextColor)>,
 ) {
     let state = &fight.sim.state;
-    let (title, subtitle) = announcement(&fight, !flow.fighting());
+    let (title, subtitle) = announcement(&fight, &looks, options.empty || !flow.fighting());
     for (label, mut text, mut color) in &mut labels {
         let value = match *label {
             Label::Clock => {
@@ -531,9 +539,11 @@ fn hide_for_scenes(
     fight: Res<Match>,
     looks: Res<Looks>,
     flow: Res<Flow>,
+    options: Res<Options>,
     mut panels: Query<&mut Visibility, With<Panel>>,
 ) {
-    let target = if !flow.fighting() || current_scene(&fight.sim, &looks).is_some() {
+    let target = if options.empty || !flow.fighting() || current_scene(&fight.sim, &looks).is_some()
+    {
         Visibility::Hidden
     } else {
         Visibility::Inherited

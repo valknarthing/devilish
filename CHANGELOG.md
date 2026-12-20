@@ -31,3 +31,9 @@
 - The Devil as endboss with a second life, playable after Arcade runs with all seven others
 - Scores, highscore tables, endings, options and saved progress
 - Balance of all fighters measured with thousands of computer matches
+- Seven more arenas: the Gates of Helheim, the Blood Cathedral, the Crimson Throne, the Rotting
+  Masquerade, the Storm Aerie, the Ossuary of Hours and the Ninth Circle. Arcade visits the homes of
+  the opponents, Versus and Duel let you choose
+- Two Damnations for every fighter and a stage kill in every arena
+- Fixed: a rematch counted the last victory a second time
+- Fixed: crashes of the graphics driver when the game was closed while it still prepared shaders

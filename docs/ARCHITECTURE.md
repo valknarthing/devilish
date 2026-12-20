@@ -39,7 +39,9 @@ computer, dummy, random inputs, replay ─┤
 | `loading` | Black curtain until models, arena and shaders are ready. The match waits for it |
 | `model` | Fighters: clips, limb placement, weapons, wings, severed heads |
 | `stage` | Camera, shake, slow motion, image effects |
-| `arena` | Scenery, sky, light, fog, fire |
+| `arena` | Scenery, sky, light, fog, fire, weather, from `assets/arenas/*.ron` |
+| `finisher` | What happens to the loser of a Damnation: cut, burnt, frozen, dissolved, taken |
+| `quit` | Ends the program only when no shader is being compiled any more: the NVIDIA driver crashes otherwise |
 | `fx` | Blood, sparks, dust, trails, projectiles. One mesh per layer, rebuilt every frame on the CPU |
 | `hud` | Bars, clock, seals, announcements |
 | `audio` | Sounds from events and from the frames of a move, music by phase of the match |
@@ -47,8 +49,21 @@ computer, dummy, random inputs, replay ─┤
 ## Damnations
 
 The simulation knows only range, length and beats of a Damnation (`damnations` in
-`assets/fighters/*.ron`). What it looks like is in `assets/looks/*.ron`: clips for both fighters, the
-grip, the moment of the cut and the camera shots. A beat triggers blood, sound and shake.
+`assets/fighters/*.ron`). What it looks like is a `Scene` in `assets/looks/*.ron`: clips and paths for
+both fighters, the grip, camera shots, sounds, props, and a list of `acts` with their frames, for
+example `Burn`, `Shatter` or `Bolt`. A beat triggers blood and shake.
+
+The stage kill has one definition for all, `STAGE_KILL` in the simulation, so it plays the same
+everywhere. Its `Scene` belongs to the arena (`kill`). From frame `grounds` on, camera and paths are
+measured from the middle of the arena instead of from the winner.
+
+With gore off no scene severs anything: the loser burns to ash at the moment of `strike`.
+
+## Arenas
+
+An arena is `assets/arenas/<id>.glb` with the scenery and `<id>.ron` with everything that moves or
+glows. `ARENAS` in `arena.rs` lists them with their owners. Names in the scenery have a meaning:
+`ground` must exist, `swing_*` hangs and swings, and `swing_kill_*` is moved by the stage kill.
 
 ## From match to match
 

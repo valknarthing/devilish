@@ -9,6 +9,7 @@ mod audio;
 mod bridge;
 mod cli;
 mod debug;
+mod finisher;
 mod flow;
 mod fx;
 mod game;
@@ -17,6 +18,7 @@ mod input;
 mod loading;
 mod model;
 mod pages;
+mod quit;
 mod save;
 mod stage;
 mod training;
@@ -51,7 +53,7 @@ fn main() -> AppExit {
             return AppExit::error();
         }
     };
-    let looks = match model::Looks::load(&assets, &fight.sim.defs) {
+    let looks = match model::Looks::load(&assets, &fight) {
         Ok(looks) => looks,
         Err(message) => {
             eprintln!("devilish: {message}");
@@ -73,7 +75,7 @@ fn main() -> AppExit {
         flow.begin(a, b, &save);
     }
 
-    App::new()
+    let exit = App::new()
         .add_plugins(
             DefaultPlugins
                 .set(WindowPlugin {
@@ -90,6 +92,7 @@ fn main() -> AppExit {
                         resizable: options.screenshot_at.is_none() && options.script.is_none(),
                         ..default()
                     }),
+                    close_when_requested: false,
                     ..default()
                 })
                 .set(AssetPlugin {
@@ -110,6 +113,7 @@ fn main() -> AppExit {
             stage::plugin,
             arena::plugin,
             model::plugin,
+            finisher::plugin,
             fx::plugin,
             loading::plugin,
             audio::plugin,
@@ -117,6 +121,10 @@ fn main() -> AppExit {
             debug::plugin,
             game::plugin,
             pages::plugin,
+            quit::plugin,
         ))
-        .run()
+        .run();
+    // Background threads still release the graphics device. The driver must not end before that.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    exit
 }

@@ -175,4 +175,18 @@
             ],
         ),
     ],
+    damnations: [
+        (
+            id: "hellmouth", name: "Hellmouth",
+            trigger: (motion: [Down, Down], button: HK),
+            range: (700, 2600), gap: 1600, approach: 26, total: 400,
+            beats: [(66, 10), (200, 14)],
+        ),
+        (
+            id: "skewer", name: "Skewer",
+            trigger: (motion: [Back, Forward], button: HP),
+            range: (600, 2200), gap: 1250, approach: 26, total: 400,
+            beats: [(76, 14), (240, 14)],
+        ),
+    ],
 )

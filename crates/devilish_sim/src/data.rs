@@ -3,6 +3,7 @@
 //! All times are frames (1/60 s), all distances millimetres, all speeds millimetres per frame.
 
 use std::collections::HashSet;
+use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
@@ -85,6 +86,23 @@ pub struct DamnationDef {
     /// Dramatic moments: frame and length of the impact freeze.
     pub beats: Vec<(u16, u8)>,
 }
+
+/// The finisher that works in every arena and for every fighter. What it looks like depends on
+/// the arena, its command and timing do not.
+pub static STAGE_KILL: LazyLock<DamnationDef> = LazyLock::new(|| DamnationDef {
+    id: "stage".into(),
+    name: "Stage kill".into(),
+    trigger: Trigger {
+        motion: vec![Dir::Down, Dir::Down],
+        hold: None,
+        button: Button::LK,
+    },
+    range: (0, 1500),
+    gap: 820,
+    approach: 24,
+    total: 420,
+    beats: vec![(40, 6), (112, 6), (200, 14)],
+});
 
 /// Habits of the computer player, from 0 to 100. 50 is average.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -446,6 +464,16 @@ impl std::fmt::Display for DataError {
 impl std::error::Error for DataError {}
 
 impl FighterDef {
+    /// Everything that can end a match: the own Damnations, then the stage kill.
+    pub fn finishers(&self) -> impl Iterator<Item = &DamnationDef> {
+        self.damnations.iter().chain([&*STAGE_KILL])
+    }
+
+    /// The finisher with this index in [`Self::finishers`].
+    pub fn finisher(&self, index: usize) -> &DamnationDef {
+        self.damnations.get(index).unwrap_or(&STAGE_KILL)
+    }
+
     /// Parses and checks a fighter file.
     pub fn from_ron(text: &str) -> Result<Self, DataError> {
         let options = ron::Options::default()
@@ -519,7 +547,7 @@ impl FighterDef {
                 return fail(&format!("unknown move {id}"));
             }
         }
-        for scene in &self.damnations {
+        for scene in self.finishers() {
             if scene.approach == 0
                 || scene.approach >= scene.total
                 || scene.range.0 > scene.range.1

@@ -14,7 +14,7 @@ use crate::bridge::{FightEvent, Match, Pause};
 use crate::cli::{Gore, Options};
 use crate::flow::{Flow, Screen};
 use crate::loading::Ready;
-use crate::model::{Looks, Magic, current_strike};
+use crate::model::{Looks, Magic, current_scene, current_strike};
 use crate::save::{LOUDEST, Save};
 
 /// Channel of the music.
@@ -88,7 +88,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Startup, load)
         .add_systems(
             Update,
-            (volume, jingles, effects, movement, music)
+            (volume, jingles, effects, rites, movement, music)
                 .chain()
                 .run_if(|options: Res<Options>| !options.mute && options.screenshot_at.is_none()),
         );
@@ -149,7 +149,6 @@ fn effects(
     mut sounds: ResMut<Sounds>,
     fight: Res<Match>,
     looks: Res<Looks>,
-    options: Res<Options>,
     camera: Single<&Transform, With<Camera3d>>,
 ) {
     let centre = camera.translation.x;
@@ -198,20 +197,37 @@ fn effects(
             Event::Countered { who, .. } => say("parry", 2.0, of(who)),
             Event::Warp { who, .. } => say("bats", 0.0, of(who)),
             Event::ProjectileClash { at } => say("burst", 0.0, side(at.0)),
-            Event::DamnationBeat { beat, .. } => match beat {
-                0 => say("choke", 2.0, 0.0),
-                2 if options.gore == Gore::Full => {
-                    say("sever", 6.0, 0.0);
-                    say("drip", -4.0, 0.0);
-                }
-                2 => say("burst", 5.0, 0.0),
-                _ => say("crash", 0.0, 0.0),
-            },
             Event::MatchEnd { winner: Some(who) } => {
                 let damned = matches!(fight.sim.state.fighters[1 - who].action, Action::Damned(_));
                 say(if damned { "damnation" } else { "victory" }, -2.0, 0.0);
             }
             _ => {}
+        }
+    }
+}
+
+/// Sounds of a finisher.
+fn rites(
+    audio: Res<Audio>,
+    mut sounds: ResMut<Sounds>,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    options: Res<Options>,
+    mut before: Local<u16>,
+) {
+    let Some((_, scene, frame)) = current_scene(&fight.sim, &looks) else {
+        *before = 0;
+        return;
+    };
+    let last = std::mem::replace(&mut *before, frame);
+    for (at, name, volume) in &scene.sounds {
+        if last < *at && frame >= *at {
+            let name = match name.as_str() {
+                "sever" if options.gore != Gore::Full => "burst",
+                "drip" if options.gore != Gore::Full => continue,
+                name => name,
+            };
+            play(&audio, &mut sounds, name, *volume, 0.0);
         }
     }
 }

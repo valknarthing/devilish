@@ -36,11 +36,11 @@ struct Shake(f32);
 pub fn plugin(app: &mut App) {
     app.init_resource::<Shake>()
         .insert_resource(ClearColor(palette::IRON))
-        .add_systems(Startup, spawn_camera)
+        .add_systems(PreStartup, spawn_camera)
         .add_systems(Update, (react, slow_down, follow).chain());
 }
 
-fn spawn_camera(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
+fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection {
@@ -57,7 +57,6 @@ fn spawn_camera(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
             intensity: 0.55,
             ..default()
         },
-        crate::arena::camera(&mut images),
     ));
 }
 
@@ -70,7 +69,7 @@ fn slow_down(
 ) {
     let state = &fight.sim.state;
     let severed = current_scene(&fight.sim, &looks)
-        .is_some_and(|(_, scene, frame)| (scene.sever..scene.sever + 26).contains(&frame));
+        .is_some_and(|(_, scene, frame)| (scene.strike..scene.strike + 26).contains(&frame));
     let decided = matches!(state.phase, Phase::RoundOver(_) | Phase::Judgment(_))
         && state.phase_frame < 30
         && !options.judgment;
@@ -135,7 +134,14 @@ fn follow(
         let facing = fight.sim.state.fighters[winner].facing as f32;
         let origin = fight.position(winner, blend);
         let (eye, focus) = shot_at(&scene.shots, frame.into());
-        let place = |(x, y, z): (f32, f32, f32)| origin + Vec3::new(x * facing, y, z);
+        let fixed = frame >= scene.grounds;
+        let place = |(x, y, z): (f32, f32, f32)| {
+            if fixed {
+                Vec3::new(x, y, z)
+            } else {
+                origin + Vec3::new(x * facing, y, z)
+            }
+        };
         // Narrow windows need more distance.
         let back = (1.5 / lens.aspect_ratio).max(1.0);
         let (eye, focus) = (place(eye), place(focus));

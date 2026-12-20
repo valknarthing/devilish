@@ -334,7 +334,7 @@ impl World {
             return;
         }
         let distance = (other.x - me.x).abs();
-        let Some(index) = self.defs[winner].damnations.iter().position(|scene| {
+        let Some(index) = self.defs[winner].finishers().position(|scene| {
             (scene.range.0..=scene.range.1).contains(&distance)
                 && me.input.matches(&scene.trigger, me.facing)
         }) else {
@@ -362,7 +362,7 @@ impl World {
         let Action::Damning(index) = me.action else {
             return false;
         };
-        let scene = &self.defs[winner].damnations[index];
+        let scene = self.defs[winner].finisher(index);
         let (frame, facing) = (me.frame, me.facing);
         if frame <= scene.approach {
             // Both are led to their marks, the loser only if a wall leaves too little room.

@@ -190,4 +190,18 @@
             ],
         ),
     ],
+    damnations: [
+        (
+            id: "thousand_cuts", name: "Thousand Cuts",
+            trigger: (motion: [Back, Forward], button: LP),
+            range: (500, 1900), gap: 1050, approach: 26, total: 400,
+            beats: [(60, 3), (250, 18)],
+        ),
+        (
+            id: "final_curtain", name: "Final Curtain",
+            trigger: (motion: [Down, Down], button: HP),
+            range: (700, 2400), gap: 1500, approach: 26, total: 400,
+            beats: [(88, 4), (232, 18), (280, 3)],
+        ),
+    ],
 )

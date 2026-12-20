@@ -111,20 +111,215 @@ pub struct Shot(
     pub (f32, f32, f32),
 );
 
+/// A place in a scene.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub enum Spot {
+    /// Distance from the own mark: the way the winner faces, up, towards the camera.
+    By(f32, f32, f32),
+    /// Fixed place in the arena: right, up, towards the camera.
+    At(f32, f32, f32),
+}
+
+impl Spot {
+    fn find(self, mark: Vec3, facing: f32) -> Vec3 {
+        match self {
+            Self::By(x, y, z) => mark + Vec3::new(x * facing, y, z),
+            Self::At(x, y, z) => Vec3::new(x, y, z),
+        }
+    }
+}
+
+/// What happens to the skin of a victim.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Skin {
+    /// Frozen.
+    Ice,
+    /// Charred, still glowing.
+    Ash,
+    /// Grey and dry.
+    Dry,
+}
+
+/// A timed effect. Instant ones happen at the start of their span.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Act {
+    /// The head comes off.
+    Sever,
+    /// The body bursts.
+    Burst,
+    /// The frozen body shatters.
+    Shatter,
+    /// The body is gone.
+    Vanish,
+    /// The body turns to dust and is gone at the end.
+    Dissolve,
+    /// An impact that breaks the floor.
+    Blast(Magic),
+    /// A gush of blood.
+    Splash,
+    /// Cuts, one every few frames.
+    Cut,
+    /// Great crystals from below.
+    Impale,
+    /// A ring of crystals.
+    Thorns,
+    /// The victim burns.
+    Burn,
+    /// Cold mist around the victim.
+    Freeze,
+    /// Blood flows to the winner.
+    Drain,
+    /// A whirlwind around the victim.
+    Whirl,
+    /// The soul leaves the body.
+    Soul,
+    /// Bats circle the victim.
+    Bats,
+    /// Hands from below.
+    Hands,
+    /// The floor opens.
+    Pit,
+    /// Light in the winner's hand.
+    Light(Magic),
+    /// Light along the way of the victim.
+    Trail(Magic),
+    /// A shard of ruby flies from the winner to the victim.
+    Shard,
+    /// Lightning.
+    Bolt,
+    /// Feathers.
+    Feathers,
+}
+
+/// Scenery that takes part: node, places (right, up, towards the camera) and angles.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Prop(
+    pub String,
+    pub Vec<(u16, (f32, f32, f32))>,
+    #[serde(default)] pub Vec<(u16, f32)>,
+);
+
+const fn never() -> u16 {
+    u16::MAX
+}
+
 /// Choreography of a Damnation. All times are frames of the scene.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Scene {
+    /// Title of a stage kill.
+    #[serde(default)]
+    pub name: String,
     winner: Vec<Cue>,
     loser: Vec<Cue>,
-    /// Height of the loser above the floor: frame and metres.
-    lift: Vec<(u16, f32)>,
+    #[serde(default)]
+    winner_path: Vec<(u16, Spot)>,
+    #[serde(default)]
+    loser_path: Vec<(u16, Spot)>,
+    /// How far the loser leans back and turns, in radians.
+    #[serde(default)]
+    tilt: Vec<(u16, f32, f32)>,
     /// The winner's left hand holds the loser's throat between these frames.
+    #[serde(default)]
     grip: (u16, u16),
-    /// The loser's head comes off.
-    pub sever: u16,
+    /// The winner draws a weapon that is otherwise out of sight.
+    #[serde(default)]
+    weapon: (u16, u16),
+    /// The winner's weapon points forward and up between these frames.
+    #[serde(default)]
+    aim: Option<(u16, u16, (f32, f32))>,
+    /// The winner cannot be seen between these frames.
+    #[serde(default)]
+    absent: (u16, u16),
+    /// The decisive moment, shown in slow motion.
+    pub strike: u16,
+    /// Change of the loser's skin and its strength.
+    #[serde(default)]
+    skin: Option<(Skin, Vec<(u16, f32)>)>,
+    /// Effects: first frame, last frame.
+    pub acts: Vec<(u16, u16, Act)>,
+    /// Sounds: frame, name and volume in decibels.
+    pub sounds: Vec<(u16, String, f32)>,
+    /// Moving scenery.
+    #[serde(default)]
+    pub props: Vec<Prop>,
     /// Camera cuts.
     pub shots: Vec<Shot>,
+    /// From this frame on the camera positions are places in the arena.
+    #[serde(default = "never")]
+    pub grounds: u16,
+}
+
+impl Scene {
+    /// First frame of an effect.
+    fn when(&self, wanted: Act) -> Option<u16> {
+        let mut acts = self.acts.iter();
+        acts.find(|act| act.2 == wanted).map(|act| act.0)
+    }
+
+    /// True once the head is off.
+    pub fn severed(&self, frame: u16, gore: Gore) -> bool {
+        gore == Gore::Full && self.when(Act::Sever).is_some_and(|from| frame >= from)
+    }
+
+    /// True once nothing is left of the body.
+    pub fn gone(&self, frame: u16, gore: Gore) -> bool {
+        // Without gore every victim burns to ashes instead.
+        if gore == Gore::Off && frame >= self.strike + 54 {
+            return true;
+        }
+        self.acts.iter().any(|&(from, to, act)| match act {
+            Act::Vanish => frame >= from,
+            Act::Burst | Act::Shatter => gore != Gore::Off && frame >= from,
+            Act::Dissolve => gore != Gore::Off && frame >= to,
+            _ => false,
+        })
+    }
+
+    /// Where a fighter with this mark is.
+    fn place(&self, winner: bool, frame: f32, mark: Vec3, facing: f32) -> Vec3 {
+        let path = if winner {
+            &self.winner_path
+        } else {
+            &self.loser_path
+        };
+        let next = path.partition_point(|point| f32::from(point.0) <= frame);
+        let spot = |i: usize| path[i].1.find(mark, facing);
+        match (next.checked_sub(1), path.get(next)) {
+            (Some(i), Some(&(end, _))) => {
+                let start = f32::from(path[i].0);
+                let part = (frame - start) / (f32::from(end) - start).max(1.0);
+                let (a, b) = (spot(i), spot(next));
+                // Victims fall faster and faster.
+                let part = if !winner && b.y < a.y - 0.5 {
+                    part * part
+                } else {
+                    part * part * (3.0 - 2.0 * part)
+                };
+                a.lerp(b, part)
+            }
+            (Some(i), None) => spot(i),
+            (None, _) => mark,
+        }
+    }
+}
+
+/// Place and angle of scenery in a scene.
+pub fn prop_at(prop: &Prop, home: Vec3, frame: f32) -> (Vec3, Option<f32>) {
+    let axis = |get: fn(&(f32, f32, f32)) -> f32, rest: f32| {
+        let points: Vec<_> = prop.1.iter().map(|(at, p)| (*at, get(p))).collect();
+        let first = points
+            .first()
+            .is_none_or(|point| frame < f32::from(point.0));
+        if first { rest } else { curve(&points, frame) }
+    };
+    let place = Vec3::new(
+        axis(|p| p.0, home.x),
+        axis(|p| p.1, home.y),
+        axis(|p| p.2, home.z),
+    );
+    let turning = prop.2.first().is_some_and(|p| frame >= f32::from(p.0));
+    (place, turning.then(|| curve(&prop.2, frame)))
 }
 
 /// Colour and shape of a fighter's magic.
@@ -261,21 +456,25 @@ pub fn current_scene<'a>(sim: &Sim, looks: &'a Looks) -> Option<(usize, &'a Scen
             return None;
         };
         let winner = 1 - loser;
-        let id = &sim.defs[winner].damnations[index].id;
+        let id = &sim.defs[winner].finisher(index).id;
         let frame = sim.state.fighters[loser].frame;
-        Some((winner, &looks.0[winner].damnations[id], frame))
+        let scene = looks.0[winner].damnations.get(id).unwrap_or(&looks.1);
+        Some((winner, scene, frame))
     })
 }
 
-/// The looks of both fighters.
+/// The looks of both fighters and the stage kill of the arena.
 #[derive(Resource)]
-pub struct Looks(pub [Look; 2]);
+pub struct Looks(pub [Look; 2], pub Scene);
 
 impl Looks {
-    /// Reads the looks of both fighters.
-    pub fn load(assets: &Path, defs: &[std::sync::Arc<FighterDef>; 2]) -> Result<Self, String> {
-        let [a, b] = defs.each_ref().map(|def| Look::load(assets, def));
-        Ok(Self([a?, b?]))
+    /// Reads everything that a match needs.
+    pub fn load(assets: &Path, fight: &Match) -> Result<Self, String> {
+        let [a, b] = fight.sim.defs.each_ref().map(|def| Look::load(assets, def));
+        Ok(Self(
+            [a?, b?],
+            crate::arena::stage_kill(assets, &fight.arena)?,
+        ))
     }
 }
 
@@ -294,9 +493,12 @@ pub struct Body {
 pub struct Animator {
     player: Entity,
     clips: HashMap<String, (AnimationNodeIndex, f32)>,
-    materials: Vec<Handle<StandardMaterial>>,
+    /// Materials with their own colour and roughness.
+    materials: Vec<(Handle<StandardMaterial>, LinearRgba, f32)>,
     limbs: HashMap<Limb, [Entity; 3]>,
     neck: Entity,
+    /// Middle of the body.
+    pub hips: Entity,
     weapon: Option<Entity>,
 }
 
@@ -367,6 +569,7 @@ pub fn plugin(app: &mut App) {
             place,
             animate,
             flash,
+            change_skin,
             move_wings,
             move_tail,
             show_parts,
@@ -501,7 +704,15 @@ fn bind(
         commands.entity(entity).insert(Animator {
             player: player_entity,
             clips: nodes,
-            materials: own.into_values().collect(),
+            materials: own
+                .into_values()
+                .filter_map(|handle| {
+                    let found = materials.get(&handle)?;
+                    let (color, rough) = (found.base_color.to_linear(), found.perceptual_roughness);
+                    Some((handle, color, rough))
+                })
+                .collect(),
+            hips: names["Hips"],
             limbs: [Limb::LeftArm, Limb::RightArm, Limb::LeftLeg, Limb::RightLeg]
                 .map(|limb| (limb, limb.joints().map(|joint| names[joint])))
                 .into(),
@@ -511,7 +722,8 @@ fn bind(
     }
 }
 
-fn place(
+/// Moves the bodies to their fighters.
+pub fn place(
     fight: Res<Match>,
     fixed: Res<Time<Fixed>>,
     time: Res<Time>,
@@ -522,10 +734,22 @@ fn place(
     for (body, mut transform) in &mut bodies {
         let facing = fight.sim.state.fighters[body.who].facing as f32;
         transform.translation = fight.position(body.who, fixed.overstep_fraction());
-        if let Some((winner, scene, frame)) = scene
-            && winner != body.who
-        {
-            transform.translation.y += curve(&scene.lift, frame.into());
+        if let Some((winner, scene, frame)) = scene {
+            let way = fight.sim.state.fighters[winner].facing as f32;
+            let (mine, frame) = (winner == body.who, f32::from(frame));
+            transform.translation = scene.place(mine, frame, transform.translation, way);
+            let tilt = |get: fn(&(u16, f32, f32)) -> f32| {
+                let points: Vec<_> = scene.tilt.iter().map(|p| (p.0, get(p))).collect();
+                curve(&points, frame)
+            };
+            let (lean, turn) = (tilt(|p| p.1), tilt(|p| p.2));
+            if !mine && (lean, turn) != (0.0, 0.0) {
+                // Around the hips.
+                let lean = Quat::from_rotation_z(-lean * way);
+                transform.rotation = lean * Quat::from_rotation_y(YAW * facing + turn);
+                transform.translation += Vec3::Y - lean * Vec3::Y;
+                continue;
+            }
         }
         transform.rotation.smooth_nudge(
             &Quat::from_rotation_y(YAW * facing),
@@ -703,7 +927,7 @@ fn pose<'a>(sim: &Sim, who: usize, looks: &'a Looks, clock: f32) -> Pose<'a> {
                 &scene.loser
             };
             let total = match sim.state.fighters[1 - winner].action {
-                Action::Damned(index) => sim.defs[winner].damnations[index].total,
+                Action::Damned(index) => sim.defs[winner].finisher(index).total,
                 _ => 1,
             };
             let (clip, time) = cue(track, frame, total.into());
@@ -753,16 +977,27 @@ fn animate(
 }
 
 /// Hides fighters while they step through space.
-fn vanish(fight: Res<Match>, mut bodies: Query<(&Body, &mut Visibility)>) {
+fn vanish(
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    options: Res<Options>,
+    mut bodies: Query<(&Body, &mut Visibility)>,
+) {
+    let scene = current_scene(&fight.sim, &looks);
     for (body, mut visibility) in &mut bodies {
         let fighter = &fight.sim.state.fighters[body.who];
         let gone = match fighter.action {
             Action::Attack(i) => fight.sim.defs[body.who].moves[i].warp.is_some_and(|warp| {
                 (warp.at.saturating_sub(4)..warp.at + 3).contains(&fighter.frame)
             }),
+            Action::Damned(_) => {
+                scene.is_some_and(|(_, scene, frame)| scene.gone(frame, options.gore))
+            }
+            Action::Damning(_) => scene
+                .is_some_and(|(_, scene, frame)| (scene.absent.0..scene.absent.1).contains(&frame)),
             _ => false,
         };
-        visibility.set_if_neq(if gone {
+        visibility.set_if_neq(if gone || options.empty {
             Visibility::Hidden
         } else {
             Visibility::Inherited
@@ -779,7 +1014,7 @@ fn show_parts(
     mut commands: Commands,
 ) {
     let beheaded = current_scene(&fight.sim, &looks)
-        .filter(|(_, scene, frame)| options.gore == Gore::Full && *frame >= scene.sever)
+        .filter(|(_, scene, frame)| scene.severed(*frame, options.gore))
         .map(|(winner, ..)| 1 - winner);
     for (entity, part) in &parts {
         let visible = match part.kind {
@@ -787,7 +1022,10 @@ fn show_parts(
                 let look = &looks.0[part.who];
                 !thrown(&fight.sim, part.who, look) && !look.spectral
                     || look.spectral
-                        && current_strike(&fight.sim, part.who, look).is_some_and(|s| s.weapon)
+                        && (current_strike(&fight.sim, part.who, look).is_some_and(|s| s.weapon)
+                            || current_scene(&fight.sim, &looks).is_some_and(|(who, scene, at)| {
+                                who == part.who && (scene.weapon.0..scene.weapon.1).contains(&at)
+                            }))
             }
             PartKind::Head => beheaded != Some(part.who),
             PartKind::Stump => beheaded == Some(part.who),
@@ -933,6 +1171,13 @@ fn place_limbs(
                     ((frame - hit + 8.0) / 6.0).min((hit + 22.0 - frame) / 10.0),
                 )
             }),
+            (Action::Damning(_), _) => {
+                current_scene(&fight.sim, &looks).and_then(|(_, scene, frame)| {
+                    let (from, to, aim) = scene.aim?;
+                    let (from, to, frame) = (f32::from(from), f32::from(to), f32::from(frame));
+                    Some((aim, ((frame - from) / 10.0).min((to - frame) / 14.0)))
+                })
+            }
             _ => None,
         };
         if let (Some(((forward, up), weight)), Some(weapon)) = (aimed, animator.weapon)
@@ -981,9 +1226,47 @@ fn flash(
             continue;
         }
         body.flash = (body.flash - time.delta_secs() * 7.0).max(0.0);
-        for handle in &animator.materials {
+        for (handle, ..) in &animator.materials {
             if let Some(mut material) = materials.get_mut(handle) {
                 material.emissive = LinearRgba::rgb(1.0, 0.25, 0.08) * (body.flash * 0.13);
+            }
+        }
+    }
+}
+
+/// Frozen, charred or dried victims.
+fn change_skin(
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    bodies: Query<(&Body, &Animator)>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut before: Local<f32>,
+) {
+    let scene = current_scene(&fight.sim, &looks);
+    let change = scene.and_then(|(winner, scene, frame)| {
+        let (skin, strength) = scene.skin.as_ref()?;
+        Some((1 - winner, *skin, curve(strength, frame.into())))
+    });
+    let (who, skin, strength) = change.unwrap_or((2, Skin::Dry, 0.0));
+    if strength == 0.0 && *before == 0.0 {
+        return;
+    }
+    *before = strength;
+    let (tone, glow, smooth) = match skin {
+        Skin::Ice => ([0.75, 1.15, 1.6], [0.035, 0.10, 0.19], 0.12),
+        Skin::Ash => ([0.06, 0.05, 0.05], [0.05, 0.008, 0.0], 0.95),
+        Skin::Dry => ([0.75, 0.68, 0.55], [0.012, 0.010, 0.006], 0.95),
+    };
+    for (body, animator) in &bodies {
+        let strength = if body.who == who { strength } else { 0.0 };
+        for (handle, color, rough) in &animator.materials {
+            if let Some(mut material) = materials.get_mut(handle) {
+                let mix = |own: f32, i: usize| own * ramp(1.0, tone[i], strength);
+                material.base_color =
+                    LinearRgba::rgb(mix(color.red, 0), mix(color.green, 1), mix(color.blue, 2))
+                        .into();
+                material.perceptual_roughness = ramp(*rough, smooth, strength);
+                material.emissive = LinearRgba::rgb(glow[0], glow[1], glow[2]) * strength;
             }
         }
     }

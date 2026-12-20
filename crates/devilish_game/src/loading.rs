@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::PipelineCache;
 use bevy::render::{Render, RenderApp};
 
-use crate::arena::Fire;
+use crate::arena::Landmark;
 use crate::model::Animator;
 
 /// Frames without any shader left to compile before the curtain rises.
@@ -69,14 +69,14 @@ fn watch(
     mut ready: ResMut<Ready>,
     waiting: Res<Waiting>,
     fighters: Query<(), With<Animator>>,
-    fires: Query<(), With<Fire>>,
+    arenas: Query<(), With<Landmark>>,
     mut calm: Local<u32>,
 ) {
     if ready.0 {
         *calm = 0;
         return;
     }
-    let loaded = fighters.count() == 2 && !fires.is_empty();
+    let loaded = fighters.count() == 2 && !arenas.is_empty();
     *calm = if loaded && waiting.0.load(Ordering::Relaxed) == 0 {
         *calm + 1
     } else {

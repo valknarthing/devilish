@@ -1,20 +1,144 @@
-//! The arena: scenery, sky and light.
+//! Arenas: scenery, sky, light and weather, described by `assets/arenas/<id>.ron`.
+
+use std::path::Path;
 
 use bevy::anti_alias::smaa::Smaa;
 use bevy::light::{CascadeShadowConfigBuilder, EnvironmentMapLight, NotShadowCaster};
 use bevy::prelude::*;
-use bevy::render::render_resource::AsBindGroup;
+use bevy::render::render_resource::{AsBindGroup, ShaderType};
 use bevy::shader::ShaderRef;
+use serde::Deserialize;
 
+use crate::bridge::{AssetFolder, Match};
 use crate::fx::{Layer, Particle, Particles};
+use crate::model::{Looks, Scene, current_scene, prop_at};
+
+type Rgb = (f32, f32, f32);
+
+/// All arenas: ID, name and the fighter who lives there.
+pub const ARENAS: [(&str, &str, &str); 8] = [
+    ("firmament", "Shattered Firmament", "lucifer"),
+    ("helheim", "Gates of Helheim", "hel"),
+    ("cathedral", "Blood Cathedral", "lord"),
+    ("throne", "Crimson Throne", "queen"),
+    ("masquerade", "Rotting Masquerade", "marquis"),
+    ("aerie", "Storm Aerie", "harpy"),
+    ("ossuary", "Ossuary of Hours", "reaper"),
+    ("ninth", "Ninth Circle", "devil"),
+];
+
+/// The arena of a fighter.
+pub fn home(fighter: &str) -> &'static str {
+    let found = ARENAS.iter().find(|(.., owner)| *owner == fighter);
+    found.unwrap_or(&ARENAS[0]).0
+}
+
+/// What shines in the sky.
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum Shine {
+    /// A ragged vertical tear.
+    Tear,
+    /// Moon or sun.
+    Disc,
+    /// Curtains of light.
+    Aurora,
+}
+
+/// Colours are linear.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SkyDef {
+    night: Rgb,
+    cloud: Rgb,
+    /// Share of stars.
+    stars: f32,
+    /// Density at which clouds close: small numbers mean a covered sky.
+    cover: f32,
+    /// Colour and height.
+    horizon: (Rgb, f32),
+    shine: Shine,
+    /// Place of the light: right and up.
+    at: (f32, f32),
+    size: f32,
+    /// Colour and strength.
+    glow: (Rgb, f32),
+    speed: f32,
+}
+
+/// A light without a place: colour, illuminance and where it comes from.
+#[derive(Clone, Debug, Deserialize)]
+struct Beam(Rgb, f32, Rgb);
+
+/// Something in the air.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Weather {
+    Ember,
+    Ash,
+    Snow,
+    Rain,
+    Dust,
+    Wisp,
+    Petal,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArenaDef {
+    /// Colour and density.
+    fog: (Rgb, f32),
+    /// Brightness of the surroundings and their colour above, around and below.
+    ambient: (f32, Rgb, Rgb, Rgb),
+    sky: SkyDef,
+    /// The first one casts shadows.
+    beams: Vec<Beam>,
+    /// Fire in the bowls: flames, light and its strength.
+    fire: ([f32; 4], Rgb, f32),
+    /// What is in the air, and how many per second.
+    air: Vec<(Weather, f32)>,
+    /// Lightning.
+    #[serde(default)]
+    storm: bool,
+    /// Choreography of the stage kill.
+    kill: Scene,
+}
+
+/// The stage kill of an arena.
+pub fn stage_kill(assets: &Path, id: &str) -> Result<Scene, String> {
+    ArenaDef::load(assets, id).map(|def| def.kill)
+}
+
+impl ArenaDef {
+    fn load(assets: &Path, id: &str) -> Result<Self, String> {
+        let path = assets.join(format!("arenas/{id}.ron"));
+        let text = std::fs::read_to_string(&path)
+            .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+        ron::Options::default()
+            .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
+            .from_str(&text)
+            .map_err(|error| format!("{}: {error}", path.display()))
+    }
+}
+
+#[derive(ShaderType, Clone, Default, Debug)]
+struct SkyUniform {
+    night: Vec4,
+    cloud: Vec4,
+    horizon: Vec4,
+    glow: Vec4,
+    shape: Vec4,
+    motion: Vec4,
+}
 
 /// Draws the sky.
 #[derive(Asset, AsBindGroup, TypePath, Clone, Default)]
-struct Sky {}
+struct Sky {
+    #[uniform(0)]
+    look: SkyUniform,
+}
 
 impl Material for Sky {
     fn fragment_shader() -> ShaderRef {
-        "shaders/firmament_sky.wesl".into()
+        "shaders/sky.wesl".into()
     }
     fn enable_prepass() -> bool {
         false
@@ -22,6 +146,13 @@ impl Material for Sky {
     fn enable_shadows() -> bool {
         false
     }
+}
+
+/// The arena on display.
+#[derive(Resource)]
+struct Venue {
+    id: String,
+    def: ArenaDef,
 }
 
 /// Something that floats on the spot.
@@ -32,131 +163,300 @@ struct Drift {
     size: f32,
 }
 
-/// A fire bowl.
+/// Turns around the axis that points at the camera.
 #[derive(Component)]
-pub struct Fire {
-    phase: f32,
-    due: f32,
+struct Spin {
+    home: Quat,
+    speed: f32,
+    /// Moves in steps, once per second.
+    ticks: bool,
 }
 
+/// Hangs and swings.
+#[derive(Component)]
+pub struct Swing {
+    home: Transform,
+    phase: f32,
+    angle: f32,
+    pace: f32,
+}
+
+/// A fire bowl or a group of candles.
+#[derive(Component)]
+struct Fire {
+    phase: f32,
+    due: f32,
+    candle: bool,
+}
+
+/// Everything that belongs to the arena.
 #[derive(Component)]
 struct Scenery;
 
-/// Builds the arena.
+/// Present as soon as the scenery can be seen.
+#[derive(Component)]
+pub struct Landmark;
+
+/// A light that flares up with lightning, and its normal illuminance.
+#[derive(Component)]
+struct Flare(f32);
+
+/// Builds arenas.
 pub fn plugin(app: &mut App) {
     app.add_plugins(MaterialPlugin::<Sky>::default())
-        .add_systems(Startup, spawn)
-        .add_systems(Update, (discover, drift, burn, ashes));
+        .add_systems(
+            PreUpdate,
+            build
+                .after(crate::bridge::begin)
+                .run_if(resource_exists_and_changed::<Looks>),
+        )
+        .add_systems(
+            Update,
+            (
+                discover,
+                (drift, turn, swing, burn, weather, storm).run_if(resource_exists::<Venue>),
+            ),
+        );
 }
 
-/// Camera settings that belong to the arena.
-pub fn camera(images: &mut Assets<Image>) -> impl Bundle {
-    (
+const fn srgb((r, g, b): Rgb) -> Color {
+    Color::srgb(r, g, b)
+}
+
+fn vec4((r, g, b): Rgb, w: f32) -> Vec4 {
+    Vec4::new(r, g, b, w)
+}
+
+fn build(
+    mut commands: Commands,
+    fight: Res<Match>,
+    folder: Res<AssetFolder>,
+    venue: Option<Res<Venue>>,
+    old: Query<Entity, With<Scenery>>,
+    camera: Single<Entity, With<Camera3d>>,
+    assets: Res<AssetServer>,
+    mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut skies: ResMut<Assets<Sky>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    if venue.is_some_and(|venue| venue.id == fight.arena) {
+        return;
+    }
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
+    let id = fight.arena.clone();
+    let def = match ArenaDef::load(&folder.0, &id) {
+        Ok(def) => def,
+        Err(message) => {
+            error!("{message}");
+            exit.write(AppExit::error());
+            return;
+        }
+    };
+    let (color, density) = def.fog;
+    let (intensity, above, around, below) = def.ambient;
+    commands.entity(*camera).insert((
         Msaa::Off,
         Smaa::default(),
         DistanceFog {
-            color: Color::srgb(0.055, 0.016, 0.026),
-            falloff: FogFalloff::ExponentialSquared { density: 0.026 },
+            color: srgb(color),
+            falloff: FogFalloff::ExponentialSquared { density },
             ..default()
         },
         // Gives metal something to reflect.
         EnvironmentMapLight {
-            intensity: 190.0,
+            intensity,
             ..EnvironmentMapLight::hemispherical_gradient(
-                images,
-                Color::srgb(0.30, 0.27, 0.42),
-                Color::srgb(0.85, 0.42, 0.26),
-                Color::srgb(0.12, 0.05, 0.05),
+                &mut images,
+                srgb(above),
+                srgb(around),
+                srgb(below),
             )
         },
-    )
-}
-
-fn spawn(
-    mut commands: Commands,
-    assets: Res<AssetServer>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut skies: ResMut<Assets<Sky>>,
-) {
+    ));
+    let file = format!("arenas/{id}.glb");
     commands.spawn((
         Scenery,
-        WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset("arenas/firmament.glb"))),
+        WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(file))),
     ));
+    let sky = &def.sky;
+    let look = SkyUniform {
+        night: vec4(sky.night, sky.stars),
+        cloud: vec4(sky.cloud, sky.cover),
+        horizon: vec4(sky.horizon.0, sky.horizon.1),
+        glow: vec4(sky.glow.0, sky.glow.1),
+        shape: Vec4::new(
+            sky.at.0,
+            sky.at.1,
+            sky.size,
+            match sky.shine {
+                Shine::Tear => 1.0,
+                Shine::Disc => 2.0,
+                Shine::Aurora => 3.0,
+            },
+        ),
+        motion: Vec4::new(sky.speed, 0.0, 0.0, 0.0),
+    };
     commands.spawn((
+        Scenery,
         Mesh3d(meshes.add(Sphere::new(400.0).mesh().uv(48, 24))),
-        MeshMaterial3d(skies.add(Sky::default())),
+        MeshMaterial3d(skies.add(Sky { look })),
         Transform::from_scale(Vec3::splat(-1.0)),
         NotShadowCaster,
     ));
-    commands.spawn((
-        DirectionalLight {
-            color: Color::srgb(1.0, 0.87, 0.74),
-            illuminance: 7600.0,
-            shadow_maps_enabled: true,
-            ..default()
-        },
-        CascadeShadowConfigBuilder {
-            maximum_distance: 34.0,
-            first_cascade_far_bound: 11.0,
-            ..default()
-        }
-        .build(),
-        Transform::from_xyz(-4.0, 7.0, 6.5).looking_at(Vec3::ZERO, Vec3::Y),
-    ));
-    // A weak light from the camera keeps faces readable.
-    commands.spawn((
-        DirectionalLight {
-            color: Color::srgb(0.92, 0.88, 0.95),
-            illuminance: 1500.0,
-            ..default()
-        },
-        Transform::from_xyz(2.5, 2.5, 8.0).looking_at(Vec3::Y, Vec3::Y),
-    ));
-    // The wound in the sky lights everything from behind.
-    for (x, color, illuminance) in [
-        (1.5, Color::srgb(1.0, 0.55, 0.28), 2100.0),
-        (-7.0, Color::srgb(0.42, 0.5, 1.0), 3000.0),
-    ] {
-        commands.spawn((
+    for (index, Beam(color, illuminance, from)) in def.beams.iter().enumerate() {
+        let mut beam = commands.spawn((
+            Scenery,
+            Flare(*illuminance),
             DirectionalLight {
-                color,
-                illuminance,
+                color: srgb(*color),
+                illuminance: *illuminance,
+                shadow_maps_enabled: index == 0,
                 ..default()
             },
-            Transform::from_xyz(x, 5.0, -8.0).looking_at(Vec3::Y, Vec3::Y),
+            Transform::from_translation(Vec3::from(*from)).looking_at(Vec3::Y, Vec3::Y),
         ));
+        if index == 0 {
+            beam.insert(
+                CascadeShadowConfigBuilder {
+                    maximum_distance: 34.0,
+                    first_cascade_far_bound: 11.0,
+                    ..default()
+                }
+                .build(),
+            );
+        }
     }
+    commands.insert_resource(Venue { id, def });
 }
 
 /// Finds the parts of the scenery that move or burn, once it has loaded.
 fn discover(
     mut commands: Commands,
+    venue: Option<Res<Venue>>,
     parts: Query<(Entity, &Name, &Transform), (Added<Name>, Without<Drift>)>,
 ) {
+    let Some(venue) = venue else { return };
     for (entity, name, transform) in &parts {
         let phase = name.bytes().map(f32::from).sum::<f32>() * 0.37;
+        let home = *transform;
+        let mut part = commands.entity(entity);
         if name.starts_with("lamp_") {
-            commands.entity(entity).insert((
-                Fire { phase, due: 0.0 },
+            let candle = name.starts_with("lamp_candle");
+            let due = 0.0;
+            part.insert((
+                Fire { phase, due, candle },
                 PointLight {
-                    color: Color::srgb(1.0, 0.42, 0.14),
+                    color: srgb(venue.def.fire.1),
                     range: 9.0,
                     radius: 0.2,
                     ..default()
                 },
             ));
         } else if name.starts_with("float_") || name.starts_with("halo_") {
-            let size = if name.starts_with("float_stone") {
-                0.22
-            } else {
-                0.5
+            let small = name.starts_with("float_s");
+            let size = if small { 0.22 } else { 0.5 };
+            part.insert(Drift { home, phase, size });
+        } else if name.starts_with("spin_") {
+            let (speed, ticks) = match name.as_str() {
+                "spin_hand_minute" => (-0.1047, true),
+                "spin_hand_hour" => (-0.0087, false),
+                name if name.ends_with(['0', '2']) => (0.35, false),
+                _ => (-0.52, false),
             };
-            commands.entity(entity).insert(Drift {
-                home: *transform,
-                phase,
-                size,
+            part.insert(Spin {
+                home: home.rotation,
+                speed,
+                ticks,
             });
+        } else if name.starts_with("swing_") {
+            let (angle, pace) = if name.ends_with("blade") {
+                (0.42, 1.35)
+            } else {
+                (0.028, 0.8)
+            };
+            part.insert(Swing {
+                home,
+                phase,
+                angle,
+                pace,
+            });
+        } else if name.as_str() == "ground" {
+            part.insert(Landmark);
         }
+    }
+}
+
+fn turn(time: Res<Time>, mut parts: Query<(&Spin, &mut Transform)>) {
+    let t = time.elapsed_secs();
+    for (part, mut transform) in &mut parts {
+        // A tick overshoots a little and falls back.
+        let t = if part.ticks {
+            let within = t.fract();
+            let step = (within / 0.12).min(1.0);
+            t.floor() + step + 0.5 * (within * 40.0).sin() * (-within * 14.0).exp() * step
+        } else {
+            t
+        };
+        transform.rotation = part.home * Quat::from_rotation_z(t * part.speed);
+    }
+}
+
+fn swing(
+    time: Res<Time>,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    mut parts: Query<(&Name, &Swing, &mut Transform)>,
+) {
+    let t = time.elapsed_secs();
+    let scene = current_scene(&fight.sim, &looks);
+    for (name, part, mut transform) in &mut parts {
+        let angle = (t * part.pace + part.phase).sin() * part.angle;
+        *transform = part.home;
+        transform.rotation = part.home.rotation * Quat::from_rotation_z(angle);
+        // A stage kill takes over.
+        if let Some((_, scene, frame)) = scene
+            && let Some(prop) = scene.props.iter().find(|prop| prop.0 == name.as_str())
+        {
+            let (place, angle) = prop_at(prop, part.home.translation, frame.into());
+            transform.translation = place;
+            if let Some(angle) = angle {
+                transform.rotation = part.home.rotation * Quat::from_rotation_z(angle);
+            }
+        }
+    }
+}
+
+/// Every few seconds lightning lights up clouds and arena.
+fn storm(
+    time: Res<Time>,
+    venue: Res<Venue>,
+    mut particles: ResMut<Particles>,
+    mut skies: ResMut<Assets<Sky>>,
+    mut beams: Query<(&Flare, &mut DirectionalLight)>,
+    mut bolt: Local<(f32, f32)>,
+) {
+    if !venue.def.storm {
+        return;
+    }
+    let (due, power) = &mut *bolt;
+    *due -= time.delta_secs();
+    if *due <= 0.0 {
+        *due = particles.range(3.5, 9.0);
+        *power = particles.range(0.6, 1.0);
+    } else if *due < 0.0 || *power <= 0.0 {
+        return;
+    }
+    *power = (*power - time.delta_secs() * 2.2).max(0.0);
+    // Flickers twice before it dies.
+    let flash = *power * (0.6 + 0.4 * (*power * 34.0).sin());
+    for (_, sky) in skies.iter_mut() {
+        sky.look.motion.y = flash;
+    }
+    for (flare, mut light) in &mut beams {
+        light.illuminance = flare.0 * (1.0 + 2.6 * flash);
     }
 }
 
@@ -172,13 +472,18 @@ fn drift(time: Res<Time>, mut parts: Query<(&Drift, &mut Transform)>) {
 
 fn burn(
     time: Res<Time>,
+    venue: Res<Venue>,
     mut fires: Query<(&mut Fire, &mut PointLight, &GlobalTransform)>,
     mut particles: ResMut<Particles>,
 ) {
     let t = time.elapsed_secs();
+    let (flame, _, strength) = venue.def.fire;
     for (mut fire, mut light, place) in &mut fires {
         let flicker = (t * 9.0 + fire.phase).sin() * 0.12 + (t * 23.0 + fire.phase).sin() * 0.08;
-        light.intensity = 95_000.0 * (1.0 + flicker);
+        light.intensity = strength * (1.0 + flicker) * if fire.candle { 0.45 } else { 1.0 };
+        if fire.candle {
+            continue;
+        }
         fire.due += time.delta_secs() * 46.0;
         while fire.due >= 1.0 {
             fire.due -= 1.0;
@@ -186,13 +491,14 @@ fn burn(
             let spark = particles.chance(0.12);
             let speed = particles.range(0.9, 1.9);
             let position = place.translation() + around - Vec3::Y * 0.14;
+            let [r, g, b, a] = flame;
             particles.add(if spark {
                 Particle {
                     position,
                     velocity: Vec3::new(around.x, speed * 1.5, around.z),
                     life: 1.6,
                     size: (0.018, 0.006),
-                    color: [14.0, 4.0, 0.7, 1.0],
+                    color: [r * 2.8, g * 3.2, b * 4.0, 1.0],
                     drift: 1.2,
                     ..default()
                 }
@@ -202,7 +508,7 @@ fn burn(
                     velocity: Vec3::new(-around.x * 1.2, speed, -around.z * 1.2),
                     life: 0.5,
                     size: (0.3, 0.06),
-                    color: [5.0, 1.15, 0.14, 0.6],
+                    color: [r, g, b, a],
                     stretch: 0.14,
                     ..default()
                 }
@@ -211,36 +517,94 @@ fn burn(
     }
 }
 
-/// Ash and embers in the air.
-fn ashes(
+/// Ash, snow, rain and whatever else is in the air.
+fn weather(
     time: Res<Time>,
+    venue: Res<Venue>,
     camera: Single<&Transform, With<Camera3d>>,
     mut particles: ResMut<Particles>,
-    mut due: Local<f32>,
+    mut due: Local<[f32; 4]>,
 ) {
-    *due += time.delta_secs() * 16.0;
-    while *due >= 1.0 {
-        *due -= 1.0;
-        let ember = particles.chance(0.45);
-        let position = Vec3::new(
-            camera.translation.x + particles.range(-7.0, 7.0),
-            particles.range(-0.2, 4.5),
-            particles.range(-7.0, 2.2),
-        );
-        let velocity = Vec3::new(particles.range(-0.5, 0.2), particles.range(0.05, 0.5), 0.1);
-        particles.add(Particle {
-            position,
-            velocity,
-            life: 5.0,
-            size: (0.016, 0.01),
-            color: if ember {
-                [7.0, 1.9, 0.4, 1.0]
-            } else {
-                [0.32, 0.29, 0.30, 0.6]
-            },
-            layer: if ember { Layer::Glow } else { Layer::Matter },
-            drift: 0.7,
-            ..default()
-        });
+    for (&(kind, rate), due) in venue.def.air.iter().zip(&mut *due) {
+        *due += (time.delta_secs() * rate).min(60.0);
+        while *due >= 1.0 {
+            *due -= 1.0;
+            let mut position = Vec3::new(
+                camera.translation.x + particles.range(-8.0, 8.0),
+                particles.range(-0.2, 4.5),
+                particles.range(-9.0, 2.4),
+            );
+            let mut swirl = |x: f32, low: f32, high: f32| {
+                let z = particles.range(-0.1, 0.2);
+                Vec3::new(particles.range(-x, x * 0.5), particles.range(low, high), z)
+            };
+            let mote = |velocity, life, size: f32, color, layer, drift| Particle {
+                velocity,
+                life,
+                size: (size, size * 0.6),
+                color,
+                layer,
+                drift,
+                ..default()
+            };
+            let (glow, matter) = (Layer::Glow, Layer::Matter);
+            let particle = match kind {
+                Weather::Ember => {
+                    let up = swirl(0.6, 0.15, 0.9);
+                    mote(up, 5.0, 0.016, [7.0, 1.9, 0.4, 1.0], glow, 0.7)
+                }
+                Weather::Ash => {
+                    let up = swirl(0.5, 0.05, 0.5);
+                    mote(up, 5.0, 0.016, [0.32, 0.29, 0.30, 0.6], matter, 0.7)
+                }
+                Weather::Snow => {
+                    position.y = position.y * 1.2 + 1.2;
+                    let down = swirl(1.1, -1.0, -0.45);
+                    mote(down, 5.5, 0.017, [0.75, 0.85, 1.0, 0.85], matter, 0.9)
+                }
+                Weather::Rain => {
+                    position.y += 5.0;
+                    let down = Vec3::new(-2.6, -15.0, 0.6);
+                    Particle {
+                        stretch: 0.022,
+                        ..mote(down, 0.6, 0.006, [0.42, 0.5, 0.62, 0.4], matter, 0.0)
+                    }
+                }
+                Weather::Dust => {
+                    let slow = swirl(0.12, -0.08, 0.06);
+                    mote(slow, 7.0, 0.009, [0.9, 0.72, 0.5, 0.5], glow, 0.12)
+                }
+                Weather::Wisp => {
+                    position.y *= 0.5;
+                    let up = swirl(0.3, 0.1, 0.5);
+                    mote(up, 5.0, 0.02, [0.5, 3.6, 2.2, 0.8], glow, 1.3)
+                }
+                Weather::Petal => {
+                    position.y += 1.4;
+                    let down = swirl(0.6, -0.6, -0.25);
+                    mote(down, 7.0, 0.026, [0.12, 0.02, 0.06, 0.95], matter, 1.2)
+                }
+            };
+            particles.add(Particle {
+                position,
+                ..particle
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_fighter_has_an_arena_and_every_arena_loads() {
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        for id in devilish_sim::campaign::ROSTER {
+            assert!(ARENAS.iter().any(|(.., owner)| *owner == id), "{id}");
+            let arena = home(id);
+            ArenaDef::load(&assets, arena).unwrap();
+            assert!(assets.join(format!("arenas/{arena}.glb")).exists());
+        }
     }
 }

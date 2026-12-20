@@ -12,6 +12,7 @@ use devilish_sim::data::{Dir, Kind, Trigger};
 use devilish_sim::{Button as Key, Difficulty, FighterDef, InputFrame, Progress};
 use serde::Deserialize;
 
+use crate::arena::ARENAS;
 use crate::bridge::{AssetFolder, Match};
 use crate::flow::{COLUMNS, Flow, MENU, Mode, PauseItem, Screen, tables};
 use crate::hud::Fonts;
@@ -323,6 +324,7 @@ fn draw(
                 Screen::Menu => menu(&pen, page, flow),
                 Screen::Level => level(&pen, page, flow),
                 Screen::Select => select(&pen, page, flow, &save, &cast),
+                Screen::Arena => arenas(&pen, page, flow),
                 Screen::Card => card(&pen, page, flow, &cast),
                 Screen::Pause => pause(&pen, page, flow),
                 Screen::Moves => moves(&pen, page, &fight),
@@ -474,6 +476,24 @@ fn select(pen: &Pen, page: Parent, flow: &Flow, save: &Save, cast: &Cast) {
     pen.hint(page, hint);
 }
 
+fn arenas(pen: &Pen, page: Parent, flow: &Flow) {
+    pen.heading(page, "Where shall they fall?");
+    pen.frame(page, (90.0, 250.0, 640.0, 720.0));
+    let mut lines: Vec<_> = ARENAS
+        .iter()
+        .map(|(_, name, _)| (name.to_string(), String::new()))
+        .collect();
+    lines.push(("At random".into(), String::new()));
+    pen.list(page, (140.0, 285.0, 540.0), &lines, flow.cursor, 51.0);
+    pen.frame(page, (780.0, 270.0, 1070.0, 620.0));
+    if let Some((id, ..)) = ARENAS.get(flow.cursor) {
+        page.spawn((
+            at(800.0, 290.0, 1030.0, 580.0),
+            pen.picture(&format!("arenas/{id}"), false),
+        ));
+    }
+}
+
 /// One candle for every fighter who beat the Devil.
 fn candles(pen: &Pen, page: Parent, progress: &Progress, top: f32) {
     for (index, id) in Progress::keepers().enumerate() {
@@ -621,9 +641,14 @@ fn moves(pen: &Pen, page: Parent, fight: &Match) {
                 row(page, &mv.name, trigger, &format!("after {first}"));
             }
         }
-        for scene in &def.damnations {
+        for scene in def.finishers() {
+            let kind = if scene.id == "stage" {
+                "Any arena"
+            } else {
+                "Damnation"
+            };
             let note = format!(
-                "Damnation, {}.{} to {}.{} m away",
+                "{kind}, {}.{} to {}.{} m away",
                 scene.range.0 / 1000,
                 scene.range.0 % 1000 / 100,
                 scene.range.1 / 1000,

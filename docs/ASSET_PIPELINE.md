@@ -32,6 +32,8 @@ for. The build also cuts the head off and caps the wound. The result holds the p
 | Result | Command | Needs |
 |---|---|---|
 | `assets/arenas/firmament.glb` | `blender -b --factory-startup -P tools/blender/firmament.py -- assets/arenas/firmament.glb` | Blender 5.3 |
+| the seven other arenas | `blender -b --factory-startup -P tools/blender/arenas.py -- NAME assets/arenas/NAME.glb` | Blender 5.3 |
+| `assets/ui/arenas/*.png` | `tools/build_previews.sh` | a built game, ImageMagick, a display |
 | `assets/ui/*.png` | `python3 tools/build_ui.py` | `rsvg-convert` |
 | `assets/ui/busts/*.png` | `tools/build_busts.sh` | ImageMagick, a display |
 | `assets/audio/*.ogg` | `python3 tools/build_audio.py FluidR3_GM.sf2` | `fluidsynth`, `ffmpeg` |

@@ -6,6 +6,7 @@
 use devilish_sim::campaign::{DEVIL, ROSTER, Record};
 use devilish_sim::{Difficulty, Ladder, Rules, Tally};
 
+use crate::arena::{ARENAS, home};
 use crate::cli::Gore;
 use crate::save::{LOUDEST, Save};
 
@@ -84,6 +85,7 @@ pub enum Screen {
     Menu,
     Level,
     Select,
+    Arena,
     /// Both names while the fighters load.
     Card,
     Fight,
@@ -122,6 +124,8 @@ pub struct Setup {
     pub rules: Rules,
     /// Who plays.
     pub sides: [Side; 2],
+    /// ID of the arena.
+    pub arena: String,
 }
 
 /// Something the game has to do.
@@ -280,6 +284,8 @@ pub struct Flow {
     pub place: Option<usize>,
     /// Training settings.
     pub drill: Drill,
+    /// Chosen arena.
+    arena: Option<&'static str>,
     /// Last line chosen in the main menu.
     line: usize,
     /// Seconds on this screen.
@@ -321,6 +327,7 @@ impl Flow {
             table: 0,
             place: None,
             drill: Drill::default(),
+            arena: None,
             line: 0,
             age: 0.0,
             dirty: true,
@@ -364,6 +371,7 @@ impl Flow {
                 | Screen::Menu
                 | Screen::Level
                 | Screen::Select
+                | Screen::Arena
                 | Screen::Scores
                 | Screen::Options
                 | Screen::Initials
@@ -472,6 +480,7 @@ impl Flow {
             Screen::Menu => self.menu(nav, save),
             Screen::Level => self.choose_level(nav, save),
             Screen::Select => self.select(navs, nav, save),
+            Screen::Arena => self.choose_arena(nav, save),
             Screen::Card if (nav.ok || nav.start) && self.age > 0.4 => self.age = CARD,
             Screen::Fight if self.mode == Mode::Demo => {
                 self.orders.push(Order::Backdrop);
@@ -584,8 +593,33 @@ impl Flow {
             return;
         }
         if self.picks[0].done && (self.picks[1].done || !self.picks_two()) {
-            let [a, b] = self.picks.map(|pick| ROSTER[pick.at].to_string());
-            self.begin(a, b, save);
+            if self.picks_two() {
+                self.show(Screen::Arena);
+                // Suggests the home of the second fighter.
+                let home = home(ROSTER[self.picks[1].at]);
+                self.cursor = ARENAS.iter().position(|(id, ..)| *id == home).unwrap_or(0);
+            } else {
+                self.start_picked(save);
+            }
+        }
+    }
+
+    fn start_picked(&mut self, save: &Save) {
+        let [a, b] = self.picks.map(|pick| ROSTER[pick.at].to_string());
+        self.begin(a, b, save);
+    }
+
+    fn choose_arena(&mut self, nav: Nav, save: &Save) {
+        if nav.back {
+            self.open_selection();
+        } else if let Some(choice) = self.list(nav, ARENAS.len() + 1) {
+            self.seed += 1;
+            let choice = match ARENAS.get(choice) {
+                Some(arena) => arena,
+                None => &ARENAS[self.seed as usize % ARENAS.len()],
+            };
+            self.arena = Some(choice.0);
+            self.start_picked(save);
         }
     }
 
@@ -680,10 +714,16 @@ impl Flow {
             sides[0] = Side::Computer(100);
         }
         self.fighters.clone_from(&fighters);
+        // Whoever was not asked fights at the opponent's home.
+        let arena = match self.arena {
+            Some(arena) if self.picks_two() => arena,
+            _ => home(&fighters[1]),
+        };
         self.orders.push(Order::Fight(Setup {
             fighters,
             rules,
             sides,
+            arena: arena.to_string(),
         }));
         self.show(Screen::Card);
     }
@@ -1108,6 +1148,8 @@ mod tests {
         /// From the menu into a match of the given mode.
         fn enter(&mut self, entry: usize, fighter: usize) {
             self.flow.show(Screen::Menu);
+            // The menu remembers the last mode.
+            self.flow.cursor = 0;
             self.flow.picks = Default::default();
             self.down(entry);
             self.ok();
@@ -1255,9 +1297,14 @@ mod tests {
         player.flow.press([OK, right], &mut player.save);
         assert_eq!(player.flow.screen, Screen::Select);
         player.flow.press([right, OK], &mut player.save);
-        player.orders.extend(player.flow.take_orders());
+        // The home of the second fighter is suggested.
+        assert_eq!(player.flow.screen, Screen::Arena);
+        assert_eq!(ARENAS[player.flow.cursor].0, home("harpy"));
+        player.down(1);
+        player.ok();
         let fight = player.last_fight();
         assert_eq!(fight.fighters, ["hel", "harpy"]);
+        assert_eq!(fight.arena, home("reaper"));
         assert_eq!(fight.sides, [Side::Player; 2]);
         player.end_fight(1);
         assert_eq!(player.flow.wins, [0, 1]);
@@ -1289,6 +1336,12 @@ mod tests {
         let mut player = Player::new();
         player.enter(4, 1);
         player.ok();
+        assert_eq!(player.flow.screen, Screen::Arena);
+        // At random: any arena that exists.
+        player.down(ARENAS.len() - player.flow.cursor);
+        player.ok();
+        let arena = player.last_fight().arena.clone();
+        assert!(ARENAS.iter().any(|(id, ..)| *id == arena));
         player.wait(3.0);
         let start = Nav {
             start: true,
@@ -1309,6 +1362,12 @@ mod tests {
         player.ok();
         assert_eq!(player.flow.screen, Screen::Menu);
         assert_eq!(player.orders.last(), Some(&Order::Backdrop));
+        // The choice does not follow into Arcade, which visits the opponents.
+        player.enter(0, 1);
+        player.ok();
+        assert_eq!(player.flow.mode, Mode::Arcade);
+        let fight = player.last_fight();
+        assert_eq!(fight.arena, home(&fight.fighters[1]));
     }
 
     #[test]
