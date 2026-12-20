@@ -45,6 +45,10 @@ pub struct Rules {
     pub round_seconds: u32,
     /// Starting value of the random number generator.
     pub seed: u64,
+    /// Health at the start of each round, in percent.
+    pub health: [i32; 2],
+    /// Player two is the endboss and gets a second life.
+    pub boss: bool,
 }
 
 impl Default for Rules {
@@ -53,6 +57,8 @@ impl Default for Rules {
             rounds_to_win: 2,
             round_seconds: 99,
             seed: 1,
+            health: [100; 2],
+            boss: false,
         }
     }
 }
@@ -146,6 +152,10 @@ pub enum Event {
         attacker: usize,
     },
     ThrowTech,
+    /// The endboss rises for a second life.
+    Rise {
+        who: usize,
+    },
     Breaker {
         who: usize,
     },
@@ -243,10 +253,7 @@ struct Contact {
 impl World {
     /// Prepares a match.
     pub fn new(defs: [Arc<FighterDef>; 2], rules: Rules) -> Self {
-        let fighters = [
-            Fighter::new(&defs[0], -START_X, 1),
-            Fighter::new(&defs[1], START_X, -1),
-        ];
+        let fighters = [0, 1].map(|who| enter(&defs[who], &rules, who));
         let state = State {
             tick: 0,
             fighters,
@@ -663,9 +670,10 @@ impl World {
             if self.state.fighters[victim].action != Action::Held {
                 continue;
             }
-            let Some(throw) = self.defs[attacker].moves[i].throw else {
+            let Some(mut throw) = self.defs[attacker].moves[i].throw else {
                 continue;
             };
+            throw.damage = self.power(attacker, throw.damage);
             let frame = self.state.fighters[attacker].frame;
             let judgment = matches!(self.state.phase, Phase::Judgment(_));
             if frame <= TECH_WINDOW
@@ -804,12 +812,13 @@ impl World {
     ) {
         let Contact {
             attacker,
-            hit,
+            mut hit,
             kind,
             at,
             direction,
             projectile,
         } = contact;
+        hit.damage = self.power(attacker, hit.damage);
         let victim = 1 - attacker;
         if !projectile
             && let Some(answer) = self.state.fighters[victim].counters(&self.defs[victim])
@@ -965,6 +974,7 @@ impl World {
         if timed {
             self.state.clock = self.state.clock.saturating_sub(1);
         }
+        self.rage(events);
         let health = [self.state.fighters[0].health, self.state.fighters[1].health];
         let time_out = timed && self.state.clock == 0;
         let knockout = health[0] == 0 || health[1] == 0;
@@ -976,7 +986,8 @@ impl World {
             std::cmp::Ordering::Less => Some(1),
             std::cmp::Ordering::Equal => None,
         };
-        let perfect = winner.is_some_and(|w| health[w] == self.defs[w].health);
+        let full = |w: usize| enter(&self.defs[w], &self.rules, w).health;
+        let perfect = winner.is_some_and(|w| health[w] >= full(w));
         events.push(Event::RoundEnd {
             winner,
             perfect,
@@ -998,6 +1009,55 @@ impl World {
         self.set_phase(Phase::RoundOver(winner));
     }
 
+    /// Denies the endboss its final defeat once, and feeds its anger afterwards.
+    fn rage(&mut self, events: &mut Vec<Event>) {
+        let Some(boss) = self.defs[1].boss.filter(|_| self.rules.boss) else {
+            return;
+        };
+        let last = self.state.wins[0] + 1 >= self.rules.rounds_to_win;
+        let frame = self.state.phase_frame;
+        let [player, devil] = &mut self.state.fighters;
+        if devil.enraged {
+            if frame.is_multiple_of(crate::FPS) {
+                devil.gain_meter(boss.meter);
+            }
+            return;
+        }
+        // If both fall together there is nobody left to frighten.
+        if devil.health > 0 || player.health == 0 || !last {
+            return;
+        }
+        devil.enraged = true;
+        devil.health = (self.defs[1].health * boss.health / 100).max(1);
+        devil.y = 0;
+        devil.vx = 0;
+        devil.vy = 0;
+        devil.push = 0;
+        devil.set(Action::Rise);
+        devil.combo_hits = 0;
+        devil.combo_damage = 0;
+        devil.juggle = 0;
+        player.push = player.facing * -BREAKER_PUSH;
+        if !player.airborne() {
+            player.set(Action::BlockStun {
+                time: 50,
+                low: false,
+            });
+        }
+        self.state.projectiles.clear();
+        // Time to fight the second life.
+        self.state.clock = self.rules.round_seconds * crate::FPS;
+        events.push(Event::Rise { who: 1 });
+    }
+
+    /// Damage of `attacker` including the rage of the endboss.
+    fn power(&self, attacker: usize, damage: i32) -> i32 {
+        match self.defs[attacker].boss {
+            Some(boss) if self.state.fighters[attacker].enraged => damage * boss.damage / 100,
+            _ => damage,
+        }
+    }
+
     fn next_round(&mut self, events: &mut Vec<Event>) {
         if self.state.round >= MAX_ROUNDS {
             let [a, b] = self.state.wins;
@@ -1013,17 +1073,28 @@ impl World {
         self.state.clock = self.rules.round_seconds * crate::FPS;
         self.state.hit_stop = 0;
         self.state.projectiles.clear();
-        for (who, (x, facing)) in [(-START_X, 1), (START_X, -1)].into_iter().enumerate() {
-            let meter = self.state.fighters[who].meter;
-            self.state.fighters[who] = Fighter::new(&self.defs[who], x, facing);
-            // Meter carries over, health does not.
-            self.state.fighters[who].meter = meter;
+        for who in 0..2 {
+            let before = &self.state.fighters[who];
+            // Meter and rage carry over, health does not.
+            let (meter, enraged) = (before.meter, before.enraged);
+            let fighter = &mut self.state.fighters[who];
+            *fighter = enter(&self.defs[who], &self.rules, who);
+            fighter.meter = meter;
+            fighter.enraged = enraged;
         }
         self.set_phase(Phase::Intro);
         events.push(Event::RoundStart {
             round: self.state.round,
         });
     }
+}
+
+/// A fighter at the start of a round.
+fn enter(def: &FighterDef, rules: &Rules, who: usize) -> Fighter {
+    let side = if who == 0 { -1 } else { 1 };
+    let mut fighter = Fighter::new(def, side * START_X, -side);
+    fighter.health = (def.health * rules.health[who] / 100).clamp(1, def.health);
+    fighter
 }
 
 /// Combo scaling: full damage for two hits, then 10% less per hit, at least 30%.

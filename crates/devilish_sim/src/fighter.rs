@@ -22,6 +22,8 @@ const ENHANCE_WINDOW: u16 = 10;
 const BREAKER_COST: i32 = 2 * SEGMENT;
 /// Duration of the breaker burst.
 const BREAKER_TIME: u16 = 24;
+/// Length of the endboss rising again.
+pub const RISE_TIME: u16 = 110;
 /// Both fighters recover for this long after a broken throw.
 const TECH_TIME: u16 = 20;
 
@@ -72,6 +74,8 @@ pub enum Action {
     GetUp,
     /// Breaker burst.
     Breaker,
+    /// The endboss rises for a second life.
+    Rise,
     /// Beaten, swaying, waiting for judgment.
     Dazed,
     /// Out of the fight.
@@ -123,6 +127,8 @@ pub struct Fighter {
     pub air_jumps: u8,
     /// Remaining frames at half speed.
     pub slowed: u16,
+    /// The endboss lives for the second time.
+    pub enraged: bool,
     /// Input history.
     pub input: InputBuffer,
 }
@@ -149,6 +155,7 @@ impl Fighter {
             juggle: 0,
             air_jumps: 0,
             slowed: 0,
+            enraged: false,
             input: InputBuffer::default(),
         }
     }
@@ -218,6 +225,7 @@ impl Fighter {
             | Action::Throwing(_)
             | Action::Tech
             | Action::Breaker
+            | Action::Rise
             | Action::Dead
             | Action::Damning(_)
             | Action::Damned(_)
@@ -348,6 +356,7 @@ impl Fighter {
             }
             Action::Tech if frame >= TECH_TIME => self.rest(),
             Action::Breaker if frame >= BREAKER_TIME => self.rest(),
+            Action::Rise if frame >= RISE_TIME => self.rest(),
             Action::HitStun(time) if frame >= time => self.set(Action::Idle),
             Action::BlockStun { time, low } if frame >= time => {
                 self.set(if self.input.now().button(Button::Block) {
@@ -531,7 +540,11 @@ impl Fighter {
                 } else {
                     def.walk_back
                 };
-                self.vx = self.pace(speed) * dir * self.facing;
+                let percent = match def.boss {
+                    Some(boss) if self.enraged => boss.speed,
+                    _ => 100,
+                };
+                self.vx = self.pace(speed * percent / 100) * dir * self.facing;
             }
             Action::Dash(dir) => {
                 let dash = if dir > 0 {

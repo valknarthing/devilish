@@ -3,7 +3,7 @@
     id: "hel",
     name: "Hel",
     title: "Queen of the Dead",
-    health: 950,
+    health: 1060,
     walk_forward: 34,
     walk_back: 33,
     dash_forward: (speed: 88, frames: 17),
@@ -15,94 +15,95 @@
     stand: [(0, 0, 520, 1250), (40, 1250, 380, 580)],
     crouch: [(0, 0, 640, 1120)],
     air: [(0, 250, 560, 1380)],
+    style: (rush: 30, zone: 85, air: 30, grab: 25),
     moves: [
         (
             id: "lp", name: "Cold Hand", total: 21,
             trigger: (button: LP),
-            hits: [(from: 7, to: 9, area: (620, 1250, 720, 260), damage: 28, level: High, hit_stun: 17, block_stun: 12, push: 40, hit_stop: 5)],
+            hits: [(from: 7, to: 9, area: (620, 1250, 720, 260), damage: 34, level: High, hit_stun: 17, block_stun: 12, push: 40, hit_stop: 5)],
             cancel: (8, 17),
         ),
         (
             id: "lp2", name: "Widow's Cut", total: 34,
             trigger: (button: LP), follows: ["lp"],
             motion: [(from: 1, to: 8, x: 30)],
-            hits: [(from: 10, to: 13, area: (800, 700, 1100, 900), damage: 50, hit_stun: 22, block_stun: 15, push: 80, hit_stop: 8)],
+            hits: [(from: 10, to: 13, area: (800, 700, 1100, 900), damage: 59, hit_stun: 22, block_stun: 15, push: 80, hit_stop: 8)],
             cancel: (11, 20),
         ),
         (
             id: "hp", name: "Harvest", total: 40,
             trigger: (button: HP),
-            hits: [(from: 14, to: 17, area: (900, 850, 1250, 600), damage: 72, hit_stun: 24, block_stun: 17, push: 100, hit_stop: 10)],
+            hits: [(from: 14, to: 17, area: (900, 850, 1250, 600), damage: 85, hit_stun: 24, block_stun: 17, push: 100, hit_stop: 10)],
             cancel: (15, 22),
         ),
         (
             id: "lk", name: "Frozen Heel", total: 25,
             trigger: (button: LK),
-            hits: [(from: 8, to: 10, area: (660, 600, 820, 320), damage: 34, hit_stun: 18, block_stun: 13, push: 60, hit_stop: 6)],
+            hits: [(from: 8, to: 10, area: (660, 600, 820, 320), damage: 41, hit_stun: 18, block_stun: 13, push: 60, hit_stop: 6)],
             cancel: (9, 16),
         ),
         (
             id: "hk", name: "Winter's Arch", total: 40,
             trigger: (button: HK),
-            hits: [(from: 14, to: 17, area: (680, 1050, 880, 700), damage: 78, level: High, hit_stun: 26, block_stun: 18, push: 120, hit_stop: 10)],
+            hits: [(from: 14, to: 17, area: (680, 1050, 880, 700), damage: 93, level: High, hit_stun: 26, block_stun: 18, push: 120, hit_stop: 10)],
         ),
         (
             id: "overhead", name: "Bonesplitter", total: 47,
             trigger: (hold: Forward, button: HP),
             motion: [(from: 6, to: 18, x: 22)],
-            hits: [(from: 23, to: 26, area: (850, 200, 900, 1600), damage: 82, level: Overhead, hit_stun: 26, block_stun: 18, push: 60, hit_stop: 11)],
+            hits: [(from: 23, to: 26, area: (850, 200, 900, 1600), damage: 97, level: Overhead, hit_stun: 26, block_stun: 18, push: 60, hit_stop: 11)],
         ),
         (
             id: "clp", name: "Grave Scratch", total: 19, stance: Crouch,
             trigger: (button: LP),
-            hits: [(from: 6, to: 8, area: (580, 700, 640, 240), damage: 24, hit_stun: 15, block_stun: 11, push: 40, hit_stop: 5)],
+            hits: [(from: 6, to: 8, area: (580, 700, 640, 240), damage: 29, hit_stun: 15, block_stun: 11, push: 40, hit_stop: 5)],
             cancel: (7, 13),
         ),
         (
             id: "uppercut", name: "Raise the Dead", total: 48, stance: Crouch,
             trigger: (button: HP),
-            hits: [(from: 11, to: 15, area: (620, 600, 800, 1600), damage: 115, hit_stun: 30, block_stun: 18, push: 70, hit_stop: 13, reaction: Launch(28, 110))],
+            hits: [(from: 11, to: 15, area: (620, 600, 800, 1600), damage: 137, hit_stun: 30, block_stun: 18, push: 70, hit_stop: 13, reaction: Launch(28, 110))],
         ),
         (
             id: "clk", name: "Ankle Biter", total: 22, stance: Crouch,
             trigger: (button: LK),
-            hits: [(from: 7, to: 9, area: (620, 0, 780, 260), damage: 25, level: Low, hit_stun: 16, block_stun: 12, push: 50, hit_stop: 5)],
+            hits: [(from: 7, to: 9, area: (620, 0, 780, 260), damage: 30, level: Low, hit_stun: 16, block_stun: 12, push: 50, hit_stop: 5)],
             cancel: (8, 14),
         ),
         (
             id: "sweep", name: "Black Ice", total: 44, stance: Crouch,
             trigger: (hold: Back, button: HK),
-            hits: [(from: 13, to: 16, area: (720, 0, 1020, 300), damage: 68, level: Low, hit_stun: 20, block_stun: 14, push: 60, hit_stop: 8, reaction: Trip)],
+            hits: [(from: 13, to: 16, area: (720, 0, 1020, 300), damage: 81, level: Low, hit_stun: 20, block_stun: 14, push: 60, hit_stop: 8, reaction: Trip)],
         ),
         (
             id: "chk", name: "Stone Knee", total: 35, stance: Crouch,
             trigger: (button: HK),
-            hits: [(from: 11, to: 14, area: (600, 500, 720, 700), damage: 58, hit_stun: 22, block_stun: 15, push: 75, hit_stop: 8)],
+            hits: [(from: 11, to: 14, area: (600, 500, 720, 700), damage: 69, hit_stun: 22, block_stun: 15, push: 75, hit_stop: 8)],
         ),
         (
             id: "jp", name: "Descending Moon", total: 42, stance: Air,
             trigger: (button: HP),
-            hits: [(from: 9, to: 16, area: (560, 0, 950, 1000), damage: 64, level: Overhead, hit_stun: 26, block_stun: 16, push: 60, hit_stop: 9)],
+            hits: [(from: 9, to: 16, area: (560, 0, 950, 1000), damage: 76, level: Overhead, hit_stun: 26, block_stun: 16, push: 60, hit_stop: 9)],
         ),
         (
             id: "jlp", name: "Crow's Beak", total: 30, stance: Air,
             trigger: (button: LP),
-            hits: [(from: 5, to: 14, area: (400, 450, 600, 500), damage: 38, level: Overhead, hit_stun: 20, block_stun: 13, push: 45)],
+            hits: [(from: 5, to: 14, area: (400, 450, 600, 500), damage: 46, level: Overhead, hit_stun: 20, block_stun: 13, push: 45)],
         ),
         (
             id: "jk", name: "Pale Rider", total: 40, stance: Air,
             trigger: (button: HK),
-            hits: [(from: 7, to: 19, area: (560, 100, 840, 450), damage: 60, level: Overhead, hit_stun: 24, block_stun: 15, push: 75, hit_stop: 8)],
+            hits: [(from: 7, to: 19, area: (560, 100, 840, 450), damage: 71, level: Overhead, hit_stun: 24, block_stun: 15, push: 75, hit_stop: 8)],
         ),
         (
             id: "jlk", name: "Falling Stone", total: 30, stance: Air,
             trigger: (button: LK),
-            hits: [(from: 5, to: 16, area: (380, 150, 520, 550), damage: 38, level: Overhead, hit_stun: 20, block_stun: 13, push: 45)],
+            hits: [(from: 5, to: 16, area: (380, 150, 520, 550), damage: 46, level: Overhead, hit_stun: 20, block_stun: 13, push: 45)],
         ),
         (
             id: "throw", name: "Out of My Realm", total: 34,
             trigger: (button: Throw),
-            throw: (active: (6, 8), range: 850, release: 30, total: 48, damage: 105, launch: (95, 70)),
+            throw: (active: (6, 8), range: 850, release: 30, total: 48, damage: 125, launch: (95, 70)),
         ),
         // Half the fight is here: cold slows whoever it touches.
         (
@@ -110,7 +111,7 @@
             trigger: (motion: [Down, Forward], button: LP), enhanced: "frost_rot_ex",
             projectile: (
                 spawn: 17, offset: (750, 1000), speed: (68, 0), lifetime: 130,
-                hit: (area: (0, -170, 420, 340), damage: 55, hit_stun: 24, block_stun: 16, push: 60, hit_stop: 7, slow: 150),
+                hit: (area: (0, -170, 420, 340), damage: 65, hit_stun: 24, block_stun: 16, push: 60, hit_stop: 7, slow: 150),
             ),
         ),
         (
@@ -118,7 +119,7 @@
             clip: "frost_rot",
             projectile: (
                 spawn: 17, offset: (750, 1000), speed: (100, 0), lifetime: 130,
-                hit: (area: (0, -260, 640, 520), damage: 85, hit_stun: 44, block_stun: 20, push: 10, hit_stop: 10, slow: 240),
+                hit: (area: (0, -260, 640, 520), damage: 101, hit_stun: 44, block_stun: 20, push: 10, hit_stop: 10, slow: 240),
             ),
         ),
         // Erupts at a fixed distance and must be blocked low.
@@ -127,7 +128,7 @@
             trigger: (motion: [Down, Back], button: LK), enhanced: "grave_hands_ex",
             projectile: (
                 spawn: 25, offset: (2300, 0), speed: (0, 0), lifetime: 14,
-                hit: (area: (0, 0, 1000, 420), damage: 70, level: Low, hit_stun: 24, block_stun: 18, push: 20, hit_stop: 8, reaction: Trip),
+                hit: (area: (0, 0, 1000, 420), damage: 83, level: Low, hit_stun: 24, block_stun: 18, push: 20, hit_stop: 8, reaction: Trip),
             ),
         ),
         (
@@ -135,19 +136,19 @@
             clip: "grave_hands",
             projectile: (
                 spawn: 22, offset: (2000, 0), speed: (0, 0), lifetime: 18,
-                hit: (area: (0, 0, 2900, 620), damage: 100, level: Low, hit_stun: 30, block_stun: 22, push: 10, hit_stop: 11, reaction: Launch(0, 105)),
+                hit: (area: (0, 0, 2900, 620), damage: 119, level: Low, hit_stun: 30, block_stun: 22, push: 10, hit_stop: 11, reaction: Launch(0, 105)),
             ),
         ),
         (
             id: "sickle_pull", name: "Sickle Pull", total: 46, kind: Special,
             trigger: (motion: [Back, Forward], button: HP), enhanced: "sickle_pull_ex",
-            hits: [(from: 16, to: 19, area: (1050, 600, 1500, 800), damage: 65, hit_stun: 34, block_stun: 16, push: -90, hit_stop: 10)],
+            hits: [(from: 16, to: 19, area: (1050, 600, 1500, 800), damage: 77, hit_stun: 34, block_stun: 16, push: -90, hit_stop: 10)],
         ),
         (
             id: "sickle_pull_ex", name: "Sickle Pull, enhanced", total: 44, kind: Special, cost: 100,
             clip: "sickle_pull",
             armor: (2, 15),
-            hits: [(from: 16, to: 20, area: (1150, 400, 1800, 1200), damage: 100, hit_stun: 42, block_stun: 18, push: -110, hit_stop: 12, slow: 120)],
+            hits: [(from: 16, to: 20, area: (1150, 400, 1800, 1200), damage: 119, hit_stun: 42, block_stun: 18, push: -110, hit_stop: 12, slow: 120)],
         ),
         (
             id: "wrath", name: "Infernal Wrath: Endless Winter", total: 92, kind: Super, cost: 300,
@@ -155,8 +156,8 @@
             invincible: (1, 14),
             motion: [(from: 7, to: 16, x: 130), (from: 36, to: 44, x: 40)],
             hits: [
-                (from: 15, to: 20, area: (800, 300, 1300, 1500), damage: 110, hit_stun: 48, block_stun: 34, push: 10, hit_stop: 16, slow: 60),
-                (from: 46, to: 52, area: (900, 0, 1700, 2100), damage: 230, hit_stun: 40, block_stun: 20, push: 90, hit_stop: 24, reaction: Launch(85, 105), slow: 240),
+                (from: 15, to: 20, area: (800, 300, 1300, 1500), damage: 131, hit_stun: 48, block_stun: 34, push: 10, hit_stop: 16, slow: 60),
+                (from: 46, to: 52, area: (900, 0, 1700, 2100), damage: 273, hit_stun: 40, block_stun: 20, push: 90, hit_stop: 24, reaction: Launch(85, 105), slow: 240),
             ],
         ),
     ],

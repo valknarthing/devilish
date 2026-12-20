@@ -69,7 +69,10 @@ fn riposte_answers_strikes_without_damage_and_heals() {
             .iter()
             .any(|e| matches!(e, Event::Hit { attacker: 0, .. }))
     );
-    assert_eq!(world.state.fighters[0].health, 548, "40% of 120");
+    let hit = &def_move(&world, "riposte_hit").hits[0];
+    let healed = hit.damage * hit.heal / 100;
+    assert!(healed > 0);
+    assert_eq!(world.state.fighters[0].health, 500 + healed);
 }
 
 #[test]
@@ -115,12 +118,21 @@ fn bat_step_appears_behind_and_stays_in_the_arena() {
 
 #[test]
 fn drain_heals_all_damage_up_to_full_health() {
-    for (before, after) in [(400, 510), (1000, 1020)] {
+    for low in [true, false] {
         let mut world = duel("lord", "reaper", 900);
+        let full = world.defs[0].health;
+        let damage = def_move(&world, "drain").throw.unwrap().damage;
+        let before = if low { 400 } else { full - 20 };
+        let after = (before + damage).min(full);
         world.state.fighters[0].health = before;
         play(&mut world, &[(2, D), (2, L), (1, L | I::LP), (120, 0)], 0);
         assert_eq!(world.state.fighters[0].health, after);
     }
+}
+
+fn def_move<'a>(world: &'a World, id: &str) -> &'a devilish_sim::MoveDef {
+    let def = &world.defs[0];
+    &def.moves[def.find(id).unwrap()]
 }
 
 fn struck(events: &[Event]) -> bool {
@@ -251,7 +263,9 @@ fn sky_snatch_grabs_only_in_the_air_and_can_be_broken() {
     assert_eq!(world.state.fighters[0].y, world.state.fighters[1].y);
     let mut broken = world.clone();
     play(&mut world, &[(90, 0)], 0);
-    assert_eq!(world.state.fighters[1].health, 1100 - 130);
+    let snatch = &world.defs[0].moves[world.defs[0].find("snatch").unwrap()];
+    let left = world.defs[1].health - snatch.throw.unwrap().damage;
+    assert_eq!(world.state.fighters[1].health, left);
     assert!(world.state.fighters.iter().all(|f| f.y == 0));
 
     let events = play(&mut broken, &[(2, 0)], I::THROW);

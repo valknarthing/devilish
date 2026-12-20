@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 devilish_sim.workspace = true
+ron.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

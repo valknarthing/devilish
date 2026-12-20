@@ -51,6 +51,12 @@ pub struct FighterDef {
     pub crouch: Vec<LocalBox>,
     /// Vulnerable boxes in the air.
     pub air: Vec<LocalBox>,
+    /// How the computer plays this fighter.
+    #[serde(default)]
+    pub style: Style,
+    /// What changes when this fighter is the endboss.
+    #[serde(default)]
+    pub boss: Option<BossDef>,
     /// All attacks.
     pub moves: Vec<MoveDef>,
     /// Ways to end a beaten opponent.
@@ -78,6 +84,45 @@ pub struct DamnationDef {
     pub total: u16,
     /// Dramatic moments: frame and length of the impact freeze.
     pub beats: Vec<(u16, u8)>,
+}
+
+/// Habits of the computer player, from 0 to 100. 50 is average.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Style {
+    /// Attacks instead of waiting.
+    pub rush: u32,
+    /// Keeps away and uses projectiles.
+    pub zone: u32,
+    /// Jumps.
+    pub air: u32,
+    /// Throws.
+    pub grab: u32,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            rush: 50,
+            zone: 50,
+            air: 50,
+            grab: 50,
+        }
+    }
+}
+
+/// The second life of the endboss. It begins when the boss would lose the match.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BossDef {
+    /// Health of the second life in percent.
+    pub health: i32,
+    /// Damage in percent.
+    pub damage: i32,
+    /// Walking speed in percent.
+    pub speed: i32,
+    /// Meter gained every second.
+    pub meter: i32,
 }
 
 /// A dash.

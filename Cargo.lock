@@ -6830,6 +6830,8 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "devilish_sim",
+ "ron",
+ "serde_json",
 ]
 
 [[package]]

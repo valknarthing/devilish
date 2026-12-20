@@ -45,6 +45,14 @@ fn every_fighter_file_is_valid() {
     }
 }
 
+/// Damage of one of Lucifer's moves, so that balancing does not break these tests.
+fn damage(id: &str) -> i32 {
+    let def = common::load("lucifer");
+    let mv = &def.moves[def.find(id).unwrap()];
+    let hit = mv.hits.first().or(mv.projectile.as_ref().map(|p| &p.hit));
+    hit.map_or_else(|| mv.throw.unwrap().damage, |hit| hit.damage)
+}
+
 #[test]
 fn nobody_acts_before_the_signal() {
     let mut world = match_of("lucifer", "reaper");
@@ -57,7 +65,10 @@ fn nobody_acts_before_the_signal() {
 #[test]
 fn jab_hits_in_range_and_whiffs_outside() {
     let mut near = duel("lucifer", "reaper", 900);
-    assert_eq!(hits(&play(&mut near, &[(1, LP), (20, 0)], 0)), [30]);
+    assert_eq!(
+        hits(&play(&mut near, &[(1, LP), (20, 0)], 0)),
+        [damage("lp")]
+    );
     let mut far = duel("lucifer", "reaper", 3000);
     assert!(hits(&play(&mut far, &[(1, LP), (20, 0)], 0)).is_empty());
 }
@@ -99,7 +110,7 @@ fn block_levels() {
 fn blocked_normals_are_free_and_specials_chip_without_killing() {
     let mut world = duel("lucifer", "reaper", 900);
     play(&mut world, &[(4, 0), (1, HP), (40, 0)], BLOCK);
-    assert_eq!(world.state.fighters[1].health, 1100);
+    assert_eq!(world.state.fighters[1].health, world.defs[1].health);
     world.state.fighters[1].health = 3;
     play(&mut world, &[(2, D), (2, R), (1, R | LP), (80, 0)], BLOCK);
     assert_eq!(world.state.fighters[1].health, 1);
@@ -110,7 +121,8 @@ fn string_is_a_true_combo_with_scaling() {
     let mut world = duel("lucifer", "reaper", 900);
     let script = [(1, LP), (9, 0), (1, LP), (10, 0), (1, HP), (30, 0)];
     let events = play(&mut world, &script, 0);
-    assert_eq!(hits(&events), [30, 35, 63], "third hit does 90%");
+    let expected = [damage("lp"), damage("lp2"), damage("lp3") * 90 / 100];
+    assert_eq!(hits(&events), expected, "third hit does 90%");
     assert!(matches!(
         world.state.fighters[1].action,
         Action::Launched | Action::Down
@@ -126,7 +138,7 @@ fn fireball_flies_and_hits() {
             .iter()
             .any(|e| matches!(e, Event::ProjectileSpawn { owner: 0, .. }))
     );
-    assert_eq!(hits(&events), [70]);
+    assert_eq!(hits(&events), [damage("morningstar")]);
     assert!(world.state.projectiles.is_empty());
 }
 
@@ -141,7 +153,7 @@ fn enhanced_special_costs_one_segment() {
             .iter()
             .any(|e| matches!(e, Event::Enhanced { who: 0, .. }))
     );
-    assert_eq!(hits(&events), [105]);
+    assert_eq!(hits(&events), [damage("morningstar_ex")]);
     assert!(world.state.fighters[0].meter < 100);
 }
 
@@ -149,14 +161,14 @@ fn enhanced_special_costs_one_segment() {
 fn throw_beats_block_and_can_be_broken() {
     let mut world = duel("lucifer", "reaper", 800);
     let events = play(&mut world, &[(4, 0), (1, THROW), (60, 0)], BLOCK);
-    assert_eq!(hits(&events), [110]);
+    assert_eq!(hits(&events), [damage("throw")]);
 
     let mut world = duel("lucifer", "reaper", 800);
     play(&mut world, &[(1, THROW), (7, 0)], 0);
     assert_eq!(world.state.fighters[1].action, Action::Held);
     let events = play(&mut world, &[(1, 0)], THROW);
     assert!(events.contains(&Event::ThrowTech));
-    assert_eq!(world.state.fighters[1].health, 1100);
+    assert_eq!(world.state.fighters[1].health, world.defs[1].health);
 }
 
 #[test]
