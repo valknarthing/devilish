@@ -36,7 +36,7 @@ for. The build also cuts the head off and caps the wound. The result holds the p
 | `assets/ui/arenas/*.png` | `tools/build_previews.sh` | a built game, ImageMagick, a display |
 | `assets/ui/*.png` | `python3 tools/build_ui.py` | `rsvg-convert` |
 | `assets/ui/busts/*.png` | `tools/build_busts.sh` | ImageMagick, a display |
-| `assets/ui/logo.png`, `logo_shadow.png`, `docs/images/logo.png` | `tools/build_logo.sh` | Blender 5.3, ImageMagick |
+| `assets/ui/logo.png`, `logo_shadow.png`, `icon.png`, `docs/images/logo.png`, `icon.ico` | `tools/build_logo.sh` | Blender 5.3, ImageMagick |
 | `assets/audio/music_*.ogg`, stingers | `tools/audio/.venv/bin/python -I tools/audio/music.py [--only CUES] [--takes N]` | an NVIDIA GPU with 12 GB, `ffmpeg` |
 | `assets/audio/*.ogg`, effects | `HF_TOKEN=... tools/audio/.venv/bin/python -I tools/audio/sfx.py [--only CUES]` | an NVIDIA GPU, a Hugging Face token, `ffmpeg` |
 | older sounds and the fallback music | `python3 tools/build_audio.py FluidR3_GM.sf2` | `fluidsynth`, `ffmpeg` |

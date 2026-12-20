@@ -1,6 +1,6 @@
 """Renders the logo: the horned D as the first letter of "Devilish", forged in iron and gold.
 
-    blender -b -P tools/blender/logo.py -- OUT.png [WIDTH]
+    blender -b -P tools/blender/logo.py -- OUT.png [WIDTH] [sigil]
 
 The shapes are the sigil of tools/build_ui.py and the font New Rocker. The word is extruded and
 bevelled; faces pointing at the camera are blackened iron, edges and the sigil are worn gold,
@@ -196,7 +196,8 @@ def main():
     cap = max(v[1] for v in probe_obj.bound_box)
     bpy.data.objects.remove(probe_obj)
 
-    iron, gold = materials(cap * 1.55)
+    # The bands of the metals follow the height of what is shown.
+    iron, gold = materials(cap * (2.7 if "sigil" in args else 1.55))
 
     # The sigil as the D: its letter as tall as the "l", standing on the baseline.
     k = cap * 1.12 / 84
@@ -205,11 +206,16 @@ def main():
     d_right = 48 * k
     word.location.x = d_right - 0.02 * cap
 
+    sigil = "sigil" in args
     # A blade under the word, growing out of the spike of the D.
     end = word.location.x + max(v[0] for v in word.bound_box) * 1.0
     blade = (f"M-12,62 C10,66 {end / k * 0.45:.1f},58 {end / k:.1f},56 "
              f"C{end / k * 0.5:.1f},64 6,72 -16,70 Z")
-    d_parts.append(curve("blade", blade, k, base))
+    if sigil:
+        # Only the D, for the icon.
+        bpy.data.objects.remove(word)
+    else:
+        d_parts.append(curve("blade", blade, k, base))
 
     for obj in d_parts:
         shape(obj, 0.06 * cap, 0.018 * cap)
@@ -218,15 +224,27 @@ def main():
     text.bevel_resolution = 4
     text.resolution_u = 24
 
-    meshes = [to_mesh(obj) for obj in [word] + d_parts]
-    paint(meshes[0], iron, gold)
-    for obj in meshes[1:]:
-        paint(obj, gold, gold)
+    if sigil:
+        # Steel letter with gold edges and gold horns: readable when small.
+        meshes = [to_mesh(obj) for obj in d_parts]
+        paint(meshes[0], iron, gold)
+        for obj in meshes[1:]:
+            paint(obj, gold, gold)
+    else:
+        meshes = [to_mesh(obj) for obj in [word] + d_parts]
+        paint(meshes[0], iron, gold)
+        for obj in meshes[1:]:
+            paint(obj, gold, gold)
 
     # Frame everything.
     corners = [obj.matrix_world @ Vector(c) for obj in meshes for c in obj.bound_box]
     lo = Vector((min(c.x for c in corners), min(c.y for c in corners), 0))
     hi = Vector((max(c.x for c in corners), max(c.y for c in corners), 0))
+    if sigil:
+        # A square around the D.
+        side = max(hi.x - lo.x, hi.y - lo.y)
+        middle = (lo + hi) / 2
+        lo, hi = middle - Vector((side / 2, side / 2, 0)), middle + Vector((side / 2, side / 2, 0))
     size = hi - lo
     margin = 0.06 * size.x
     cam_data = bpy.data.cameras.new("camera")
