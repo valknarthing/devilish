@@ -127,7 +127,8 @@ simulation crate, so tests play complete Arcade runs without graphics.
 
 1. Set the version in `Cargo.toml` and the heading in `CHANGELOG.md`.
 2. Run all checks from `AGENTS.md`, then `tools/package.sh`. It builds both systems in a container
-   with an old C library, adds the licences of all libraries, and writes `target/package/`.
+   with an old C library, adds the licences of all libraries, and writes `target/package/`. Gitea accepts files up
+   to 100 MB, so every package is split into parts that unpack into the same folder.
 3. Commit, push, and create the release with the packages and `SHA256SUMS`.
 
 The server can do the same build (`build.yml`), but only by hand, because it shares its machine with

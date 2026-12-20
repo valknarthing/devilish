@@ -2,6 +2,7 @@ DEVILISH
 A dark 1v1 fighting game
 
 START
+  The game comes in several parts: unpack all of them into the same folder.
   Windows: devilish.exe. Windows may warn about an unknown publisher:
            choose "More info", then "Run anyway".
   Linux:   ./devilish

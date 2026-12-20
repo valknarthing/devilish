@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the packages for a release: tools/package.sh [linux] [windows]
-# Needs Docker and tar. The result is in target/package/.
+# Needs Docker and Python. The result is in target/package/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -34,14 +34,14 @@ for system in "$@"; do
     cp docs/GAMEPLAY.md docs/CREDITS.md "$folder/docs/"
     cp -r docs/fighters "$folder/docs/"
     inside python3 -I tools/package/licences.py "$target" > "$folder/docs/LICENCES.txt"
+    rm -f "$folder"-part*
     if [ "$system" = windows ]; then
         sed -i 's/$/\r/' "$folder/README.txt"
-        rm -f "$folder.zip"
-        inside sh -c "cd /work && zip -qr $name.zip $name"
+        python3 -I tools/package/split.py "$folder" zip
     else
-        tar -C "$work" -czf "$folder.tar.gz" "$name"
+        python3 -I tools/package/split.py "$folder" tar
     fi
 done
 cd "$work"
-sha256sum $(ls | grep -E "^devilish-$version-.*\.(zip|tar\.gz)$") > SHA256SUMS
+sha256sum $(ls | grep -E "^devilish-$version-.*-part.*\.(zip|tar\.gz)$") > SHA256SUMS
 cat SHA256SUMS

@@ -29,7 +29,7 @@ Everyone has two Damnations to end a match with, and every arena has a stage kil
 ![Choosing a fighter](docs/images/select.png)
 
 Packages for Linux and Windows are on the
-[release page](https://dev.pivoine.art/valknar/devilish/releases). Unpack and start `devilish`. It needs a
+[release page](https://dev.pivoine.art/valknar/devilish/releases). Unpack all parts of your system into the same folder and start `devilish`. It needs a
 graphics card with Vulkan. From the source, with Rust and Git LFS:
 
 ```bash
