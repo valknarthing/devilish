@@ -13,7 +13,7 @@ use devilish_sim::{Action, Event, Phase};
 use crate::bridge::{FightEvent, Match, Pause};
 use crate::cli::{Gore, Options};
 use crate::loading::Ready;
-use crate::model::{Looks, current_strike};
+use crate::model::{Looks, Magic, current_strike};
 
 /// Channel of the music.
 #[derive(Resource)]
@@ -33,7 +33,11 @@ const VARIANTS: [(&str, usize); 5] = [
     ("blade", 3),
     ("block", 2),
 ];
-const SINGLES: [&str; 15] = [
+const SINGLES: [&str; 19] = [
+    "frost",
+    "grave",
+    "bats",
+    "parry",
     "crash",
     "step",
     "grab",
@@ -134,14 +138,23 @@ fn effects(
             Event::ThrowStart { attacker } => say("grab", 0.0, of(attacker)),
             Event::ThrowTech => say("block", -4.0, of(0)),
             Event::Breaker { who } | Event::Enhanced { who, .. } => say("burst", -1.0, of(who)),
-            Event::ProjectileSpawn { owner } => {
-                let name = if looks.0[owner].spectral {
-                    "soul"
-                } else {
-                    "holy"
+            Event::ProjectileSpawn {
+                owner,
+                move_index,
+                at,
+            } => {
+                let mv = &fight.sim.defs[owner].moves[move_index];
+                let name = match looks.0[owner].spell(mv) {
+                    Magic::Star => "holy",
+                    Magic::Soul => "soul",
+                    Magic::Frost => "frost",
+                    Magic::Grave => "grave",
+                    Magic::Blood => "burst",
                 };
-                say(name, -2.0, of(owner));
+                say(name, -1.0, side(at.0));
             }
+            Event::Countered { who, .. } => say("parry", 2.0, of(who)),
+            Event::Warp { who, .. } => say("bats", 0.0, of(who)),
             Event::ProjectileClash { at } => say("burst", 0.0, side(at.0)),
             Event::DamnationBeat { beat, .. } => match beat {
                 0 => say("choke", 2.0, 0.0),

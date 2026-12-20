@@ -6,6 +6,7 @@
     weapon: ("Scythe", 1.05),
     // The scythe only exists while he needs it.
     spectral: true,
+    magic: Soul,
     intro: ("rise", 2.4, 5.4),
     victory: ("taunt", 1.4, 4.6),
     strikes: {

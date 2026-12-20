@@ -58,6 +58,8 @@ pub struct Match {
     pub previous: [(i32, i32); 2],
     source: Source,
     recording: Replay,
+    /// Step at which this match began: shown moves skip the opening.
+    first: u32,
 }
 
 impl Match {
@@ -93,12 +95,19 @@ impl Match {
                 }
                 _ if options.show.is_some() => {
                     let id = options.show.as_deref().unwrap_or_default();
-                    let mut script = vec![InputFrame::NONE; 10];
-                    script.extend(
-                        move_inputs(&defs[0], id)
-                            .ok_or(format!("{} has no move {id}", defs[0].name))?,
-                    );
-                    return Ok(Self::new(close_fight(defs), Source::script(script)));
+                    let script = show_inputs(&defs[0], id)
+                        .ok_or(format!("{} has no move {id}", defs[0].name))?;
+                    // Projectiles need room to be seen, fixed ones a victim in the right place.
+                    let mv = defs[0].moves.iter().find(|mv| mv.id == *id);
+                    let gap = match mv.and_then(|mv| mv.projectile.as_ref()) {
+                        Some(shot) if shot.speed == (0, 0) => shot.offset.0,
+                        Some(_) => 2400,
+                        None => 1100,
+                    };
+                    let mut sim = close_fight(defs);
+                    sim.state.fighters[0].x = -gap / 2;
+                    sim.state.fighters[1].x = gap / 2;
+                    return Ok(Self::new(sim, Source::Replay(script.into_iter())));
                 }
                 Some(seed) => {
                     Source::Mash([seed, seed + 1].map(|s| (Rng::new(s), InputFrame::NONE)))
@@ -114,6 +123,7 @@ impl Match {
         Self {
             recording: Replay::new(&sim),
             previous: positions(&sim),
+            first: sim.state.tick,
             sim,
             source,
         }
@@ -124,6 +134,12 @@ impl Match {
         self.sim = Sim::new(self.sim.defs.clone(), self.sim.rules);
         self.previous = positions(&self.sim);
         self.recording = Replay::new(&self.sim);
+        self.first = 0;
+    }
+
+    /// Steps since this match began.
+    fn age(&self) -> u32 {
+        self.sim.state.tick - self.first
     }
 
     /// Inputs for the next step from the source of this match.
@@ -220,6 +236,22 @@ fn move_inputs(def: &FighterDef, id: &str) -> Option<Vec<InputFrame>> {
     Some(script)
 }
 
+/// Inputs of both players that perform a move. A counter needs an opponent who strikes.
+fn show_inputs(def: &FighterDef, id: &str) -> Option<Vec<[InputFrame; 2]>> {
+    let answers = |mv: &&MoveDef| mv.counter.as_ref().is_some_and(|c| c.into == id);
+    let stance = def.moves.iter().find(answers);
+    let mut script = vec![InputFrame::NONE; 10];
+    script.extend(move_inputs(def, stance.map_or(id, |mv| &mv.id))?);
+    let mut pairs: Vec<_> = script
+        .into_iter()
+        .map(|p1| [p1, InputFrame::NONE])
+        .collect();
+    if stance.is_some() {
+        pairs.push([InputFrame::NONE, InputFrame(InputFrame::LP)]);
+    }
+    Some(pairs)
+}
+
 /// A fight that has begun, with both fighters close together and a full Sin meter.
 fn close_fight(defs: [Arc<FighterDef>; 2]) -> Sim {
     let mut sim = Sim::new(defs, Rules::default());
@@ -284,7 +316,7 @@ fn step(
     // Screenshots skip ahead and only play the last second, so effects look natural.
     while options
         .screenshot_at
-        .is_some_and(|tick| fight.sim.state.tick + FPS < tick)
+        .is_some_and(|tick| fight.age() + FPS < tick)
     {
         let inputs = fight.next_inputs([InputFrame::NONE; 2]);
         advance(&mut fight, inputs);
@@ -325,13 +357,14 @@ fn screenshot(
     mut commands: Commands,
     options: Res<Options>,
     fight: Res<Match>,
+    ready: Res<Ready>,
     mut pause: ResMut<Pause>,
     mut taken: Local<bool>,
 ) {
     let Some(tick) = options.screenshot_at else {
         return;
     };
-    if *taken || fight.sim.state.tick < tick {
+    if *taken || !ready.0 || fight.age() < tick {
         return;
     }
     *taken = true;
@@ -359,11 +392,10 @@ mod tests {
             let def = Arc::new(FighterDef::from_ron(&text).unwrap());
             for (index, mv) in def.moves.iter().enumerate() {
                 let mut sim = close_fight([def.clone(), def.clone()]);
-                let mut script = vec![InputFrame::NONE; 10];
-                script.extend(move_inputs(&def, &mv.id).unwrap());
-                script.extend([InputFrame::NONE; 8]);
-                let performed = script.into_iter().any(|input| {
-                    sim.step([input, InputFrame::NONE]);
+                let mut script = show_inputs(&def, &mv.id).unwrap();
+                script.extend([[InputFrame::NONE; 2]; 12]);
+                let performed = script.into_iter().any(|inputs| {
+                    sim.step(inputs);
                     sim.state.fighters[0].action == devilish_sim::Action::Attack(index)
                 });
                 assert!(performed, "{}: {}", def.name, mv.id);

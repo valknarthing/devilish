@@ -15,7 +15,7 @@ use devilish_sim::{Action, Event, Phase};
 
 use crate::bridge::{FightEvent, Match, to_scene};
 use crate::cli::{Gore, Options};
-use crate::model::{Body, Looks, Part, PartKind, current_scene, current_strike};
+use crate::model::{Body, Looks, Magic, Part, PartKind, current_scene, current_strike};
 
 /// Upper limit, old particles go first.
 const MAX_PARTICLES: usize = 2600;
@@ -192,6 +192,49 @@ impl Particles {
         });
     }
 
+    /// A figure dissolves into black shreds.
+    fn vanish(&mut self, feet: Vec3, color: [f32; 4]) {
+        for i in 0..70 {
+            let at = feet + self.flat(0.3) + Vec3::Y * self.range(0.1, 1.9);
+            let out = self.any();
+            let life = self.range(0.3, 0.8);
+            let shred = i % 3 > 0;
+            self.add(Particle {
+                position: at,
+                velocity: out * 2.6 + Vec3::Y * 1.1,
+                life,
+                size: if shred { (0.11, 0.02) } else { (0.025, 0.0) },
+                color: if shred {
+                    [0.012, 0.004, 0.008, 0.9]
+                } else {
+                    color
+                },
+                drag: 2.2,
+                drift: 5.0,
+                stretch: if shred { 0.06 } else { 0.03 },
+                layer: if shred { Layer::Matter } else { Layer::Glow },
+                ..default()
+            });
+        }
+    }
+
+    /// Life flows from a wound to its thief.
+    fn drain(&mut self, from: Vec3, to: Vec3) {
+        for _ in 0..46 {
+            let start = from + self.any() * 0.28;
+            let life = self.range(0.25, 0.6);
+            self.add(Particle {
+                position: start,
+                velocity: (to - start) / life,
+                life,
+                size: (0.03, 0.012),
+                color: Magic::Blood.color(),
+                stretch: 0.03,
+                ..default()
+            });
+        }
+    }
+
     fn dust(&mut self, at: Vec3, count: usize, speed: f32) {
         for _ in 0..count {
             let away = self.flat(1.0);
@@ -207,15 +250,6 @@ impl Particles {
                 ..default()
             });
         }
-    }
-}
-
-/// Glow colour of a fighter's magic.
-fn magic(spectral: bool) -> [f32; 4] {
-    if spectral {
-        [0.5, 4.6, 3.4, 1.0]
-    } else {
-        [9.0, 4.4, 1.2, 1.0]
     }
 }
 
@@ -247,7 +281,19 @@ pub fn plugin(app: &mut App) {
         .add_systems(Startup, spawn)
         .add_systems(
             Update,
-            (react, projectiles, damnation, heads, fly, fade).chain(),
+            (
+                react,
+                raise_hands,
+                move_hands,
+                projectiles,
+                frost,
+                drink,
+                damnation,
+                heads,
+                fly,
+                fade,
+            )
+                .chain(),
         )
         .add_systems(
             PostUpdate,
@@ -310,6 +356,15 @@ fn spawn(
             NotShadowReceiver,
         ));
     }
+    commands.insert_resource(Bones(
+        meshes.add(bony_arm()),
+        materials.add(StandardMaterial {
+            base_color: Color::srgb(0.46, 0.39, 0.28),
+            perceptual_roughness: 0.75,
+            emissive: LinearRgba::rgb(0.015, 0.006, 0.05),
+            ..default()
+        }),
+    ));
     commands.spawn((
         ImpactLight(0.0),
         PointLight {
@@ -374,7 +429,7 @@ fn react(
             }
             Event::Enhanced { who, .. } | Event::Breaker { who } => {
                 let at = fight.position(who, 1.0) + Vec3::Y;
-                let color = magic(looks.0[who].spectral);
+                let color = looks.0[who].magic.color();
                 particles.flash(at, 1.4, color.map(|c| c * 0.35));
                 for _ in 0..36 {
                     let out = particles.any();
@@ -391,8 +446,231 @@ fn react(
                 }
                 glow(at, 1.0);
             }
+            Event::Countered { who, at } => {
+                let at = to_scene(at.0, at.1) + Vec3::Z * 0.2;
+                let color = looks.0[who].magic.color();
+                particles.flash(at, 0.7, color.map(|c| c * 0.5));
+                particles.sparks(at, Vec3::ZERO, 40, 8.0, [14.0, 9.0, 7.0, 1.0]);
+                glow(at, 1.2);
+            }
+            Event::Warp { who, from } => {
+                let color = looks.0[who].magic.color();
+                for place in [to_scene(from.0, from.1), fight.position(who, 1.0)] {
+                    particles.vanish(place, color);
+                }
+                glow(fight.position(who, 1.0) + Vec3::Y, 0.8);
+            }
             _ => {}
         }
+        if let Event::Hit { attacker, at, .. } = *event
+            && let Action::Attack(i) | Action::Throwing(i) = fighters[attacker].action
+        {
+            let mv = &fight.sim.defs[attacker].moves[i];
+            let heals = mv.hits.iter().any(|hit| hit.heal > 0)
+                || mv.throw.is_some_and(|throw| throw.heal > 0);
+            if heals {
+                let home = fight.position(attacker, 1.0) + Vec3::Y * 1.3;
+                particles.drain(to_scene(at.0, at.1), home);
+            }
+        }
+    }
+}
+
+/// Cold mist around slowed fighters.
+fn frost(time: Res<Time>, fight: Res<Match>, mut particles: ResMut<Particles>) {
+    for who in 0..2 {
+        if fight.sim.state.fighters[who].slowed == 0 {
+            continue;
+        }
+        for _ in 0..(time.delta_secs() * 90.0).ceil() as usize {
+            let at = fight.position(who, 1.0) + particles.flat(0.4);
+            let height = particles.range(0.0, 1.7);
+            let life = particles.range(0.4, 0.9);
+            particles.add(Particle {
+                position: at + Vec3::Y * height,
+                velocity: Vec3::NEG_Y * 0.35,
+                life,
+                size: (0.03, 0.005),
+                color: [0.9, 2.2, 4.5, 0.8],
+                drift: 1.0,
+                ..default()
+            });
+        }
+    }
+}
+
+/// Blood runs from a held victim to the one who drinks it.
+fn drink(time: Res<Time>, fight: Res<Match>, looks: Res<Looks>, mut particles: ResMut<Particles>) {
+    for who in 0..2 {
+        let drinking =
+            current_strike(&fight.sim, who, &looks.0[who]).is_some_and(|strike| strike.grip);
+        let Action::Throwing(i) = fight.sim.state.fighters[who].action else {
+            continue;
+        };
+        let throw = fight.sim.defs[who].moves[i].throw;
+        let frame = fight.sim.state.fighters[who].frame;
+        if !drinking || !throw.is_some_and(|t| (8..t.release).contains(&frame)) {
+            continue;
+        }
+        let facing = fight.sim.state.fighters[who].facing as f32;
+        // The mouth of someone who leans forward.
+        let home = fight.position(who, 1.0) + Vec3::new(facing * 0.5, 1.3, 0.1);
+        let from = fight.position(1 - who, 1.0) + Vec3::Y * 1.45;
+        for _ in 0..(time.delta_secs() * 160.0).ceil() as usize {
+            let life = particles.range(0.25, 0.5);
+            let start = from + particles.any() * 0.12;
+            let swirl = particles.any() * 0.5;
+            particles.add(Particle {
+                position: start,
+                velocity: (home - start) / life + swirl,
+                life,
+                size: (0.028, 0.012),
+                color: Magic::Blood.color(),
+                stretch: 0.035,
+                ..default()
+            });
+        }
+    }
+}
+
+/// A bony arm that breaks through the floor.
+#[derive(Component)]
+struct GraveHand {
+    /// How far it comes out, in metres.
+    height: f32,
+    age: f32,
+    place: Vec3,
+    lean: Quat,
+}
+
+/// Seconds a grave hand stays.
+const GRASP: f32 = 0.75;
+
+#[derive(Resource)]
+struct Bones(Handle<Mesh>, Handle<StandardMaterial>);
+
+/// Forearm, palm and five clawed fingers. The elbow is at the origin.
+fn bony_arm() -> Mesh {
+    let mut parts = Vec::new();
+    // A bone is thin in the middle and thick at its joints.
+    let mut bone = |from: Vec3, to: Vec3, radius: f32| {
+        let along = to - from;
+        let shape = Capsule3d::new(radius, along.length());
+        let turn = Quat::from_rotation_arc(Vec3::Y, along.normalize());
+        let place = Transform::from_translation((from + to) / 2.0).with_rotation(turn);
+        parts.push(Mesh::from(shape.mesh().longitudes(8).latitudes(4)).transformed_by(place));
+        for end in [from, to] {
+            let ball = Sphere::new(radius * 1.55).mesh().uv(8, 6);
+            parts.push(ball.translated_by(end));
+        }
+    };
+    bone(
+        Vec3::new(-0.03, 0.0, 0.0),
+        Vec3::new(-0.018, 0.42, 0.0),
+        0.015,
+    );
+    bone(
+        Vec3::new(0.03, 0.0, 0.012),
+        Vec3::new(0.018, 0.42, 0.0),
+        0.011,
+    );
+    for i in 0..4 {
+        let side = (i as f32 - 1.5) * 0.034;
+        let long = [0.85, 1.05, 1.1, 0.95][i];
+        let knuckle = Vec3::new(side * 1.25, 0.55, 0.0);
+        let middle = knuckle + Vec3::new(side * 0.55, 0.075, 0.03) * long;
+        let last = middle + Vec3::new(side * 0.15, 0.015, 0.065) * long;
+        let tip = last + Vec3::new(0.0, -0.045, 0.03) * long;
+        bone(Vec3::new(side * 0.5, 0.45, 0.0), knuckle, 0.008);
+        bone(knuckle, middle, 0.0085);
+        bone(middle, last, 0.007);
+        bone(last, tip, 0.005);
+    }
+    let thumb = Vec3::new(0.075, 0.5, 0.03);
+    bone(Vec3::new(0.02, 0.45, 0.0), thumb, 0.009);
+    bone(thumb, Vec3::new(0.095, 0.545, 0.075), 0.0075);
+    let mut whole = parts.swap_remove(0);
+    for part in &parts {
+        // All parts have the same attributes.
+        let _ = whole.merge(part);
+    }
+    whole
+}
+
+/// Hands rise where a grave spell appears.
+fn raise_hands(
+    mut commands: Commands,
+    mut events: MessageReader<FightEvent>,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    bones: Res<Bones>,
+    mut particles: ResMut<Particles>,
+) {
+    for FightEvent(event) in events.read() {
+        let Event::ProjectileSpawn {
+            owner,
+            move_index,
+            at,
+        } = *event
+        else {
+            continue;
+        };
+        let mv = &fight.sim.defs[owner].moves[move_index];
+        if looks.0[owner].spell(mv) != Magic::Grave {
+            continue;
+        }
+        let width = mv
+            .projectile
+            .as_ref()
+            .map_or(0.8, |p| p.hit.area.2 as f32 / 1000.0);
+        let centre = to_scene(at.0, 0);
+        particles.dust(centre, 14, 1.6);
+        let count = (width * 5.0) as usize + 1;
+        for i in 0..count {
+            let x = (i as f32 + 0.5) / count as f32 - 0.5;
+            let z = particles.range(-0.3, 0.4);
+            let place = centre + Vec3::new(x * width, 0.0, z);
+            let lean = Quat::from_euler(
+                EulerRot::YXZ,
+                particles.range(-3.0, 3.0),
+                particles.range(-0.1, 0.5),
+                particles.range(-0.4, 0.4),
+            );
+            let age = particles.range(0.0, 0.03);
+            particles.sparks(place, Vec3::Y, 5, 2.4, Magic::Grave.color());
+            let height = particles.range(0.42, 0.78);
+            commands.spawn((
+                GraveHand {
+                    height,
+                    age,
+                    place,
+                    lean,
+                },
+                Mesh3d(bones.0.clone()),
+                MeshMaterial3d(bones.1.clone()),
+                Transform::from_translation(place - Vec3::Y * 2.0),
+            ));
+        }
+    }
+}
+
+fn move_hands(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut hands: Query<(Entity, &mut GraveHand, &mut Transform)>,
+) {
+    for (entity, mut hand, mut transform) in &mut hands {
+        hand.age += time.delta_secs();
+        if hand.age > GRASP {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        let up = (hand.age / 0.06).clamp(0.0, 1.0);
+        let down = ((hand.age - GRASP + 0.25) / 0.25).clamp(0.0, 1.0);
+        let shiver = (hand.age * 38.0 + hand.place.x * 9.0).sin() * 0.07;
+        transform.translation = hand.place + Vec3::Y * ((up - down) * hand.height - 0.98);
+        transform.rotation = hand.lean * Quat::from_rotation_z(shiver);
+        transform.scale = Vec3::splat(1.4);
     }
 }
 
@@ -456,8 +734,12 @@ fn projectiles(
         commands.entity(entity).despawn();
     }
     for projectile in &fight.sim.state.projectiles {
-        let spectral = looks.0[projectile.owner].spectral;
-        let color = magic(spectral);
+        let mv = &fight.sim.defs[projectile.owner].moves[projectile.move_index];
+        let magic = looks.0[projectile.owner].spell(mv);
+        if magic == Magic::Grave {
+            continue;
+        }
+        let color = magic.color();
         let at = to_scene(projectile.x, projectile.y);
         let size = fight
             .sim
@@ -485,7 +767,7 @@ fn projectiles(
                 ..default()
             });
         }
-        if !spectral {
+        if magic == Magic::Star {
             // Rays of the star, turning.
             for i in 0..4 {
                 let angle = time.elapsed_secs() * 5.0 + i as f32 * std::f32::consts::FRAC_PI_4;
@@ -680,6 +962,8 @@ fn record_trails(
     mut trails: ResMut<Trails>,
 ) {
     let sim = &fight.sim;
+    // Trails freeze with the fighters, but still catch up with the weapon.
+    let frozen = sim.state.hit_stop > 0;
     for (part, place) in &parts {
         if part.kind != PartKind::Weapon {
             continue;
@@ -695,9 +979,13 @@ fn record_trails(
         if striking {
             let (_, length) = look.weapon;
             let point = |share| place.transform_point(Vec3::Y * length * share);
+            let rests = |(tip, _): &(Vec3, Vec3)| tip.distance(point(1.0)) < 0.02;
+            if frozen && trail.front().is_some_and(rests) {
+                continue;
+            }
             trail.push_front((point(1.0), point(0.55)));
             trail.truncate(TRAIL);
-        } else {
+        } else if !frozen {
             trail.pop_back();
         }
     }
@@ -788,7 +1076,7 @@ fn draw(
         );
     }
     for (trail, look) in trails.0.iter().zip(&looks.0) {
-        let color = magic(look.spectral);
+        let color = look.magic.color();
         let count = trail.len() as f32;
         for (i, (new, old)) in trail.iter().zip(trail.iter().skip(1)).enumerate() {
             let tone = |step: f32| {
@@ -799,6 +1087,18 @@ fn draw(
             // Bright in the middle of the dot, dark at its rim.
             let uvs = [[0.25, 0.45], [0.25, 1.0], [0.25, 1.0], [0.25, 0.45]];
             layers[1].quad([new.0, new.1, old.1, old.0], uvs, [a, a, b, b]);
+            // A level swing is seen from its edge: a ribbon at the tip faces the camera.
+            let view = (eye - new.0).normalize_or(Vec3::Z);
+            let side = (new.0 - old.0).cross(view).normalize_or_zero() * 0.05;
+            let wide = |step: usize| side * (1.0 - step as f32 / count);
+            let (w, v) = (wide(i), wide(i + 1));
+            let uvs = [[0.25, 0.0], [0.25, 1.0], [0.25, 1.0], [0.25, 0.0]];
+            let [a, b] = [a, b].map(|c| [c[0], c[1], c[2], c[3] * 1.1]);
+            layers[1].quad(
+                [new.0 - w, new.0 + w, old.0 + v, old.0 - v],
+                uvs,
+                [a, a, b, b],
+            );
         }
     }
     let [matter, glow] = layers;

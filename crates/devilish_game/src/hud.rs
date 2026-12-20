@@ -472,6 +472,7 @@ fn remarks(
                 say(attacker, "First blood".into());
             }
             Event::Breaker { who } => say(who, "Breaker".into()),
+            Event::Countered { who, .. } => say(who, "Countered".into()),
             Event::ThrowTech => {
                 say(0, "Throw broken".into());
                 say(1, "Throw broken".into());

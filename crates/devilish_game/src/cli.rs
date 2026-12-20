@@ -20,7 +20,7 @@ Usage: devilish [options]
   --fps                   run as fast as possible and report the frame rate
   --mute                  no sound
   --boxes                 show hit boxes from the start
-  --screenshot-at TICK    save a picture at this simulation step, then quit
+  --screenshot-at TICK    save a picture this many steps after the start, then quit
   --screenshot FILE       where to save it (default: screenshot.png)
   --help                  show this text";
 

@@ -51,5 +51,15 @@
   "double_punch": {"file": "reaper/clips.glb", "index": 7, "rig": "reaper/rig/Character_output.glb"},
   "stomp_kick": {"file": "reaper/clips.glb", "index": 8, "rig": "reaper/rig/Character_output.glb"},
   "weapon_combo": {"file": "reaper/clips.glb", "index": 9, "rig": "reaper/rig/Character_output.glb", "sway": 0.35},
-  "lift": {"file": "lucifer/lift.glb", "index": 0, "rig": "lucifer/rig/Character_output.glb", "sway": 0.35}
+  "lift": {"file": "lucifer/lift.glb", "index": 0, "rig": "lucifer/rig/Character_output.glb", "sway": 0.35},
+  "sky_cast": {"file": "hel/clips.glb", "index": 0, "rig": "hel/rig/Character_output.glb"},
+  "earth_cast": {"file": "hel/clips.glb", "index": 1, "rig": "hel/rig/Character_output.glb"},
+  "lunge_cast": {"file": "hel/clips.glb", "index": 2, "rig": "hel/rig/Character_output.glb", "sway": 0.35},
+  "raise_cast": {"file": "hel/clips.glb", "index": 3, "rig": "hel/rig/Character_output.glb"},
+  "left_slash": {"file": "hel/clips.glb", "index": 4, "rig": "hel/rig/Character_output.glb"},
+  "double_combo": {"file": "lord/clips.glb", "index": 0, "rig": "lord/rig/Character_output.glb", "sway": 0.35},
+  "parry": {"file": "lord/clips.glb", "index": 1, "rig": "lord/rig/Character_output.glb"},
+  "jump_attack": {"file": "lord/clips.glb", "index": 2, "rig": "lord/rig/Character_output.glb", "grounded": true, "sway": 0.35},
+  "leaping_combo": {"file": "lord/clips.glb", "index": 3, "rig": "lord/rig/Character_output.glb", "sway": 0.35},
+  "two_hand_parry": {"file": "lord/clips.glb", "index": 4, "rig": "lord/rig/Character_output.glb"}
 }

@@ -130,6 +130,16 @@ pub enum Event {
         attacker: usize,
         at: (i32, i32),
     },
+    /// `who` caught a strike and answers it.
+    Countered {
+        who: usize,
+        at: (i32, i32),
+    },
+    /// `who` left `from` and appeared elsewhere.
+    Warp {
+        who: usize,
+        from: (i32, i32),
+    },
     ThrowStart {
         attacker: usize,
     },
@@ -137,8 +147,11 @@ pub enum Event {
     Breaker {
         who: usize,
     },
+    /// It may hit within the same step and never show up in the state.
     ProjectileSpawn {
         owner: usize,
+        move_index: usize,
+        at: (i32, i32),
     },
     ProjectileClash {
         at: (i32, i32),
@@ -265,6 +278,7 @@ impl World {
         s.phase_frame += 1;
         self.start_damnation(&mut events);
         self.advance_fighters(&mut events);
+        self.advance_warps(&mut events);
         self.separate();
         self.advance_projectiles(&mut events);
         self.resolve_throws(&mut events);
@@ -391,6 +405,44 @@ impl World {
         }
     }
 
+    /// Moves vanishing fighters behind their opponents.
+    fn advance_warps(&mut self, events: &mut Vec<Event>) {
+        let places = [0, 1].map(|who| {
+            let fighter = &self.state.fighters[who];
+            let Action::Attack(i) = fighter.action else {
+                return None;
+            };
+            let warp = self.defs[who].moves[i].warp?;
+            if fighter.frame != warp.at {
+                return None;
+            }
+            let other = self.state.fighters[1 - who].x;
+            let side = if other == fighter.x {
+                fighter.facing
+            } else {
+                (other - fighter.x).signum()
+            };
+            let wall = STAGE_HALF - self.defs[who].push_half;
+            // With a wall behind the opponent there is only room in front.
+            let behind = other + side * warp.distance;
+            let x = if behind.abs() <= wall {
+                behind
+            } else {
+                other - side * warp.distance
+            };
+            Some((x, (other - x).signum()))
+        });
+        for (who, place) in places.into_iter().enumerate() {
+            if let Some((x, facing)) = place {
+                let fighter = &mut self.state.fighters[who];
+                let from = (fighter.x, fighter.y);
+                fighter.x = x;
+                fighter.facing = facing;
+                events.push(Event::Warp { who, from });
+            }
+        }
+    }
+
     /// Keeps fighters from standing inside each other or leaving the screen.
     fn separate(&mut self) {
         let half = [self.defs[0].push_half, self.defs[1].push_half];
@@ -497,7 +549,15 @@ impl World {
                     facing: fighter.facing,
                     age: 0,
                 });
-                events.push(Event::ProjectileSpawn { owner });
+                let at = (
+                    fighter.x + def.offset.0 * fighter.facing,
+                    fighter.y + def.offset.1,
+                );
+                events.push(Event::ProjectileSpawn {
+                    owner,
+                    move_index,
+                    at,
+                });
             }
         }
         // Opposing projectiles destroy each other.
@@ -609,7 +669,9 @@ impl World {
                 target.combo_damage = throw.damage;
                 target.health = (target.health - throw.damage).max(0);
                 let at = (target.x, target.y + 900);
-                self.state.fighters[attacker].gain_meter(throw.damage / 6);
+                let thief = &mut self.state.fighters[attacker];
+                thief.gain_meter(throw.damage / 6);
+                thief.heal(&self.defs[attacker], throw.damage, throw.heal);
                 events.push(Event::Hit {
                     attacker,
                     at,
@@ -709,6 +771,18 @@ impl World {
             projectile,
         } = contact;
         let victim = 1 - attacker;
+        if !projectile
+            && let Some(answer) = self.state.fighters[victim].counters(&self.defs[victim])
+        {
+            let f = &mut self.state.fighters;
+            f[victim].set(Action::Attack(answer));
+            f[victim].gain_meter(hit.damage / 5);
+            // The caught move cannot be cancelled into safety.
+            f[attacker].contact = false;
+            self.state.hit_stop = 16;
+            events.push(Event::Countered { who: victim, at });
+            return;
+        }
         let armored = self.state.fighters[victim].armored(&self.defs[victim]);
         self.state.hit_stop = self.state.hit_stop.max(hit.hit_stop);
         let f = &mut self.state.fighters;
@@ -782,7 +856,9 @@ impl World {
             target.combo_damage = total;
             target.juggle = juggle;
             target.gain_meter(damage / 10);
+            target.slowed = target.slowed.max(hit.slow);
             f[attacker].gain_meter(damage / 5);
+            f[attacker].heal(&self.defs[attacker], damage, hit.heal);
             let heavy = hit.damage >= 70;
             events.push(Event::Hit {
                 attacker,

@@ -15,5 +15,9 @@
 - Blood, sparks, dust, weapon trails, projectiles of light, camera scenes and slow motion
 - Sound effects and music
 - Loading curtain: a match starts when everything is ready
+- Hel, the zoner, and the Lord, who counters and steals life. New rules for them: slowing cold,
+  counters, stolen life and stepping behind the opponent
+- Each fighter's magic has its own colour. Skeletal hands, bats, frost, and trails that show level
+  swings too
 - Keyboard for two players, gamepads with press-to-join, pause when a gamepad disconnects
 - Replays, hit box view, frame stepping

@@ -200,6 +200,12 @@ pub struct HitDef {
     /// Effect on a grounded victim.
     #[serde(default)]
     pub reaction: Reaction,
+    /// Frames for which the victim moves at half speed afterwards.
+    #[serde(default)]
+    pub slow: u16,
+    /// Share of the damage the attacker heals, in percent.
+    #[serde(default)]
+    pub heal: i32,
 }
 
 const fn default_hit_stop() -> u8 {
@@ -257,6 +263,29 @@ pub struct ThrowDef {
     pub damage: i32,
     /// Forward and upward speed of the victim.
     pub launch: (i32, i32),
+    /// Share of the damage the attacker heals, in percent.
+    #[serde(default)]
+    pub heal: i32,
+}
+
+/// A stance that turns an opponent's strike against them. Projectiles and throws still work.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CounterDef {
+    /// Frames in which a strike is caught.
+    pub window: Window,
+    /// Move that answers it.
+    pub into: String,
+}
+
+/// Vanishing and appearing behind the opponent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WarpDef {
+    /// Frame of the jump.
+    pub at: u16,
+    /// Distance to the opponent afterwards.
+    pub distance: i32,
 }
 
 /// A projectile created by a move.
@@ -286,7 +315,7 @@ pub struct MoveDef {
     pub id: String,
     /// Name in the move list.
     pub name: String,
-    /// Command. Moves without one are only reached through `enhanced`.
+    /// Command. Moves without one are only reached through `enhanced` or `counter`.
     #[serde(default)]
     pub trigger: Option<Trigger>,
     /// Where it can be used.
@@ -327,6 +356,12 @@ pub struct MoveDef {
     /// Frames that absorb one hit without stun.
     #[serde(default)]
     pub armor: Option<Window>,
+    /// Catches strikes.
+    #[serde(default)]
+    pub counter: Option<CounterDef>,
+    /// Jumps behind the opponent.
+    #[serde(default)]
+    pub warp: Option<WarpDef>,
     /// Animation clip. Defaults to the move ID.
     #[serde(default)]
     pub clip: Option<String>,
@@ -414,10 +449,17 @@ impl FighterDef {
             {
                 return fail("projectile spawns outside the move");
             }
+            if mv
+                .warp
+                .is_some_and(|warp| warp.at == 0 || warp.at >= mv.total)
+            {
+                return fail("warps outside the move");
+            }
             if let Some(id) = mv
                 .follows
                 .iter()
                 .chain(&mv.enhanced)
+                .chain(mv.counter.iter().map(|counter| &counter.into))
                 .find(|id| self.find(id).is_none())
             {
                 return fail(&format!("unknown move {id}"));

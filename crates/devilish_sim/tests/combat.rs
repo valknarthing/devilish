@@ -124,7 +124,7 @@ fn fireball_flies_and_hits() {
     assert!(
         events
             .iter()
-            .any(|e| matches!(e, Event::ProjectileSpawn { owner: 0 }))
+            .any(|e| matches!(e, Event::ProjectileSpawn { owner: 0, .. }))
     );
     assert_eq!(hits(&events), [70]);
     assert!(world.state.projectiles.is_empty());

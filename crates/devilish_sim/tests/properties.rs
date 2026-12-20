@@ -6,8 +6,12 @@ use common::{Masher, load, match_of};
 use devilish_sim::world::{MAX_DISTANCE, STAGE_HALF};
 use devilish_sim::{Action, Event, Phase, Replay, Rules, World};
 
-const PAIRS: [(&str, &str); 3] = [
+const PAIRS: [(&str, &str); 7] = [
     ("lucifer", "reaper"),
+    ("hel", "lord"),
+    ("lord", "lucifer"),
+    ("reaper", "hel"),
+    ("lord", "lord"),
     ("reaper", "reaper"),
     ("lucifer", "lucifer"),
 ];
@@ -18,7 +22,7 @@ fn random_matches_stay_sane_and_end() {
     let mut seen = std::collections::BTreeMap::<String, u32>::new();
     let mut longest = 0;
     for seed in 0..60 {
-        let (a, b) = PAIRS[seed as usize % 3];
+        let (a, b) = PAIRS[seed as usize % PAIRS.len()];
         let mut world = match_of(a, b);
         let mut mashers = [Masher::new(seed), Masher::new(seed + 1000)];
         // Five full rounds plus pauses.
@@ -103,8 +107,9 @@ fn replays_reproduce_the_match() {
 /// one side has an advantage.
 #[test]
 fn both_sides_are_equal() {
-    for seed in 0..30 {
-        let defs = [load("lucifer"), load("reaper")];
+    for seed in 0..42 {
+        let (a, b) = PAIRS[seed as usize % PAIRS.len()];
+        let defs = [load(a), load(b)];
         let mut world = World::new(defs.clone(), Rules::default());
         let [a, b] = defs;
         let mut mirror = World::new([b, a], Rules::default());
@@ -157,7 +162,7 @@ fn idle_fighters_do_nothing() {
 /// fast as possible while the victim stands in the corner and does nothing.
 #[test]
 fn no_combo_is_endless_or_lethal() {
-    for id in ["lucifer", "reaper"] {
+    for id in ["lucifer", "reaper", "hel", "lord"] {
         let def = load(id);
         let scripts: Vec<_> = def.moves.iter().filter_map(common::script_for).collect();
         let mut rng = devilish_sim::rng::Rng::new(42);

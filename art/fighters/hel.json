@@ -1,0 +1,26 @@
+{
+  "body": "hel/rig/Character_output.glb",
+  "fists": {
+    "Left": 1.6,
+    "Right": 1.6
+  },
+  "clips": "clips.json",
+  "attachments": [
+    {
+      "file": "hel/sickle.glb",
+      "height": 1.12,
+      "origin": [
+        0.06,
+        -0.27,
+        0
+      ],
+      "spots": [
+        {
+          "name": "Sickle",
+          "bone": "RightHand",
+          "grip": "Right"
+        }
+      ]
+    }
+  ]
+}

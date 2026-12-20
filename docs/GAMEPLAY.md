@@ -37,6 +37,8 @@ ends it properly: stand at the right distance and enter its command.
 |---|---|---|---|
 | Lucifer | Bow | Down, Down + Heavy punch | close, 0.5 to 1.7 m |
 
+The other fighters get theirs later.
+
 `--gore` sets what is shown: `full`, `reduced` (little blood, nothing is severed) or `off` (no blood,
 the loser burns away).
 
@@ -52,3 +54,19 @@ Directions are relative to the opponent.
 | Reaper | Hourglass (projectile) | Down, Forward + Light punch |
 | Reaper | Soul Hook (pulls) | Back, Forward + Heavy punch |
 | Reaper | Reap (command throw) | Down, Back + Light punch |
+| Hel | Frost Rot (projectile, slows) | Down, Forward + Light punch |
+| Hel | Grave Hands (erupts 2.3 m away, block low) | Down, Back + Light kick |
+| Hel | Sickle Pull (pulls) | Back, Forward + Heavy punch |
+| Lord | Crimson Riposte (counter, heals) | Down, Back + Heavy punch |
+| Lord | Bat Step (appears behind the opponent) | Down, Forward + Light kick |
+| Lord | Drain (command throw, heals) | Down, Back + Light punch |
+
+### Special rules
+
+- **Cold:** a slowed fighter walks, dashes and drifts in the air at half speed. Attacks keep their
+  speed. Blocking prevents it.
+- **Counter:** during its window a counter swallows any strike and answers with a hit of its own. It
+  does nothing against throws and projectiles, and it is easy to punish when nobody attacks.
+- **Stolen life:** some hits give back a share of their damage, never above full health.
+- **Stepping through space:** Bat Step lands in front of the opponent if a wall leaves no room
+  behind. The plain version does no damage, the enhanced one ends in a slash.

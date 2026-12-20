@@ -3,8 +3,8 @@
 A dark 1v1 fighting game for Linux and Windows, written in Rust with
 [Bevy](https://bevyengine.org). Seven cursed fighters climb a ladder that ends at the Devil.
 
-> **Status: vertical slice.** Lucifer and Reaper fight in the Shattered Firmament, with effects,
-> sound and one Damnation. Menus, computer opponents and the other six fighters follow. See
+> **Status: in development.** Lucifer, Reaper, Hel and the Lord fight in the Shattered Firmament,
+> with effects, sound and one Damnation. Menus, computer opponents and the other four fighters follow. See
 > [CHANGELOG.md](CHANGELOG.md).
 
 ![Lucifer and the Reaper fight in front of the statue of a fallen angel](docs/images/fight.png)
@@ -13,7 +13,7 @@ A dark 1v1 fighting game for Linux and Windows, written in Rust with
 
 ```bash
 cargo run                                # Lucifer against Reaper, two players
-cargo run -- --p1 reaper --p2 reaper
+cargo run -- --p1 hel --p2 lord          # lucifer, reaper, hel, lord
 cargo run -- --mash 3                    # watch two random fighters
 cargo run -- --judgment                  # watch Lucifer's Damnation
 cargo run -- --gore off                  # or reduced: no blood, losers burn instead

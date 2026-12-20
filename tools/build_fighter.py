@@ -245,6 +245,21 @@ def fist(points, normals, weights, side, skeleton, grip):
     return centre, axis
 
 
+def smooth(points, normals, area):
+    """Presses unwanted geometry at the back of the head onto an ellipsoid, all in cm."""
+    centre, radii = np.array(area["centre"], float), np.array(area["radii"], float)
+    local = (points - centre) / radii
+    flat = (local[:, :2] ** 2).sum(1)
+    low, high = area["y"]
+    chosen = ((flat < 0.98) & (local[:, 2] < 0) & (np.abs(points[:, 0] - centre[0]) < area["x"])
+              & (points[:, 1] > low) & (points[:, 1] < high))
+    surface = -np.sqrt(1 - flat[chosen])
+    # Only what sticks out moves, and everything there gets the normal of the skull.
+    points[chosen, 2] = np.maximum(points[chosen, 2], centre[2] + surface * radii[2])
+    direction = np.column_stack([local[chosen, :2], surface]) / radii
+    normals[chosen] = direction / np.linalg.norm(direction, axis=1)[:, None]
+
+
 def cut(points, triangles, inside):
     """Splits triangles into two sets and returns the edges where they meet, seen from the first."""
     _, weld = np.unique(np.round(points, 3), axis=0, return_inverse=True)
@@ -311,6 +326,8 @@ def build(recipe_path, target):
     # Vertices may be stored in metres or centimetres. Work in centimetres like the bones.
     unit = 100.0 if np.ptp(points[:, 1]) < 10 else 1.0
     points *= unit
+    if "smooth" in recipe:
+        smooth(points, normals, recipe["smooth"])
     grips = {}
     for side, grip in recipe.get("fists", {}).items():
         bone = skin["joints"].index(index_of[side + "Hand"])

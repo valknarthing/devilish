@@ -38,12 +38,22 @@ pub struct Strike {
     /// Pulls a hand or foot to a point on impact, so that low kicks are low.
     #[serde(default)]
     reach: Option<(Limb, f32, f32)>,
+    /// During a hold: the left hand stays at the throat.
+    #[serde(default)]
+    pub grip: bool,
 }
 
 impl Strike {
     /// True if the weapon does the work, not a fist or a foot.
     pub fn swings(&self) -> bool {
-        const SWINGS: [&str; 7] = [
+        const SWINGS: [&str; 14] = [
+            "hammer",
+            "left_slash",
+            "double_combo",
+            "leaping_combo",
+            "jump_attack",
+            "raise_cast",
+            "reaping_swing",
             "slash",
             "upward_slash",
             "chop",
@@ -107,6 +117,35 @@ pub struct Scene {
     pub shots: Vec<Shot>,
 }
 
+/// Colour and shape of a fighter's magic.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+pub enum Magic {
+    /// Golden light with rays.
+    #[default]
+    Star,
+    /// Green ghost light.
+    Soul,
+    /// Blue cold.
+    Frost,
+    /// Hands from the grave.
+    Grave,
+    /// Red.
+    Blood,
+}
+
+impl Magic {
+    /// Glow colour.
+    pub const fn color(self) -> [f32; 4] {
+        match self {
+            Self::Star => [9.0, 4.4, 1.2, 1.0],
+            Self::Soul => [0.5, 4.6, 3.4, 1.0],
+            Self::Frost => [1.3, 3.4, 8.0, 1.0],
+            Self::Grave => [2.6, 1.3, 5.0, 1.0],
+            Self::Blood => [7.0, 0.22, 0.3, 1.0],
+        }
+    }
+}
+
 /// Presentation of one fighter, from `assets/looks/<id>.ron`.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -117,6 +156,15 @@ pub struct Look {
     /// The weapon only appears for strikes with `weapon: true`.
     #[serde(default)]
     pub spectral: bool,
+    /// Magic of trails, projectiles and enhanced moves.
+    #[serde(default)]
+    pub magic: Magic,
+    /// Moves with another magic.
+    #[serde(default)]
+    spells: HashMap<String, Magic>,
+    /// Own stance instead of the shared one: clip and the part that sways to and fro.
+    #[serde(default)]
+    idle: Option<(String, f32, f32)>,
     intro: (String, f32, f32),
     victory: (String, f32, f32),
     strikes: HashMap<String, Strike>,
@@ -152,6 +200,12 @@ impl Look {
 
     fn strike(&self, id: &str) -> &Strike {
         &self.strikes[self.moves.get(id).map_or("slash", String::as_str)]
+    }
+
+    /// Magic of a move.
+    pub fn spell(&self, mv: &devilish_sim::MoveDef) -> Magic {
+        let own = self.spells.get(mv.clip.as_ref().unwrap_or(&mv.id));
+        own.copied().unwrap_or(self.magic)
     }
 
     /// The hold after a successful grab, listed as `throwing_<move>` or plain `throwing`.
@@ -253,7 +307,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(PreUpdate, add_mipmaps)
         .add_systems(
             Update,
-            (bind, place, animate, flash, move_wings, show_parts).chain(),
+            (bind, place, animate, flash, move_wings, show_parts, vanish).chain(),
         )
         .add_systems(
             PostUpdate,
@@ -480,7 +534,10 @@ fn pose<'a>(sim: &Sim, who: usize, looks: &'a Looks, clock: f32) -> Pose<'a> {
             let (clip, from, to) = &look.intro;
             at(clip, ramp(*from, *to, phase_frame / 84.0))
         }
-        Action::Idle => at("idle", clock),
+        Action::Idle => match &look.idle {
+            Some((clip, from, to)) => at(clip, swing(*from, *to, clock * 0.45)),
+            None => at("idle", clock),
+        },
         Action::Victory => {
             let (clip, from, to) = &look.victory;
             at(clip, swing(*from, *to, (phase_frame / 60.0 - 0.3).max(0.0)))
@@ -615,6 +672,24 @@ fn animate(
     }
 }
 
+/// Hides fighters while they step through space.
+fn vanish(fight: Res<Match>, mut bodies: Query<(&Body, &mut Visibility)>) {
+    for (body, mut visibility) in &mut bodies {
+        let fighter = &fight.sim.state.fighters[body.who];
+        let gone = match fighter.action {
+            Action::Attack(i) => fight.sim.defs[body.who].moves[i].warp.is_some_and(|warp| {
+                (warp.at.saturating_sub(4)..warp.at + 3).contains(&fighter.frame)
+            }),
+            _ => false,
+        };
+        visibility.set_if_neq(if gone {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        });
+    }
+}
+
 /// Shows spectral weapons only while they are used, and removes severed heads.
 fn show_parts(
     fight: Res<Match>,
@@ -734,18 +809,27 @@ fn place_limbs(
                 bend(&mut bones, &roots, joints, target, weight.min(1.0));
             }
         }
-        if let Some((winner, scene, frame)) = current_scene(&fight.sim, &looks)
-            && winner == who
+        let hold = match (fighter.action, current_scene(&fight.sim, &looks)) {
+            (Action::Throwing(i), _) => {
+                let mv = &fight.sim.defs[who].moves[i];
+                let gripping =
+                    current_strike(&fight.sim, who, &looks.0[who]).is_some_and(|s| s.grip);
+                mv.throw
+                    .filter(|_| gripping)
+                    .map(|throw| (fighter.frame + 8, (0, throw.release)))
+            }
+            (Action::Damning(_), Some((winner, scene, frame))) if winner == who => {
+                Some((frame, scene.grip))
+            }
+            _ => None,
+        };
+        if let Some((frame, grip)) = hold
             && let Some((.., other)) = bodies.iter().find(|(_, body, _)| body.who != who)
             && let Ok(neck) = heads.get(other.neck)
         {
-            let (frame, from, to) = (
-                f32::from(frame),
-                f32::from(scene.grip.0),
-                f32::from(scene.grip.1),
-            );
+            let (frame, from, to) = (f32::from(frame), f32::from(grip.0), f32::from(grip.1));
             let weight = ((frame - from) / 14.0).min((to - frame) / 10.0);
-            if weight > 0.0 && matches!(fighter.action, Action::Damning(_)) {
+            if weight > 0.0 {
                 // The palm in front of the throat, not inside it.
                 let palm = neck.translation() - root.rotation * Vec3::new(0.0, 0.0, 0.13);
                 let joints = animator.limbs[&Limb::LeftArm];
@@ -872,6 +956,7 @@ mod tests {
             to: 1.0,
             weapon: false,
             reach: None,
+            grip: false,
         };
         for (frame, time) in [(0.0, 0.2), (6.0, 0.5), (12.0, 0.8), (20.0, 1.0)] {
             assert_eq!(strike_time(&strike, frame, &[6.0, 12.0], 20.0), time);

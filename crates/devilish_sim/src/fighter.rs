@@ -119,6 +119,8 @@ pub struct Fighter {
     pub combo_damage: i32,
     /// Hits taken in the air during the current combo.
     pub juggle: u16,
+    /// Remaining frames at half speed.
+    pub slowed: u16,
     /// Input history.
     pub input: InputBuffer,
 }
@@ -143,6 +145,7 @@ impl Fighter {
             combo_hits: 0,
             combo_damage: 0,
             juggle: 0,
+            slowed: 0,
             input: InputBuffer::default(),
         }
     }
@@ -222,6 +225,28 @@ impl Fighter {
         !self.armor_used && def.moves[i].armor.is_some_and(|w| w.contains(self.frame))
     }
 
+    /// Walking, dashing and jumping speed under the current conditions.
+    const fn pace(&self, speed: i32) -> i32 {
+        if self.slowed > 0 { speed / 2 } else { speed }
+    }
+
+    /// Restores a share of `damage`. The beaten cannot heal.
+    pub(crate) fn heal(&mut self, def: &FighterDef, damage: i32, percent: i32) {
+        if self.health > 0 {
+            self.health = (self.health + damage * percent / 100).min(def.health);
+        }
+    }
+
+    /// Index of the move that answers a strike right now.
+    pub(crate) fn counters(&self, def: &FighterDef) -> Option<usize> {
+        let Action::Attack(i) = self.action else {
+            return None;
+        };
+        let counter = def.moves[i].counter.as_ref()?;
+        let ready = counter.window.contains(self.frame);
+        ready.then(|| def.find(&counter.into)).flatten()
+    }
+
     /// True if a throw can grab this fighter.
     pub fn throwable(&self, def: &FighterDef) -> bool {
         !self.airborne()
@@ -278,6 +303,7 @@ impl Fighter {
     /// Advances timers and ends finished actions. Runs before input is read.
     pub(crate) fn advance(&mut self, def: &FighterDef, events: &mut Vec<Event>, who: usize) {
         self.frame = self.frame.saturating_add(1);
+        self.slowed = self.slowed.saturating_sub(1);
         let frame = self.frame;
         match self.action {
             Action::Dash(dir) => {
@@ -292,7 +318,7 @@ impl Fighter {
             }
             Action::JumpSquat(dir) if frame >= JUMP_SQUAT => {
                 self.vy = def.jump_speed;
-                self.vx = def.jump_drift * dir * self.facing;
+                self.vx = self.pace(def.jump_drift) * dir * self.facing;
                 self.set(Action::Jump);
                 events.push(Event::Jump { who });
             }
@@ -483,7 +509,7 @@ impl Fighter {
                 } else {
                     def.walk_back
                 };
-                self.vx = speed * dir * self.facing;
+                self.vx = self.pace(speed) * dir * self.facing;
             }
             Action::Dash(dir) => {
                 let dash = if dir > 0 {
@@ -491,7 +517,7 @@ impl Fighter {
                 } else {
                     def.dash_back
                 };
-                self.vx = dash.speed * dir * self.facing;
+                self.vx = self.pace(dash.speed) * dir * self.facing;
             }
             Action::Attack(i) => {
                 if self.y == 0 {

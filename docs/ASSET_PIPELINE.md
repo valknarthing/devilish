@@ -37,6 +37,18 @@ for. The build also cuts the head off and caps the wound. The result holds the p
 
 Portraits are cropped pictures of the model viewer: `VIEW_PORTRAIT=28 VIEW_FOCUS=0,1.72,0.62`.
 
+## Blender from Claude Code
+
+`.mcp.json` starts Blender's own [MCP server](https://projects.blender.org/lab/blender_mcp), pinned to
+one commit. It needs the add-on of the same project in Blender, and a running server: start it in
+the add-on's settings, or without a window:
+
+```sh
+blender -b --online-mode --command blender_mcp --port 9876
+```
+
+It runs any Python code in Blender, so start it only while it is needed.
+
 ## Findings
 
 - **Clips are shared.** A clip bought for one rig works on every other. Copying rotations is not
@@ -46,4 +58,6 @@ Portraits are cropped pictures of the model viewer: `VIEW_PORTRAIT=28 VIEW_FOCUS
 - **Hands come out open**, even if the picture shows fists. `fist` bends the fingers around a bar
   and returns where a weapon goes.
 - `meshy-t2.5` takes a single picture. It invented good backs for both pilot fighters.
+- Meshy invents details on the back that the picture does not show. The Lord got a hair bun:
+  `smooth` in `art/fighters/lord.json` presses such a bump onto the skull.
 - Choose the `hit` time by the tip of the weapon, not by the hand.
