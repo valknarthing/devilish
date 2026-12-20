@@ -12,6 +12,7 @@ use serde::Deserialize;
 use crate::bridge::{AssetFolder, Match};
 use crate::fx::{Layer, Particle, Particles};
 use crate::model::{Looks, Scene, current_scene, prop_at};
+use crate::save::{Quality, Save};
 
 type Rgb = (f32, f32, f32);
 
@@ -197,9 +198,14 @@ struct Scenery;
 #[derive(Component)]
 pub struct Landmark;
 
-/// A light that flares up with lightning, and its normal illuminance.
+/// A light that flares up with lightning.
 #[derive(Component)]
-struct Flare(f32);
+pub struct Flare {
+    /// Illuminance without lightning.
+    normal: f32,
+    /// The only light that casts shadows.
+    pub main: bool,
+}
 
 /// Builds arenas.
 pub fn plugin(app: &mut App) {
@@ -231,6 +237,7 @@ fn build(
     mut commands: Commands,
     fight: Res<Match>,
     folder: Res<AssetFolder>,
+    save: Res<Save>,
     venue: Option<Res<Venue>>,
     old: Query<Entity, With<Scenery>>,
     camera: Single<Entity, With<Camera3d>>,
@@ -309,11 +316,14 @@ fn build(
     for (index, Beam(color, illuminance, from)) in def.beams.iter().enumerate() {
         let mut beam = commands.spawn((
             Scenery,
-            Flare(*illuminance),
+            Flare {
+                normal: *illuminance,
+                main: index == 0,
+            },
             DirectionalLight {
                 color: srgb(*color),
                 illuminance: *illuminance,
-                shadow_maps_enabled: index == 0,
+                shadow_maps_enabled: index == 0 && save.settings.quality != Quality::Low,
                 ..default()
             },
             Transform::from_translation(Vec3::from(*from)).looking_at(Vec3::Y, Vec3::Y),
@@ -321,6 +331,7 @@ fn build(
         if index == 0 {
             beam.insert(
                 CascadeShadowConfigBuilder {
+                    num_cascades: 3,
                     maximum_distance: 34.0,
                     first_cascade_far_bound: 11.0,
                     ..default()
@@ -436,12 +447,21 @@ fn storm(
     mut particles: ResMut<Particles>,
     mut skies: ResMut<Assets<Sky>>,
     mut beams: Query<(&Flare, &mut DirectionalLight)>,
+    save: Res<Save>,
     mut bolt: Local<(f32, f32)>,
 ) {
     if !venue.def.storm {
         return;
     }
     let (due, power) = &mut *bolt;
+    if save.settings.calm {
+        if *power <= 0.0 {
+            return;
+        }
+        // Ends a flash that is already visible.
+        *power = 0.0;
+        *due = 1.0;
+    }
     *due -= time.delta_secs();
     if *due <= 0.0 {
         *due = particles.range(3.5, 9.0);
@@ -456,7 +476,7 @@ fn storm(
         sky.look.motion.y = flash;
     }
     for (flare, mut light) in &mut beams {
-        light.illuminance = flare.0 * (1.0 + 2.6 * flash);
+        light.illuminance = flare.normal * (1.0 + 2.6 * flash);
     }
 }
 

@@ -389,12 +389,67 @@ pub struct Look {
     /// Aims the weapon in the own stance: forward and up.
     #[serde(default)]
     guard: Option<(f32, f32)>,
+    /// Colours of player two when both choose this fighter.
+    second: Dye,
     intro: (String, f32, f32),
     victory: (String, f32, f32),
     strikes: HashMap<String, Strike>,
     moves: HashMap<String, String>,
     #[serde(default)]
     damnations: HashMap<String, Scene>,
+}
+
+/// Another set of colours for a model.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Dye {
+    /// Turns all colours, in degrees.
+    hue: f32,
+    /// Brightness of dark parts, 1 leaves them alone.
+    lift: f32,
+    /// Colour of metal, leather and cloth.
+    tint: (f32, f32, f32),
+}
+
+impl Dye {
+    /// Recolours RGBA pixels. Skin, bone and gold stay as they are.
+    fn apply(&self, pixels: &mut [u8]) {
+        let (sin, cos) = self.hue.to_radians().sin_cos();
+        // Rotation around the grey axis.
+        let (even, odd) = ((1.0 - cos) / 3.0, sin / 3f32.sqrt());
+        let tint = [self.tint.0, self.tint.1, self.tint.2];
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            let own = [0, 1, 2].map(|i| f32::from(pixel[i]) / 255.0);
+            let [r, g, b] = own;
+            let (high, low) = (r.max(g).max(b), r.min(g).min(b));
+            let colourful = if high > 0.0 { (high - low) / high } else { 0.0 };
+            // Warm, bright and not quite red: between red and yellow.
+            let warm = if r > g && g >= b && high > low {
+                smooth(0.16, 0.36, (g - b) / (high - low))
+            } else {
+                0.0
+            };
+            let keep = warm * smooth(0.28, 0.45, high);
+            let sum = r + g + b;
+            let grey = sum / 3.0;
+            // The less colour a part has, the more it takes the tint.
+            let plain = 1.0 - smooth(0.35, 0.7, colourful);
+            let lift = self.lift + (1.0 - self.lift) * smooth(0.3, 0.8, grey);
+            for i in 0..3 {
+                let turned =
+                    own[i] * cos + sum * even + odd * (own[(i + 2) % 3] - own[(i + 1) % 3]);
+                let dyed = (turned + (grey * tint[i] - turned) * plain) * lift;
+                let value = dyed + (own[i] - dyed) * keep;
+                pixel[i] = (value.clamp(0.0, 1.0) * 255.0) as u8;
+            }
+        }
+    }
+}
+
+/// 0 below `from`, 1 above `to`, and a soft step between them.
+fn smooth(from: f32, to: f32, value: f32) -> f32 {
+    let part = ((value - from) / (to - from)).clamp(0.0, 1.0);
+    part * part * (3.0 - 2.0 * part)
 }
 
 impl Look {
@@ -612,8 +667,10 @@ fn bind(
     mut players: Query<&mut AnimationPlayer>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
     looks: Res<Looks>,
 ) {
+    let twins = looks.0[0].model == looks.0[1].model;
     for (entity, body) in &bodies {
         let Some(gltf) = gltfs.get(&body.gltf) else {
             continue;
@@ -659,9 +716,19 @@ fn bind(
             if let Ok(surface) = surfaces.get(part)
                 && let Some(material) = materials.get(&surface.0).cloned()
             {
-                let copy = own
-                    .entry(surface.0.id())
-                    .or_insert_with(|| materials.add(material));
+                let copy = own.entry(surface.0.id()).or_insert_with(|| {
+                    let mut material = material;
+                    let picture = material.base_color_texture.as_ref();
+                    if twins
+                        && body.who == 1
+                        && let Some(mut image) = picture.and_then(|it| images.get(it)).cloned()
+                        && let Some(pixels) = &mut image.data
+                    {
+                        looks.0[1].second.apply(pixels);
+                        material.base_color_texture = Some(images.add(image));
+                    }
+                    materials.add(material)
+                });
                 commands.entity(part).insert(MeshMaterial3d(copy.clone()));
             }
             if let Ok((Some(name), transform, _)) = parts.get(part)
@@ -1446,6 +1513,23 @@ fn append_mipmaps(data: &mut Vec<u8>, mut side: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dye_changes_cloth_but_not_skin() {
+        let dye = Dye {
+            hue: 120.0,
+            lift: 1.0,
+            tint: (1.0, 1.0, 1.0),
+        };
+        // Red cloth, pale skin, grey iron.
+        let before = [200, 0, 0, 255, 220, 170, 140, 255, 90, 90, 90, 255];
+        let mut after = before;
+        dye.apply(&mut after);
+        assert!(after[1] > 150 && after[0] < 60, "{after:?}");
+        for i in 4..12 {
+            assert!(after[i].abs_diff(before[i]) <= 12, "{after:?}");
+        }
+    }
 
     #[test]
     fn impact_is_shown_on_the_first_active_frame() {

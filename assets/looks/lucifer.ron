@@ -4,6 +4,8 @@
 (
     model: "models/lucifer.glb",
     weapon: ("Mace", 0.85),
+    // Colours of player two against the same fighter.
+    second: (hue: 210.0, lift: 2.6, tint: (1.25, 1.12, 0.85)),
     intro: ("descend", 1.5, 3.6),
     victory: ("victory", 1.2, 7.2),
     strikes: {

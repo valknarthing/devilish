@@ -8,6 +8,7 @@ mod arena;
 mod audio;
 mod bridge;
 mod cli;
+mod controls;
 mod debug;
 mod finisher;
 mod flow;
@@ -19,6 +20,7 @@ mod loading;
 mod model;
 mod pages;
 mod quit;
+mod rumble;
 mod save;
 mod stage;
 mod training;
@@ -82,7 +84,7 @@ fn main() -> AppExit {
                     primary_window: Some(Window {
                         title: "Devilish".into(),
                         name: Some("devilish".into()),
-                        resolution: WindowResolution::new(1600, 900),
+                        resolution: WindowResolution::new(options.size.0, options.size.1),
                         // Window managers leave fixed windows at their size.
                         present_mode: if options.fps {
                             PresentMode::AutoNoVsync
@@ -108,7 +110,7 @@ fn main() -> AppExit {
         .insert_resource(place)
         .insert_resource(bridge::AssetFolder(assets))
         .add_plugins((
-            input::plugin,
+            (input::plugin, rumble::plugin),
             bridge::plugin,
             stage::plugin,
             arena::plugin,

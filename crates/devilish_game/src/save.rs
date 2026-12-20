@@ -10,11 +10,23 @@ use devilish_sim::{Difficulty, Progress};
 use serde::{Deserialize, Serialize};
 
 use crate::cli::Gore;
+use crate::controls::Controls;
 
 /// Format of the file.
 const VERSION: u32 = 1;
 /// Loudest setting.
 pub const LOUDEST: u32 = 10;
+
+/// Amount of work for the graphics card.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(missing_docs)]
+pub enum Quality {
+    Low,
+    Medium,
+    #[default]
+    High,
+    Ultra,
+}
 
 /// What the player chose on the options screen.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,6 +42,17 @@ pub struct Settings {
     pub level: Difficulty,
     /// Length of a round in Versus matches, 0 for no limit.
     pub seconds: u32,
+    /// Picture quality.
+    pub quality: Quality,
+    /// Fills the screen.
+    pub fullscreen: bool,
+    /// No flashes and no shaking camera.
+    pub calm: bool,
+    /// Gamepads shake on impacts.
+    pub rumble: bool,
+    /// Keys and buttons.
+    #[serde(deserialize_with = "Controls::lenient")]
+    pub controls: Controls,
     /// Last initials.
     pub initials: String,
 }
@@ -42,6 +65,11 @@ impl Default for Settings {
             gore: Gore::Full,
             level: Difficulty::default(),
             seconds: 99,
+            quality: Quality::High,
+            fullscreen: false,
+            calm: false,
+            rumble: true,
+            controls: Controls::default(),
             initials: "AAA".into(),
         }
     }
@@ -200,6 +228,24 @@ mod tests {
         let loaded = Save::load(&place);
         assert!(loaded.progress.arcade_clears.contains("lord"));
         assert_eq!(loaded.settings, Settings::default());
+    }
+
+    #[test]
+    fn unusable_controls_do_not_cost_the_save() {
+        let (_folder, place) = Folder::new("controls");
+        let mut save = sample();
+        let controls = &mut save.settings.controls;
+        controls.bind_key(0, 4, bevy::input::keyboard::KeyCode::KeyF);
+        save.store(&place).unwrap();
+        assert_eq!(Save::load(&place).settings.controls, save.settings.controls);
+        let text = std::fs::read_to_string(&place.0).unwrap();
+        // A key that does not exist, and one with two meanings.
+        for wrong in ["KeyNever", "KeyW"] {
+            std::fs::write(&place.0, text.replace("KeyF", wrong)).unwrap();
+            let loaded = Save::load(&place);
+            assert_eq!(loaded.progress, sample().progress);
+            assert_eq!(loaded.settings.controls, Controls::default());
+        }
     }
 
     #[test]

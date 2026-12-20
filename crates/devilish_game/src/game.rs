@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
+use bevy::window::WindowMode;
 use devilish_sim::Phase;
 
 use crate::audio::Jingles;
@@ -70,6 +71,16 @@ fn drive(
     // A long frame while something loads must not eat the countdown.
     flow.tick(time.delta_secs().min(0.1), ready.0);
     let mut navs = std::mem::take(&mut players.nav);
+    if flow.waiting {
+        if players.escape {
+            flow.stop_waiting();
+        } else {
+            let mut changed = save.bypass_change_detection().clone();
+            flow.bind(players.key, players.button, &mut changed);
+            save.set_if_neq(changed);
+        }
+        return;
+    }
     if players.escape {
         navs[0].back = true;
         navs[0].start = flow.fighting();
@@ -187,7 +198,27 @@ fn obey(
     }
 }
 
-fn apply_settings(save: Res<Save>, mut options: ResMut<Options>) {
+fn apply_settings(
+    mut save: ResMut<Save>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut options: ResMut<Options>,
+    mut window: Single<&mut Window>,
+) {
+    if keys.just_pressed(KeyCode::F11) {
+        save.settings.fullscreen = !save.settings.fullscreen;
+    }
+    // Automated runs keep their window.
+    let free = options.script.is_none() && options.screenshot_at.is_none();
+    if save.is_changed() && free {
+        let mode = if save.settings.fullscreen {
+            WindowMode::BorderlessFullscreen(MonitorSelection::Current)
+        } else {
+            WindowMode::Windowed
+        };
+        if window.mode != mode {
+            window.mode = mode;
+        }
+    }
     if save.is_changed() && !options.gore_given && options.gore != save.settings.gore {
         options.gore = save.settings.gore;
     }
@@ -195,7 +226,7 @@ fn apply_settings(save: Res<Save>, mut options: ResMut<Options>) {
 
 /// Presses buttons for automated checks. Steps: ok, back, up, down, left, right, start (with a 2
 /// at the end for player two, for example `ok2`),
-/// `wait:SECONDS`, `fight` (until a match runs), `win`, `lose`, `low` (health of player two) and
+/// `wait:SECONDS`, `key:KeyF` (for the controls page), `fight` (until a match runs), `win`, `lose`, `low` (health of player two) and
 /// `shot:FILE`.
 fn script(
     mut commands: Commands,
@@ -237,6 +268,10 @@ fn script(
         "left" => nav.left = true,
         "right" => nav.right = true,
         "start" => nav.start = true,
+        "key" => {
+            let key = serde_json::from_value(value.into()).ok();
+            players.key = key;
+        }
         "wait" => script.pause = (value.parse().unwrap_or(1.0) * 60.0) as u32,
         "fight" | "win" | "lose" | "low" if !begun => {
             script.pause = 2;

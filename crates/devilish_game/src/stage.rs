@@ -1,15 +1,22 @@
 //! Camera work.
 
+use bevy::camera::RenderTarget;
+use bevy::camera::visibility::RenderLayers;
 use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::light::DirectionalLightShadowMap;
 use bevy::post_process::bloom::Bloom;
 use bevy::post_process::effect_stack::Vignette;
 use bevy::prelude::*;
+use bevy::render::render_resource::TextureFormat;
+use bevy::window::PrimaryWindow;
 use devilish_sim::{Event, Phase};
 
+use crate::arena::Flare;
 use crate::bridge::{FightEvent, Match};
 use crate::cli::Options;
 use crate::flow::Flow;
 use crate::model::{Body, Looks, Shot, current_scene};
+use crate::save::{Quality, Save};
 
 /// Colours of the visual identity.
 pub mod palette {
@@ -37,7 +44,105 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Shake>()
         .insert_resource(ClearColor(palette::IRON))
         .add_systems(PreStartup, spawn_camera)
-        .add_systems(Update, (react, slow_down, follow).chain());
+        .add_systems(PreUpdate, limit_resolution)
+        .add_systems(Update, (apply_quality, react, slow_down, follow).chain());
+}
+
+/// Shows the scene if it is drawn smaller than the window.
+#[derive(Component)]
+struct Screen;
+
+/// Largest height of the scene in pixels. Text and displays always use every pixel.
+fn lines(quality: Quality) -> u32 {
+    match quality {
+        Quality::Low => 900,
+        Quality::Medium => 1080,
+        Quality::High => 1440,
+        Quality::Ultra => u32::MAX,
+    }
+}
+
+/// Size of the scene for a window, or `None` if it fits as it is.
+fn reduced(window: UVec2, quality: Quality) -> Option<UVec2> {
+    let height = lines(quality);
+    (window.y > height).then(|| {
+        let width = u64::from(window.x) * u64::from(height) / u64::from(window.y);
+        UVec2::new((width as u32).max(1), height)
+    })
+}
+
+/// On large screens the scene is drawn with fewer pixels and enlarged.
+fn limit_resolution(
+    mut commands: Commands,
+    save: Res<Save>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    mut target: Single<&mut RenderTarget, With<Camera3d>>,
+    mut images: ResMut<Assets<Image>>,
+    old: Query<Entity, With<Screen>>,
+    mut last: Local<Option<UVec2>>,
+) {
+    let size = window.physical_size();
+    if size.min_element() == 0 {
+        return;
+    }
+    let size = reduced(size, save.settings.quality);
+    if *last == size {
+        return;
+    }
+    *last = size;
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
+    let Some(size) = size else {
+        **target = RenderTarget::default();
+        return;
+    };
+    let format = TextureFormat::Rgba8UnormSrgb;
+    let image = images.add(Image::new_target_texture(size.x, size.y, format, None));
+    **target = RenderTarget::Image(image.clone().into());
+    commands.spawn((
+        Screen,
+        Camera2d,
+        Msaa::Off,
+        // Outlines of hit boxes belong into the scene only.
+        RenderLayers::layer(1),
+    ));
+    commands.spawn((
+        Screen,
+        ImageNode::new(image).with_mode(NodeImageMode::Stretch),
+        Node {
+            position_type: PositionType::Absolute,
+            width: percent(100),
+            height: percent(100),
+            ..default()
+        },
+        GlobalZIndex(-1000),
+    ));
+}
+
+/// Smoother edges and shadows cost time.
+fn apply_quality(
+    mut commands: Commands,
+    save: Res<Save>,
+    mut last: Local<Option<Quality>>,
+    camera: Single<Entity, With<Camera3d>>,
+    mut lights: Query<(&Flare, &mut DirectionalLight)>,
+) {
+    let quality = save.settings.quality;
+    if last.replace(quality) == Some(quality) {
+        return;
+    }
+    let (msaa, shadows) = match quality {
+        Quality::Low => (Msaa::Off, 1024),
+        Quality::Medium => (Msaa::Sample2, 2048),
+        Quality::High => (Msaa::Sample4, 2048),
+        Quality::Ultra => (Msaa::Sample4, 4096),
+    };
+    commands.entity(*camera).insert(msaa);
+    commands.insert_resource(DirectionalLightShadowMap { size: shadows });
+    for (flare, mut light) in &mut lights {
+        light.shadow_maps_enabled = flare.main && quality != Quality::Low;
+    }
 }
 
 fn spawn_camera(mut commands: Commands) {
@@ -90,7 +195,12 @@ fn react(
     mut events: MessageReader<FightEvent>,
     mut bodies: Query<&mut Body>,
     mut shake: ResMut<Shake>,
+    save: Res<Save>,
 ) {
+    if save.settings.calm {
+        events.clear();
+        return;
+    }
     for FightEvent(event) in events.read() {
         match *event {
             Event::Hit {
@@ -184,4 +294,21 @@ fn shot_at(shots: &[Shot], frame: f32) -> (Point, Point) {
     let mix = |a: f32, b: f32| a + (b - a) * part;
     let eye = (mix(from.0, to.0), mix(from.1, to.1), mix(from.2, to.2));
     (eye, *focus)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn large_windows_are_drawn_smaller() {
+        let size = |x, y, quality| reduced(UVec2::new(x, y), quality);
+        assert_eq!(
+            size(3840, 2160, Quality::High),
+            Some(UVec2::new(2560, 1440))
+        );
+        assert_eq!(size(3440, 1440, Quality::High), None);
+        assert_eq!(size(1920, 1080, Quality::Low), Some(UVec2::new(1600, 900)));
+        assert_eq!(size(7680, 4320, Quality::Ultra), None);
+    }
 }

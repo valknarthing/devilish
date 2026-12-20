@@ -3,12 +3,14 @@
 //! [`Flow`] knows nothing about windows, files or drawing. It takes [`Nav`] and answers with
 //! [`Order`]s, so whole evenings of play can be tested in a moment.
 
+use bevy::input::keyboard::KeyCode;
 use devilish_sim::campaign::{DEVIL, ROSTER, Record};
 use devilish_sim::{Difficulty, Ladder, Rules, Tally};
 
 use crate::arena::{ARENAS, home};
 use crate::cli::Gore;
-use crate::save::{LOUDEST, Save};
+use crate::controls::{ACTIONS, Controls, DIRECTIONS};
+use crate::save::{LOUDEST, Quality, Save};
 
 /// Seconds on the title screen before the game plays by itself.
 const IDLE: f32 = 30.0;
@@ -102,6 +104,8 @@ pub enum Screen {
     Initials,
     Scores,
     Options,
+    Controls,
+    Credits,
 }
 
 /// Who controls a fighter.
@@ -234,7 +238,7 @@ pub const MENU: [(&str, &str); 8] = [
     ("Survival", "One life. No end of enemies."),
     ("Training", "A dummy that never complains."),
     ("Highscores", "Names that are still remembered."),
-    ("Options", "Sound, blood and time."),
+    ("Options", "Sound, blood, picture and controls."),
     ("Leave", "Back to the living."),
 ];
 
@@ -284,6 +288,10 @@ pub struct Flow {
     pub place: Option<usize>,
     /// Training settings.
     pub drill: Drill,
+    /// Selected column of the controls page: keys of both players, then their gamepads.
+    pub column: usize,
+    /// The next key or button is bound to the selected action.
+    pub waiting: bool,
     /// Chosen arena.
     arena: Option<&'static str>,
     /// Last line chosen in the main menu.
@@ -327,6 +335,8 @@ impl Flow {
             table: 0,
             place: None,
             drill: Drill::default(),
+            column: 0,
+            waiting: false,
             arena: None,
             line: 0,
             age: 0.0,
@@ -374,6 +384,8 @@ impl Flow {
                 | Screen::Arena
                 | Screen::Scores
                 | Screen::Options
+                | Screen::Controls
+                | Screen::Credits
                 | Screen::Initials
                 | Screen::Freed
                 | Screen::Ending(_)
@@ -515,6 +527,8 @@ impl Flow {
             Screen::Initials => self.write_initials(nav, save),
             Screen::Scores => self.browse_scores(nav),
             Screen::Options => self.adjust_options(nav, save),
+            Screen::Controls => self.choose_control(nav, save),
+            Screen::Credits => self.options_at(9),
             _ => {}
         }
     }
@@ -950,7 +964,25 @@ impl Flow {
     }
 
     /// Lines of the options page.
-    pub const OPTIONS: [&'static str; 5] = ["Music", "Effects", "Gore", "Round length", "Back"];
+    pub const OPTIONS: [&'static str; 11] = [
+        "Music",
+        "Effects",
+        "Gore",
+        "Round length",
+        "Picture quality",
+        "Full screen",
+        "Flashes and shaking",
+        "Rumble",
+        "Controls",
+        "Credits",
+        "Back",
+    ];
+
+    /// Back to a line of the options page.
+    fn options_at(&mut self, line: usize) {
+        self.show(Screen::Options);
+        self.cursor = line;
+    }
 
     fn adjust_options(&mut self, nav: Nav, save: &mut Save) {
         if nav.back {
@@ -960,10 +992,17 @@ impl Flow {
         }
         let side = nav.side();
         let chosen = self.list(nav, Self::OPTIONS.len());
-        if chosen == Some(4) {
-            self.orders.push(Order::Store);
-            self.show(Screen::Menu);
-            return;
+        match chosen {
+            Some(8) => {
+                self.column = 0;
+                return self.show(Screen::Controls);
+            }
+            Some(9) => return self.show(Screen::Credits),
+            Some(10) => {
+                self.orders.push(Order::Store);
+                return self.show(Screen::Menu);
+            }
+            _ => {}
         }
         let side = if chosen.is_some() { 1 } else { side };
         if side == 0 {
@@ -982,9 +1021,61 @@ impl Flow {
             1 => set.effects = volume(set.effects),
             2 => set.gore = turn(&[Gore::Full, Gore::Reduced, Gore::Off], set.gore, side),
             3 => set.seconds = turn(&[99, 60, 30, 0], set.seconds, side),
+            4 => {
+                let all = [Quality::Low, Quality::Medium, Quality::High, Quality::Ultra];
+                set.quality = turn(&all, set.quality, side);
+            }
+            5 => set.fullscreen = !set.fullscreen,
+            6 => set.calm = !set.calm,
+            7 => set.rumble = !set.rumble,
             _ => {}
         }
         self.sound("step");
+    }
+
+    fn choose_control(&mut self, nav: Nav, save: &mut Save) {
+        if nav.back {
+            self.orders.push(Order::Store);
+            return self.options_at(8);
+        }
+        if nav.side() != 0 {
+            self.column = (self.column + 4).saturating_add_signed(nav.side() as isize) % 4;
+            self.sound("step");
+        }
+        // Below the actions: defaults and back.
+        let count = ACTIONS.len();
+        match self.list(nav, count + 2) {
+            Some(line) if line == count => save.settings.controls = Controls::default(),
+            Some(line) if line > count => {
+                self.orders.push(Order::Store);
+                self.options_at(8);
+            }
+            // The directions of a gamepad are fixed.
+            Some(line) => self.waiting = self.column < 2 || line >= DIRECTIONS,
+            None => {}
+        }
+    }
+
+    /// A key or button was pressed for the selected action, or neither to leave everything as it is.
+    pub fn bind(&mut self, key: Option<KeyCode>, buttons: [Option<usize>; 2], save: &mut Save) {
+        let controls = &mut save.settings.controls;
+        let who = self.column % 2;
+        let done = match (self.column < 2, key, buttons[who]) {
+            (true, Some(key), _) => controls.bind_key(who, self.cursor, key),
+            (false, _, Some(button)) => controls.bind_button(who, self.cursor, button),
+            _ => return,
+        };
+        // Keys with a fixed meaning are refused, and the page keeps waiting.
+        if done {
+            self.stop_waiting();
+            self.sound("parry");
+        }
+    }
+
+    /// Leaves the binding as it is.
+    pub fn stop_waiting(&mut self) {
+        self.waiting = false;
+        self.dirty = true;
     }
 
     fn pause(&mut self, nav: Nav, save: &Save) {
@@ -1382,8 +1473,44 @@ mod tests {
         player.right(1);
         player.down(2);
         player.ok();
+        assert_eq!(player.save.settings.quality, Quality::Ultra);
+        player.down(6);
+        player.ok();
         assert_eq!(player.save.settings.music, LOUDEST - 3);
         assert_eq!(player.save.settings.gore, Gore::Reduced);
-        assert_eq!(player.orders.last(), Some(&Order::Store));
+        assert!(player.orders.contains(&Order::Store));
+        assert_eq!(player.flow.screen, Screen::Menu);
+    }
+
+    #[test]
+    fn controls_can_be_changed() {
+        let mut player = Player::new();
+        player.flow.show(Screen::Options);
+        player.down(8);
+        player.ok();
+        assert_eq!(player.flow.screen, Screen::Controls);
+        let Player { flow, save, .. } = &mut player;
+        // The light punch of player two.
+        flow.column = 1;
+        flow.cursor = 4;
+        flow.press([OK, Nav::default()], save);
+        assert!(flow.waiting);
+        flow.bind(Some(KeyCode::F1), [None; 2], save);
+        assert!(flow.waiting, "fixed keys are refused");
+        flow.bind(Some(KeyCode::KeyG), [None; 2], save);
+        assert!(!flow.waiting);
+        assert_eq!(save.settings.controls.keys[1][4], KeyCode::KeyG);
+        // Directions of gamepads are fixed, other actions are not.
+        flow.column = 2;
+        flow.cursor = 0;
+        flow.press([OK, Nav::default()], save);
+        assert!(!flow.waiting);
+        flow.cursor = 10;
+        flow.press([OK, Nav::default()], save);
+        flow.bind(Some(KeyCode::KeyH), [Some(0), None], save);
+        assert_eq!(save.settings.controls.pads[0][0], 10);
+        flow.cursor = 11;
+        flow.press([OK, Nav::default()], save);
+        assert_eq!(save.settings.controls, Controls::default());
     }
 }

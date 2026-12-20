@@ -8,7 +8,9 @@ use bevy::input::gamepad::GamepadConnectionEvent;
 use bevy::prelude::*;
 use devilish_sim::InputFrame as I;
 
+use crate::controls::{ACTIONS, BUTTONS, SPECIAL};
 use crate::flow::Nav;
+use crate::save::Save;
 
 /// Stick deflection that counts as a direction.
 const DEAD_ZONE: f32 = 0.45;
@@ -27,6 +29,10 @@ pub struct Players {
     pub escape: bool,
     /// A gamepad in use was unplugged.
     pub lost: bool,
+    /// Key pressed in this frame, for the controls page.
+    pub key: Option<KeyCode>,
+    /// Gamepad button pressed in this frame by each player, as index of [`BUTTONS`].
+    pub button: [Option<usize>; 2],
     /// Buttons that chose something in a menu and must be released before they count again.
     muted: [u16; 2],
     /// Held direction and the seconds until it repeats.
@@ -38,7 +44,12 @@ impl Players {
     pub fn take(&mut self) -> [I; 2] {
         let frames = [0, 1].map(|who| self.held[who].with(self.pressed[who].0));
         self.pressed = [I::NONE; 2];
-        frames
+        frames.map(|frame| I(frame.0 & I::MASK))
+    }
+
+    /// Who pressed the button for specials since the last step. To be called before [`Self::take`].
+    pub fn specials(&self) -> [bool; 2] {
+        self.pressed.map(|pressed| pressed.0 & SPECIAL != 0)
     }
 
     /// Ignores everything that is held right now until it is released.
@@ -49,48 +60,11 @@ impl Players {
     }
 }
 
-type Keys = [(KeyCode, u16); 10];
-
-const KEYS: [Keys; 2] = [
-    [
-        (KeyCode::KeyW, I::UP),
-        (KeyCode::KeyS, I::DOWN),
-        (KeyCode::KeyA, I::LEFT),
-        (KeyCode::KeyD, I::RIGHT),
-        (KeyCode::KeyU, I::LP),
-        (KeyCode::KeyI, I::HP),
-        (KeyCode::KeyJ, I::LK),
-        (KeyCode::KeyK, I::HK),
-        (KeyCode::KeyL, I::BLOCK),
-        (KeyCode::KeyO, I::THROW),
-    ],
-    [
-        (KeyCode::ArrowUp, I::UP),
-        (KeyCode::ArrowDown, I::DOWN),
-        (KeyCode::ArrowLeft, I::LEFT),
-        (KeyCode::ArrowRight, I::RIGHT),
-        (KeyCode::Numpad4, I::LP),
-        (KeyCode::Numpad5, I::HP),
-        (KeyCode::Numpad1, I::LK),
-        (KeyCode::Numpad2, I::HK),
-        (KeyCode::Numpad3, I::BLOCK),
-        (KeyCode::Numpad6, I::THROW),
-    ],
-];
-
-const PAD: [(GamepadButton, u16); 12] = [
+const PAD_DIRECTIONS: [(GamepadButton, u16); 4] = [
     (GamepadButton::DPadUp, I::UP),
     (GamepadButton::DPadDown, I::DOWN),
     (GamepadButton::DPadLeft, I::LEFT),
     (GamepadButton::DPadRight, I::RIGHT),
-    (GamepadButton::West, I::LP),
-    (GamepadButton::North, I::HP),
-    (GamepadButton::South, I::LK),
-    (GamepadButton::East, I::HK),
-    (GamepadButton::RightTrigger, I::BLOCK),
-    (GamepadButton::RightTrigger2, I::BLOCK),
-    (GamepadButton::LeftTrigger, I::THROW),
-    (GamepadButton::LeftTrigger2, I::THROW),
 ];
 
 /// Reads devices every rendered frame.
@@ -130,33 +104,47 @@ fn read(
     keys: Res<ButtonInput<KeyCode>>,
     pads: Query<&Gamepad>,
     time: Res<Time<Real>>,
+    save: Res<Save>,
 ) {
+    let controls = &save.settings.controls;
+    players.key = keys.get_just_pressed().next().copied();
     players.escape = keys.just_pressed(KeyCode::Escape);
     for who in 0..2 {
         let (mut held, mut pressed) = (0, 0);
-        for (key, bits) in KEYS[who] {
+        for (key, (_, bits)) in controls.keys[who].into_iter().zip(ACTIONS) {
             held |= if keys.pressed(key) { bits } else { 0 };
             pressed |= if keys.just_pressed(key) { bits } else { 0 };
         }
+        // Enter and the lower buttons of a gamepad work in menus whatever is bound.
+        let mut ok = pressed & I::LK != 0
+            || who == 0 && keys.any_just_pressed([KeyCode::Enter, KeyCode::Space]);
+        let mut back = pressed & I::HK != 0;
         let mut start = false;
+        players.button[who] = None;
         if let Some(pad) = players.pads[who].and_then(|pad| pads.get(pad).ok()) {
             start = pad.just_pressed(GamepadButton::Start);
             held |= stick(pad.left_stick());
-            for (button, bits) in PAD {
+            ok |= pad.just_pressed(GamepadButton::South);
+            back |= pad.just_pressed(GamepadButton::East);
+            let bound = controls.pads[who].iter().zip(BUTTONS);
+            let bound = bound.map(|(&action, (button, _))| (button, ACTIONS[action].1));
+            for (button, bits) in bound.chain(PAD_DIRECTIONS) {
                 held |= if pad.pressed(button) { bits } else { 0 };
                 pressed |= if pad.just_pressed(button) { bits } else { 0 };
             }
+            players.button[who] = BUTTONS
+                .iter()
+                .position(|(button, _)| pad.just_pressed(*button));
         }
         let (direction, step) = repeat(players.repeat[who], held & 15, time.delta_secs());
         players.repeat[who] = direction;
-        let enter = who == 0 && keys.any_just_pressed([KeyCode::Enter, KeyCode::Space]);
         players.nav[who] = Nav {
             up: step & I::UP != 0,
             down: step & I::DOWN != 0,
             left: step & I::LEFT != 0,
             right: step & I::RIGHT != 0,
-            ok: pressed & I::LK != 0 || enter,
-            back: pressed & I::HK != 0,
+            ok,
+            back,
             start,
         };
         players.muted[who] &= held;

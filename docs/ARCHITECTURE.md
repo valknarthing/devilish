@@ -34,17 +34,33 @@ computer, dummy, random inputs, replay ─┤
 | `flow` | Which screen comes next. A state machine without graphics: buttons in, orders out |
 | `game` | Feeds buttons to `flow` and carries out its orders. Runs `--script` |
 | `pages` | Draws all screens outside of a fight, and the training display |
+| `input`, `controls` | Keys and gamepads, which of them does what, and the button for specials |
+| `rumble` | Shakes gamepads |
 | `save` | Progress, settings, highscores as JSON, with a backup. Damaged files are kept, not overwritten |
 | `training` | Dummy, recorder, measured frame advantage |
 | `loading` | Black curtain until models, arena and shaders are ready. The match waits for it |
 | `model` | Fighters: clips, limb placement, weapons, wings, severed heads |
-| `stage` | Camera, shake, slow motion, image effects |
+| `stage` | Camera, shake, slow motion, image effects, picture quality |
 | `arena` | Scenery, sky, light, fog, fire, weather, from `assets/arenas/*.ron` |
 | `finisher` | What happens to the loser of a Damnation: cut, burnt, frozen, dissolved, taken |
 | `quit` | Ends the program only when no shader is being compiled any more: the NVIDIA driver crashes otherwise |
 | `fx` | Blood, sparks, dust, trails, projectiles. One mesh per layer, rebuilt every frame on the CPU |
 | `hud` | Bars, clock, seals, announcements |
 | `audio` | Sounds from events and from the frames of a move, music by phase of the match |
+
+## Input
+
+Devices are read once per drawn frame, and presses shorter than a simulation step are kept for the
+next one. The button for specials is not known to the simulation: `bridge` types the command of the
+move instead of the player, one input per step. So it obeys the same rules as fingers do, and
+replays need nothing new.
+
+## Picture quality
+
+Quality limits the height of the scene to 900, 1080, 1440 or unlimited lines. If the window is larger,
+the 3D camera draws into an image that a second camera shows enlarged. The interface is always drawn
+with every pixel of the window. Measured on a GeForce RTX 3060 and a 3840x2160 screen in the Ninth
+Circle: 62 to 66 frames per second with high quality, about 155 with low quality.
 
 ## Damnations
 

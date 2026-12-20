@@ -31,6 +31,17 @@ const EFFECTS: f32 = -7.0;
 /// A swing is heard this many frames before it can connect.
 const LEAD: u16 = 6;
 
+/// Corrections for files that are louder than the others, in decibels.
+const TRIM: [(&str, f32); 5] = [
+    ("victory", -9.0),
+    ("fight", -6.0),
+    ("damnation", -5.5),
+    ("soul", -2.0),
+    ("sever", -1.5),
+];
+/// The same sound does not start twice within this time: two at once are only louder.
+const ECHO: f32 = 0.035;
+
 /// Sounds with several versions, so that repetition is less obvious.
 const VARIANTS: [(&str, usize); 5] = [
     ("hit_light", 3),
@@ -70,10 +81,17 @@ struct Sounds {
     volume: f32,
     files: HashMap<&'static str, Vec<Handle<AudioSource>>>,
     next: usize,
+    /// Seconds since the program started.
+    now: f32,
+    started: HashMap<String, f32>,
 }
 
 impl Sounds {
     fn pick(&mut self, name: &str) -> Option<Handle<AudioSource>> {
+        let before = self.started.insert(name.into(), self.now);
+        if before.is_some_and(|before| self.now - before < ECHO) {
+            return None;
+        }
         self.next = self.next.wrapping_add(1);
         let versions = self.files.get(name)?;
         versions.get(self.next % versions.len()).cloned()
@@ -108,6 +126,8 @@ fn load(mut commands: Commands, assets: Res<AssetServer>) {
         files,
         next: 0,
         volume: 0.0,
+        now: 0.0,
+        started: HashMap::new(),
     });
 }
 
@@ -117,6 +137,8 @@ fn play(audio: &Audio, sounds: &mut Sounds, name: &str, volume: f32, side: f32) 
         return;
     };
     // Small differences in pitch.
+    let trim = TRIM.iter().find(|(loud, _)| *loud == name);
+    let volume = volume + trim.map_or(0.0, |(_, trim)| *trim);
     let rate = 0.95 + 0.02 * (sounds.next * 7 % 6) as f64;
     audio
         .play(sound)
@@ -133,7 +155,8 @@ fn decibels(setting: u32) -> f32 {
     }
 }
 
-fn volume(save: Res<Save>, mut sounds: ResMut<Sounds>) {
+fn volume(save: Res<Save>, time: Res<Time<Real>>, mut sounds: ResMut<Sounds>) {
+    sounds.now = time.elapsed_secs();
     sounds.volume = decibels(save.settings.effects);
 }
 
@@ -275,6 +298,7 @@ fn music(
     pause: Res<Pause>,
     flow: Res<Flow>,
     save: Res<Save>,
+    looks: Res<Looks>,
     mut playing: Local<Option<&'static str>>,
     mut last: Local<Option<f32>>,
 ) {
@@ -298,6 +322,9 @@ fn music(
     }
     let hush = if pause.0 && flow.screen != Screen::Card {
         -12.0
+    } else if current_scene(&fight.sim, &looks).is_some() {
+        // Room for the sounds of a finisher.
+        -5.0
     } else {
         0.0
     };

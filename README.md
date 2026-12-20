@@ -4,10 +4,10 @@ A dark 1v1 fighting game for Linux and Windows, written in Rust with
 [Bevy](https://bevyengine.org). Seven cursed fighters climb a ladder that ends at the Devil.
 
 > **Status: in development.** All eight fighters, all modes, eight arenas
-> and all finishers are playable. Still missing: key bindings, rumble, packages. See
-> [CHANGELOG.md](CHANGELOG.md).
+> and all finishers are playable. Still missing: packages to
+> download, and tests with real gamepads and on Windows. See [CHANGELOG.md](CHANGELOG.md).
 
-![Lucifer and the Reaper fight in front of the statue of a fallen angel](docs/images/fight.png)
+![The Lord throws Hel into the air with their greatsword in front of the gates of Helheim](docs/images/fight.png)
 
 ## Play
 
@@ -53,11 +53,14 @@ Gamepads join when you press any button: the first one becomes player one.
 | Light kick | A / Cross | J | Numpad 1 |
 | Heavy kick | B / Circle | K | Numpad 2 |
 | Block | RB, RT / R1, R2 | L | Numpad 3 |
-| Throw | LB, LT / L1, L2 | O | Numpad 6 |
+| Throw | LB / L1 | O | Numpad 6 |
+| Special, without a command | LT / L2 | P | Numpad 0 |
 | Pause | Start | Esc | |
 | Menus: choose, back | A, B / Cross, Circle | J or Enter, K or Esc | Numpad 1, Numpad 2 |
 
-Keys are physical positions, so they work on every keyboard layout. The rules are explained in
+All of it can be changed under Options, Controls. Keys are physical positions, so they work on every
+keyboard layout. F11 switches to full screen. Options also has a calm picture without flashes and
+shaking, and four levels of picture quality. The rules are explained in
 [docs/GAMEPLAY.md](docs/GAMEPLAY.md).
 
 ## Develop
@@ -69,6 +72,7 @@ Keys are physical positions, so they work on every keyboard layout. The rules ar
 | `cargo run -- --boxes` | Show hit boxes (F1 in the game, F3 steps a frame while paused) |
 | `cargo run -- --show morningstar` | Perform one move of player one |
 | `cargo run -- --fps` | Measure the frame rate |
+| `cargo run -- --size 2560x1080` | Try another window shape |
 | `cargo run -- --mode arcade --autoplay` | Let the computer play for player one |
 | `cargo run -- --script "ok,down,ok,wait:1,shot:a.png"` | Press menu buttons and take pictures |
 | `cargo xtask balance` | Win rates of all pairings, from thousands of computer matches |
@@ -83,4 +87,5 @@ Progress, settings and highscores are in `~/.local/share/devilish` on Linux and
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is organised and why
 - [docs/GAMEPLAY.md](docs/GAMEPLAY.md): rules and numbers
 - [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md): how models, arena, interface and sound are made
+- [docs/BRAND.md](docs/BRAND.md): colours, type, words
 - [docs/CREDITS.md](docs/CREDITS.md): sources and licences

@@ -18,6 +18,7 @@ use crate::bridge::{FightEvent, Fleeting, Match, to_scene};
 use crate::cli::{Gore, Options};
 use crate::flow::Flow;
 use crate::model::{Looks, Magic, Part, PartKind, current_scene, current_strike};
+use crate::save::Save;
 
 /// Upper limit, old particles go first.
 const MAX_PARTICLES: usize = 2600;
@@ -834,15 +835,17 @@ fn fade(
     time: Res<Time>,
     mut lights: Query<(&mut ImpactLight, &mut PointLight, &mut Transform)>,
     mut particles: ResMut<Particles>,
+    save: Res<Save>,
 ) {
     let delta = time.delta_secs();
+    let bright = if save.settings.calm { 0.15 } else { 1.0 };
     for (mut impact, mut light, mut place) in &mut lights {
         if let Some((at, strength)) = particles.glare.take() {
             impact.0 = strength;
             place.translation = at + Vec3::Z * 0.7;
         }
         impact.0 = (impact.0 - delta * 6.0).max(0.0);
-        light.intensity = impact.0 * impact.0 * 170_000.0;
+        light.intensity = impact.0 * impact.0 * 170_000.0 * bright;
     }
     let now = time.elapsed_secs();
     let floor = |p: Vec3| p.x.abs() < 11.0 && p.z > -9.0;
@@ -1182,6 +1185,38 @@ impl Quads {
     }
 }
 
+/// Adds points between the recorded ones, so that fast swings are curves and not polygons.
+fn rounded(trail: &VecDeque<(Vec3, Vec3)>) -> Vec<(Vec3, Vec3)> {
+    const PARTS: usize = 5;
+    let Some(&last) = trail.back() else {
+        return Vec::new();
+    };
+    let at = |index: usize| trail.get(index).copied().unwrap_or(last);
+    let mut points = Vec::with_capacity(trail.len() * PARTS);
+    for index in 0..trail.len() - 1 {
+        let four = [
+            at(index.saturating_sub(1)),
+            at(index),
+            at(index + 1),
+            at(index + 2),
+        ];
+        for part in 0..PARTS {
+            let t = part as f32 / PARTS as f32;
+            let curve = |p: [Vec3; 4]| {
+                // Catmull and Rom: passes through every recorded point.
+                let [a, b, c, d] = p;
+                0.5 * (2.0 * b
+                    + (c - a) * t
+                    + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t
+                    + (3.0 * b - a - 3.0 * c + d) * t * t * t)
+            };
+            points.push((curve(four.map(|p| p.0)), curve(four.map(|p| p.1))));
+        }
+    }
+    points.push(last);
+    points
+}
+
 /// Builds both meshes anew.
 fn draw(
     particles: Res<Particles>,
@@ -1231,6 +1266,7 @@ fn draw(
         );
     }
     for (trail, look) in trails.0.iter().zip(&looks.0) {
+        let trail = &rounded(trail);
         let color = look.magic.color();
         let count = trail.len() as f32;
         for (i, (new, old)) in trail.iter().zip(trail.iter().skip(1)).enumerate() {
@@ -1269,6 +1305,17 @@ fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rounded_trails_pass_through_every_point() {
+        assert!(rounded(&VecDeque::new()).is_empty());
+        let corner = [Vec3::ZERO, Vec3::X, Vec3::new(1.0, 1.0, 0.0)].map(|p| (p, p));
+        let curve = rounded(&corner.into());
+        for point in corner {
+            assert!(curve.iter().any(|p| p.0.distance(point.0) < 1e-5));
+        }
+        assert_eq!(curve.len(), 11);
+    }
 
     #[test]
     fn old_particles_make_room() {

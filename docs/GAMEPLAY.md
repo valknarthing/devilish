@@ -62,6 +62,20 @@ There is a table of ten for every difficulty and one for Survival.
 - From the third hit on, each hit does 10% less damage, down to 30%. Stun shrinks too.
 - Launched opponents fall faster with every further hit and cannot be hit more than 8 times.
 
+## One button for specials
+
+The button *Special* performs a move without its command:
+
+| Held direction | Move |
+|---|---|
+| none | First special of the move list that fits, in the air an air move |
+| Forward | Second one |
+| Back | Third one |
+| Down | Infernal Wrath, with three full segments |
+
+The game enters the command, so the move starts a few frames later than one typed by a quick hand.
+Pressing Block afterwards still makes it enhanced.
+
 ## Sin meter
 
 Three segments, filled by dealing, taking and blocking damage. It carries over between rounds.

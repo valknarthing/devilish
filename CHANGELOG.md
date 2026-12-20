@@ -37,3 +37,13 @@
 - Two Damnations for every fighter and a stage kill in every arena
 - Fixed: a rematch counted the last victory a second time
 - Fixed: crashes of the graphics driver when the game was closed while it still prepared shaders
+- Keys and gamepad buttons can be changed, for both players
+- A button that performs specials without their commands
+- Gamepads rumble
+- Second colours when both players choose the same fighter
+- Options for picture quality, full screen, rumble, and a calm picture without flashes and shaking
+- Large screens: the scene is drawn with limited resolution, the interface stays sharp
+- New typeface for titles, with capitals that are easier to read
+- Evenly loud sounds, and music that steps back during finishers
+- Round weapon trails
+- Credits page

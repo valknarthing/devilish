@@ -7,6 +7,8 @@
     // The scythe only exists while he needs it.
     spectral: true,
     magic: Soul,
+    // Colours of player two against the same fighter.
+    second: (hue: 0.0, lift: 3.0, tint: (1.2, 1.1, 0.95)),
     intro: ("rise", 2.4, 5.4),
     victory: ("taunt", 1.4, 4.6),
     strikes: {

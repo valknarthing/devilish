@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
-use devilish_sim::data::{Dir, MAX_METER, Trigger};
+use devilish_sim::data::{Dir, Kind, MAX_METER, Trigger};
 use devilish_sim::rng::Rng;
 use devilish_sim::{
     Action, Ai, Event, FPS, FighterDef, InputFrame, MoveDef, Phase, Replay, Rules, Stance, Tally,
@@ -84,6 +84,8 @@ pub struct Match {
     pub tally: Tally,
     /// Step at which this match began: shown moves skip the opening.
     first: u32,
+    /// Commands the game types for players who pressed the button for specials.
+    typing: [VecDeque<InputFrame>; 2],
 }
 
 /// Reads a fighter file.
@@ -217,6 +219,7 @@ impl Match {
             arena: home(&sim.defs[1].id).to_string(),
             tally: Tally::default(),
             first: sim.state.tick,
+            typing: Default::default(),
             sim,
             source,
         }
@@ -245,6 +248,21 @@ impl Match {
         self.previous = positions(&self.sim);
         self.recording = Replay::new(&self.sim);
         self.first = 0;
+        self.typing = Default::default();
+    }
+
+    /// Replaces the input of players who asked for a special by its command.
+    fn type_specials(&mut self, mut live: [InputFrame; 2], wanted: [bool; 2]) -> [InputFrame; 2] {
+        for who in 0..2 {
+            let typing = &mut self.typing[who];
+            if wanted[who] && typing.is_empty() {
+                *typing = special_inputs(&self.sim, who, live[who]).into();
+            }
+            if let Some(input) = typing.pop_front() {
+                live[who] = input;
+            }
+        }
+        live
     }
 
     /// Steps since this match began.
@@ -294,6 +312,42 @@ impl Match {
         let now = &self.sim.state.fighters[who];
         to_scene(x, y).lerp(to_scene(now.x, now.y), blend)
     }
+}
+
+/// The command of a special chosen by the held direction: none, forward and back for the first
+/// three of the move list, down for Infernal Wrath.
+fn special_inputs(sim: &Sim, who: usize, held: InputFrame) -> Vec<InputFrame> {
+    let (def, fighter) = (&sim.defs[who], &sim.state.fighters[who]);
+    let right = fighter.facing > 0;
+    let held = if right { held } else { mirrored(held) };
+    let fits = |mv: &&MoveDef, kind: Kind| {
+        mv.kind == kind
+            && mv.follows.is_empty()
+            && mv.trigger.is_some()
+            && (mv.stance == Stance::Air) == fighter.airborne()
+    };
+    let list = |kind: Kind| def.moves.iter().filter(move |mv| fits(mv, kind));
+    let wrath = list(Kind::Super).find(|mv| mv.cost <= fighter.meter);
+    let place = if held.has(InputFrame::RIGHT) {
+        1
+    } else if held.has(InputFrame::LEFT) {
+        2
+    } else {
+        0
+    };
+    let chosen = wrath
+        .filter(|_| held.has(InputFrame::DOWN))
+        .or_else(|| list(Kind::Special).take(place + 1).last());
+    let Some(trigger) = chosen.and_then(|mv| mv.trigger.as_ref()) else {
+        return Vec::new();
+    };
+    let mut script = command(trigger, 0);
+    if !right {
+        script
+            .iter_mut()
+            .for_each(|input| *input = mirrored(*input));
+    }
+    script
 }
 
 fn direction(dir: Dir) -> u16 {
@@ -489,7 +543,8 @@ fn step(
         let inputs = fight.next_inputs([InputFrame::NONE; 2], &mut training, &flow.drill);
         advance(&mut fight, inputs);
     }
-    let live = players.take();
+    let wanted = players.specials();
+    let live = fight.type_specials(players.take(), wanted);
     let inputs = fight.next_inputs(live, &mut training, &flow.drill);
     let events = advance(&mut fight, inputs);
     if flow.mode == Mode::Training && fight.sim.state.phase == Phase::Fight {
@@ -572,6 +627,54 @@ mod tests {
                     sim.state.fighters[0].action == devilish_sim::Action::Attack(index)
                 });
                 assert!(performed, "{}: {}", def.name, mv.id);
+            }
+        }
+    }
+
+    /// One button reaches specials and Infernal Wrath from both sides of the screen.
+    #[test]
+    fn specials_without_commands() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        for id in devilish_sim::ROSTER {
+            let def = load(&folder, id).unwrap();
+            for who in 0..2 {
+                let [ahead, behind] = match who {
+                    0 => [InputFrame::RIGHT, InputFrame::LEFT],
+                    _ => [InputFrame::LEFT, InputFrame::RIGHT],
+                };
+                let mut seen = std::collections::BTreeSet::new();
+                for (held, meter) in [(0, 0), (ahead, 0), (behind, 0), (InputFrame::DOWN, 3000)] {
+                    let sim = close_fight([def.clone(), def.clone()], Rules::default(), 2000);
+                    let mut fight = Match::new(sim, Source::sides([Side::Player; 2], 1));
+                    fight.sim.state.fighters[who].meter = meter.min(MAX_METER);
+                    let mut moves = Vec::new();
+                    for step in 0..14 {
+                        let mut live = [InputFrame::NONE; 2];
+                        let mut wanted = [false; 2];
+                        if step == 0 {
+                            live[who] = InputFrame(held);
+                            wanted[who] = true;
+                        }
+                        let inputs = fight.type_specials(live, wanted);
+                        fight.sim.step(inputs);
+                        if let devilish_sim::Action::Attack(index) =
+                            fight.sim.state.fighters[who].action
+                        {
+                            moves.push(index);
+                        }
+                    }
+                    let index = *moves
+                        .last()
+                        .unwrap_or_else(|| panic!("{id}: {held} does nothing"));
+                    let kind = if meter > 0 {
+                        Kind::Super
+                    } else {
+                        Kind::Special
+                    };
+                    assert_eq!(def.moves[index].kind, kind, "{id}: {held}");
+                    seen.insert(index);
+                }
+                assert!(seen.len() >= 2, "{id}: {seen:?}");
             }
         }
     }

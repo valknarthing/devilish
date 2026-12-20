@@ -14,7 +14,7 @@ repository = "https://dev.pivoine.art/valknar/devilish"
 devilish_sim = { path = "crates/devilish_sim" }
 bevy = { version = "=0.20.1", default-features = false, features = [
     "3d", "ui", "gamepad", "png", "jpeg", "ktx2", "zstd_rust", "x11", "wayland",
-    "smaa_luts", "bluenoise_texture",
+    "smaa_luts", "bluenoise_texture", "serialize",
 ] }
 bevy_kira_audio = { version = "=0.27.1", default-features = false, features = ["ogg"] }
 ron = "0.12"

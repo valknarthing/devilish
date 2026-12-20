@@ -72,7 +72,7 @@ impl FromWorld for Fonts {
     fn from_world(world: &mut World) -> Self {
         let assets = world.resource::<AssetServer>();
         Self {
-            display: assets.load("fonts/PirataOne-Regular.ttf"),
+            display: assets.load("fonts/NewRocker-Regular.ttf"),
             plain: assets.load("fonts/BarlowCondensed-SemiBold.ttf"),
         }
     }
@@ -201,7 +201,7 @@ fn spawn(
             JustifyContent::FlexStart
         };
         commands.spawn((Panel, name)).with_children(|line| {
-            line.spawn(text(&fonts.display, 42.0, palette::BONE))
+            line.spawn(text(&fonts.display, 36.0, palette::BONE))
                 .insert(Text::new(&fight.sim.defs[who].name));
         });
         for number in 0..fight.sim.rules.rounds_to_win {
@@ -250,7 +250,7 @@ fn spawn(
         commands.spawn((Panel, combo)).with_children(|column| {
             column.spawn((
                 Label::Combo(who),
-                text(&fonts.display, 92.0, palette::EMBER),
+                text(&fonts.display, 78.0, palette::EMBER),
             ));
             column.spawn((
                 Label::ComboDamage(who),
@@ -279,7 +279,7 @@ fn spawn(
         .spawn((Panel, clock, image("clock", false)))
         .with_child((
             Label::Clock,
-            text(&fonts.display, 70.0, palette::BONE),
+            text(&fonts.display, 60.0, palette::BONE),
             Node {
                 margin: UiRect::bottom(px(6)),
                 ..default()
@@ -300,7 +300,7 @@ fn spawn(
             Visibility::Hidden,
         ))
         .with_children(|banner| {
-            banner.spawn((Label::Title, text(&fonts.display, 122.0, palette::BONE)));
+            banner.spawn((Label::Title, text(&fonts.display, 104.0, palette::BONE)));
             banner.spawn((Label::Subtitle, text(&fonts.plain, 40.0, palette::GOLD)));
         });
 }

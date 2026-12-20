@@ -19,6 +19,7 @@ Usage: devilish [options]
   --arena ID              firmament, helheim, cathedral, throne, masquerade, aerie, ossuary
                           or ninth, for matches without menus
   --swap                  with --finisher: the winner stands on the right
+  --size WxH              size of the window, for example 1920x1080
   --empty                 show the arena alone, for pictures of it
   --autoplay              the computer plays for player one
   --script STEPS          press menu buttons, for example \"ok,down,ok,wait:2,shot:a.png\"
@@ -57,6 +58,8 @@ pub struct Options {
     pub mode: Option<Mode>,
     /// Arena of a match without menus.
     pub arena: Option<String>,
+    /// Size of the window.
+    pub size: (u32, u32),
     /// The finisher is shown from the other side.
     pub swap: bool,
     /// Shows the arena without fighters and displays, for pictures of it.
@@ -102,6 +105,7 @@ impl Options {
             fighters: ["lucifer".into(), "reaper".into()],
             mode: None,
             arena: None,
+            size: (1600, 900),
             swap: false,
             empty: false,
             autoplay: false,
@@ -159,6 +163,12 @@ impl Options {
                     options.arena = Some(id);
                 }
                 "--swap" => options.swap = true,
+                "--size" => {
+                    let text = value()?;
+                    let sides = text.split_once('x');
+                    let sides = sides.and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)));
+                    options.size = sides.ok_or("--size needs a size such as 1920x1080")?;
+                }
                 "--empty" => options.empty = true,
                 "--autoplay" => options.autoplay = true,
                 "--script" => options.script = Some(value()?),

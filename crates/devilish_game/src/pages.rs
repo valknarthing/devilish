@@ -14,9 +14,10 @@ use serde::Deserialize;
 
 use crate::arena::ARENAS;
 use crate::bridge::{AssetFolder, Match};
+use crate::controls::{ACTIONS, key_name};
 use crate::flow::{COLUMNS, Flow, MENU, Mode, PauseItem, Screen, tables};
 use crate::hud::Fonts;
-use crate::save::{LOUDEST, Save};
+use crate::save::{LOUDEST, Quality, Save};
 use crate::stage::palette::{BONE, EMBER, GOLD, IRON};
 use crate::training::{Tape, Training};
 
@@ -107,6 +108,8 @@ fn at(left: f32, top: f32, width: f32, height: f32) -> Node {
 
 impl Pen<'_> {
     fn text(&self, text: &str, size: f32, color: Color, display: bool) -> impl Bundle {
+        // The ornate face is wider than the plain one.
+        let size = if display { size * 0.85 } else { size };
         let font = if display {
             self.fonts.display.clone()
         } else {
@@ -212,7 +215,7 @@ impl Pen<'_> {
             self.line(parent, (left, y, width), align, name, size, color, true);
             if !value.is_empty() {
                 let color = if chosen { GOLD } else { GOLD.with_alpha(0.6) };
-                let place = (left, y + size * 0.12, width);
+                let place = (left, y + size * 0.03, width);
                 self.line(parent, place, 1, value, size * 0.78, color, false);
             }
         }
@@ -343,6 +346,8 @@ fn draw(
                 Screen::Initials => initials(&pen, page, flow, &save),
                 Screen::Scores => scores(&pen, page, flow, &save, &cast),
                 Screen::Options => options(&pen, page, flow, &save),
+                Screen::Controls => controls(&pen, page, flow, &save),
+                Screen::Credits => credits(&pen, page),
             });
         });
 }
@@ -839,12 +844,13 @@ fn scores(pen: &Pen, page: Parent, flow: &Flow, save: &Save, cast: &Cast) {
 fn options(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
     let set = &save.settings;
     pen.heading(page, "Options");
-    pen.frame(page, (480.0, 290.0, 960.0, 520.0));
+    pen.frame(page, (480.0, 226.0, 960.0, 712.0));
     let volume = |value: u32| match value {
         0 => "silent".to_string(),
         LOUDEST => "full".to_string(),
         _ => format!("{value} of {LOUDEST}"),
     };
+    let switch = |on: bool, names: [&str; 2]| names[usize::from(on)].to_string();
     let values = [
         volume(set.music),
         volume(set.effects),
@@ -858,6 +864,18 @@ fn options(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
             0 => "no limit".to_string(),
             seconds => format!("{seconds} seconds"),
         },
+        match set.quality {
+            Quality::Low => "low",
+            Quality::Medium => "medium",
+            Quality::High => "high",
+            Quality::Ultra => "ultra",
+        }
+        .to_string(),
+        switch(set.fullscreen, ["off", "on"]),
+        switch(set.calm, ["full", "calm"]),
+        switch(set.rumble, ["off", "on"]),
+        String::new(),
+        String::new(),
         String::new(),
     ];
     let lines: Vec<_> = Flow::OPTIONS
@@ -865,14 +883,102 @@ fn options(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
         .map(ToString::to_string)
         .zip(values)
         .collect();
-    pen.list(page, (560.0, 340.0, 800.0), &lines, flow.cursor, 60.0);
+    pen.list(page, (560.0, 258.0, 800.0), &lines, flow.cursor, 42.0);
     let words = match flow.cursor {
         2 => "How Damnations end: severed, with little blood, or burnt to ashes.",
         3 => "Duels and Versus only. Arcade and Survival always use 99 seconds.",
+        4 => "Finer picture on large screens, smoother edges and shadows. Low has no shadows.",
+        5 => "F11 does the same everywhere.",
+        6 => "Calm: no lightning, no flashing impacts, and the camera stays still.",
         _ => "",
     };
-    pen.line(page, (0.0, 850.0, 1920.0), 0, words, 38.0, GOLD, false);
+    pen.line(page, (0.0, 950.0, 1920.0), 0, words, 36.0, GOLD, false);
     pen.hint(page, "Left and right: change");
+}
+
+fn controls(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
+    let bound = &save.settings.controls;
+    pen.heading(page, "Controls");
+    pen.frame(page, (130.0, 226.0, 1660.0, 770.0));
+    let columns = [470.0, 730.0, 1000.0, 1370.0];
+    let heads = ["Player 1", "Player 2", "Gamepad 1", "Gamepad 2"];
+    for (column, head) in heads.iter().enumerate() {
+        let color = if column == flow.column { BONE } else { GOLD };
+        pen.line(
+            page,
+            (columns[column], 254.0, 380.0),
+            -1,
+            head,
+            36.0,
+            color,
+            false,
+        );
+    }
+    let step = 49.0;
+    for (line, (name, _)) in ACTIONS.iter().enumerate() {
+        let y = 308.0 + step * line as f32;
+        let chosen = line == flow.cursor;
+        let color = if chosen { BONE } else { BONE.with_alpha(0.6) };
+        pen.line(page, (190.0, y, 270.0), -1, name, 34.0, color, false);
+        for (column, left) in columns.into_iter().enumerate() {
+            let here = chosen && column == flow.column;
+            let text = match column {
+                _ if here && flow.waiting => "press ...".to_string(),
+                0 | 1 => key_name(bound.keys[column][line]),
+                _ => bound.buttons(column - 2, line),
+            };
+            if here {
+                let mut band = pen.picture("band", false);
+                band.color = Color::srgb(1.6, 0.35, 0.2).with_alpha(0.75);
+                page.spawn((Pulse, at(left - 24.0, y - 3.0, 340.0, step), band));
+            }
+            let color = match (here, flow.waiting) {
+                (true, true) => EMBER,
+                (true, false) => BONE,
+                _ => GOLD.with_alpha(if chosen { 1.0 } else { 0.7 }),
+            };
+            pen.line(page, (left, y, 400.0), -1, &text, 34.0, color, false);
+        }
+    }
+    let last = flow.cursor.checked_sub(ACTIONS.len()).unwrap_or(usize::MAX);
+    let lines = ["Back to the defaults", "Back"].map(|name| (name.to_string(), String::new()));
+    pen.list(page, (560.0, 860.0, 800.0), &lines, last, 40.0);
+    pen.hint(
+        page,
+        if flow.waiting {
+            "Press the new key or button. Esc: leave it as it is"
+        } else {
+            "Special: performs a special move without its command. Keys are named as on an English keyboard"
+        },
+    );
+}
+
+/// What was used, and from whom. The complete list is in `docs/CREDITS.md`.
+const CREDITS: [(&str, &str); 8] = [
+    ("Engine", "Bevy, and bevy_kira_audio by Niklas Eicker"),
+    (
+        "Models, rigs and motions",
+        "generated with Meshy from our own sheets",
+    ),
+    ("Textures", "Poly Haven, CC0"),
+    ("Arenas", "built with Blender"),
+    ("Title font", "New Rocker by Impallari Type, SIL OFL 1.1"),
+    (
+        "Text font",
+        "Barlow Condensed by Jeremy Tribby, SIL OFL 1.1",
+    ),
+    ("Instruments", "FluidR3 GM by Frank Wen, MIT"),
+    ("Rules, words, sounds and pictures", "made for this game"),
+];
+
+fn credits(pen: &Pen, page: Parent) {
+    pen.heading(page, "Credits");
+    for (index, (what, who)) in CREDITS.iter().enumerate() {
+        let y = 290.0 + 78.0 * index as f32;
+        pen.line(page, (160.0, y, 740.0), 1, what, 40.0, GOLD, false);
+        pen.line(page, (960.0, y, 860.0), -1, who, 40.0, BONE, false);
+    }
+    pen.hint(page, "Any button: back");
 }
 
 fn pulse(

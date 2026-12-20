@@ -6,6 +6,8 @@
     weapon: ("Sword", 1.2),
     magic: Blood,
     idle: ("jump_attack", 0.0, 1.0),
+    // Colours of player two against the same fighter.
+    second: (hue: 225.0, lift: 1.9, tint: (0.7, 0.85, 1.4)),
     intro: ("descend", 1.5, 3.6),
     victory: ("double_combo", 2.0, 2.6),
     strikes: {
