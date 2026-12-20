@@ -1,6 +1,6 @@
 //! The computer player.
 //!
-//! It plays by the same rules as everyone else: it returns an [`InputFrame`] and has to enter
+//! It plays by the same rules as everyone else: it returns an [`InputFrame`](crate::InputFrame) and has to enter
 //! commands like a human. It sees the opponent only after a delay, and it never reads the
 //! opponent's inputs. Skill changes delay, habits and mistakes, not the numbers of the fight.
 

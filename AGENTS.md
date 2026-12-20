@@ -2,7 +2,7 @@
 
 - Read `docs/ARCHITECTURE.md` first. `devilish_sim` stays free of Bevy, floats, clocks and I/O.
 - Before committing: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test --workspace`.
+  `cargo test --workspace`, `RUSTDOCFLAGS="-D warnings" cargo doc -p devilish_sim --no-deps`.
 - Check visual changes with a picture, for example
   `target/debug/devilish --mash 3 --boxes --screenshot-at 420 --screenshot <scratchpad>/a.png`.
 - **Meshy costs money.** The cap for the whole project is 1,200 credits. Announce the cost of every
