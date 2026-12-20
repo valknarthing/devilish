@@ -1,0 +1,51 @@
+# Light checks for every push. The simulation runs on Linux and, through Wine, as a Windows
+# program: both must compute exactly the same matches.
+#
+# The game itself (Bevy) is not built here on purpose. The runner shares its machine with
+# production services, and a full engine build needs many gigabytes. See build.yml.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_BUILD_JOBS: 2
+  CARGO_TERM_COLOR: always
+
+jobs:
+  simulation:
+    name: Simulation
+    runs-on: ubuntu-latest
+    container: rust:1.97.1-trixie
+    steps:
+      - name: Install git, Node and the Windows toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git nodejs gcc-mingw-w64-x86-64 wine wine64
+          rustup target add x86_64-pc-windows-gnu
+          rustup component add rustfmt clippy
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy --locked -p devilish_sim -p xtask --all-targets -- -D warnings
+
+      - name: Documentation
+        run: cargo doc --locked -p devilish_sim --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+      - name: Test on Linux
+        run: cargo test --locked -p devilish_sim
+
+      - name: Test on Windows
+        run: cargo test --locked -p devilish_sim --target x86_64-pc-windows-gnu
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER: wine
+          WINEDEBUG: -all

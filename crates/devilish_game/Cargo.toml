@@ -1,0 +1,24 @@
+[package]
+name = "devilish_game"
+description = "Devilish, a dark 1v1 fighting game"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+default-run = "devilish"
+
+[[bin]]
+name = "devilish"
+path = "src/main.rs"
+
+[features]
+# Faster incremental builds: cargo run --features dev
+dev = ["bevy/dynamic_linking", "bevy/file_watcher"]
+
+[dependencies]
+bevy.workspace = true
+devilish_sim.workspace = true
+ron.workspace = true
+
+[lints]
+workspace = true

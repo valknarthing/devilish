@@ -1,0 +1,5 @@
+/target
+/dist
+*.blend1
+/screenshots
+.claude/settings.local.json

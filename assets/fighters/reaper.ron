@@ -1,0 +1,161 @@
+// Reaper, the grappler: slow, sturdy, dangerous up close.
+(
+    id: "reaper",
+    name: "Reaper",
+    title: "The Last Hour",
+    health: 1100,
+    walk_forward: 31,
+    walk_back: 26,
+    dash_forward: (speed: 85, frames: 18),
+    dash_back: (speed: 72, frames: 22),
+    jump_speed: 102,
+    jump_drift: 40,
+    gravity: 5,
+    push_half: 300,
+    stand: [(0, 0, 600, 1300), (40, 1300, 420, 620)],
+    crouch: [(0, 0, 720, 1200)],
+    air: [(0, 250, 640, 1450)],
+    moves: [
+        (
+            id: "lp", name: "Bone Jab", total: 22,
+            trigger: (button: LP),
+            hits: [(from: 7, to: 9, area: (640, 1300, 760, 280), damage: 35, level: High, hit_stun: 18, block_stun: 13, push: 30, hit_stop: 6)],
+            cancel: (8, 17),
+        ),
+        (
+            id: "lp2", name: "Gauntlet Hook", total: 30,
+            trigger: (button: LP), follows: ["lp"],
+            motion: [(from: 1, to: 8, x: 30)],
+            hits: [(from: 9, to: 12, area: (640, 1100, 780, 400), damage: 50, hit_stun: 22, block_stun: 15, push: 50, hit_stop: 8)],
+            cancel: (10, 22),
+        ),
+        (
+            id: "hp", name: "Coffin Nail", total: 42,
+            trigger: (button: HP),
+            motion: [(from: 4, to: 13, x: 30)],
+            hits: [(from: 15, to: 18, area: (740, 900, 900, 600), damage: 95, hit_stun: 26, block_stun: 19, push: 90, hit_stop: 12)],
+            cancel: (16, 22),
+        ),
+        (
+            id: "lk", name: "Grave Step", total: 27,
+            trigger: (button: LK),
+            hits: [(from: 9, to: 11, area: (660, 550, 800, 350), damage: 40, hit_stun: 19, block_stun: 14, push: 55, hit_stop: 7)],
+            cancel: (10, 17),
+        ),
+        (
+            id: "hk", name: "Door Kicker", total: 42,
+            trigger: (button: HK),
+            motion: [(from: 5, to: 14, x: 35)],
+            hits: [(from: 16, to: 19, area: (760, 800, 900, 500), damage: 90, hit_stun: 26, block_stun: 18, push: 130, hit_stop: 12, reaction: Launch(95, 55))],
+        ),
+        (
+            id: "overhead", name: "Falling Hour", total: 48,
+            trigger: (hold: Forward, button: HP),
+            motion: [(from: 6, to: 20, x: 28)],
+            hits: [(from: 24, to: 27, area: (680, 300, 760, 1600), damage: 95, level: Overhead, hit_stun: 28, block_stun: 19, push: 50, hit_stop: 12)],
+        ),
+        (
+            id: "clp", name: "Rib Poke", total: 20, stance: Crouch,
+            trigger: (button: LP),
+            hits: [(from: 7, to: 9, area: (600, 700, 660, 260), damage: 30, hit_stun: 16, block_stun: 11, push: 40, hit_stop: 5)],
+            cancel: (8, 14),
+        ),
+        (
+            id: "uppercut", name: "Exhume", total: 50, stance: Crouch,
+            trigger: (button: HP),
+            hits: [(from: 11, to: 15, area: (520, 700, 660, 1500), damage: 130, hit_stun: 30, block_stun: 18, push: 70, hit_stop: 14, reaction: Launch(24, 108))],
+        ),
+        (
+            id: "clk", name: "Toe Tag", total: 24, stance: Crouch,
+            trigger: (button: LK),
+            hits: [(from: 8, to: 10, area: (620, 0, 780, 260), damage: 30, level: Low, hit_stun: 16, block_stun: 12, push: 45, hit_stop: 5)],
+            cancel: (9, 15),
+        ),
+        (
+            id: "sweep", name: "Reaping Leg", total: 46, stance: Crouch,
+            trigger: (hold: Back, button: HK),
+            hits: [(from: 14, to: 17, area: (740, 0, 1050, 300), damage: 80, level: Low, hit_stun: 20, block_stun: 14, push: 60, hit_stop: 9, reaction: Trip)],
+        ),
+        (
+            id: "chk", name: "Tombstone Knee", total: 36, stance: Crouch,
+            trigger: (button: HK),
+            hits: [(from: 12, to: 15, area: (600, 500, 720, 700), damage: 65, hit_stun: 22, block_stun: 15, push: 70, hit_stop: 8)],
+        ),
+        (
+            id: "jp", name: "Pallbearer", total: 42, stance: Air,
+            trigger: (button: HP),
+            hits: [(from: 9, to: 17, area: (440, 0, 820, 900), damage: 80, level: Overhead, hit_stun: 28, block_stun: 17, push: 50, hit_stop: 10)],
+        ),
+        (
+            id: "jlp", name: "Elbow Drop", total: 30, stance: Air,
+            trigger: (button: LP),
+            hits: [(from: 6, to: 15, area: (380, 350, 600, 500), damage: 45, level: Overhead, hit_stun: 20, block_stun: 13, push: 45)],
+        ),
+        (
+            id: "jk", name: "Dropkick", total: 42, stance: Air,
+            trigger: (button: HK),
+            hits: [(from: 8, to: 20, area: (560, 150, 860, 450), damage: 70, level: Overhead, hit_stun: 24, block_stun: 15, push: 80, hit_stop: 9)],
+        ),
+        (
+            id: "jlk", name: "Grave Knee", total: 30, stance: Air,
+            trigger: (button: LK),
+            hits: [(from: 6, to: 17, area: (380, 150, 540, 550), damage: 45, level: Overhead, hit_stun: 20, block_stun: 13, push: 45)],
+        ),
+        (
+            id: "throw", name: "Last Embrace", total: 34,
+            trigger: (button: Throw),
+            throw: (active: (5, 8), range: 950, release: 34, total: 52, damage: 140, launch: (60, 75)),
+        ),
+        // Command grab: unbreakable range advantage, huge recovery on a miss.
+        (
+            id: "reap", name: "Reap", total: 58, kind: Special,
+            trigger: (motion: [Down, Back], button: LP), enhanced: "reap_ex",
+            motion: [(from: 4, to: 11, x: 55)],
+            throw: (active: (12, 15), range: 1150, release: 40, total: 60, damage: 170, launch: (40, 95)),
+        ),
+        (
+            id: "reap_ex", name: "Reap, enhanced", total: 58, kind: Special, cost: 100,
+            clip: "reap",
+            motion: [(from: 4, to: 11, x: 80)],
+            armor: (2, 14),
+            throw: (active: (12, 16), range: 1250, release: 40, total: 60, damage: 220, launch: (40, 100)),
+        ),
+        (
+            id: "soul_hook", name: "Soul Hook", total: 54, kind: Special,
+            trigger: (motion: [Back, Forward], button: HP), enhanced: "soul_hook_ex",
+            // Negative push: drags the victim in.
+            hits: [(from: 19, to: 23, area: (1700, 900, 2900, 350), damage: 60, hit_stun: 34, block_stun: 16, push: -230, hit_stop: 10)],
+        ),
+        (
+            id: "soul_hook_ex", name: "Soul Hook, enhanced", total: 50, kind: Special, cost: 100,
+            clip: "soul_hook",
+            hits: [(from: 17, to: 23, area: (2000, 500, 3500, 900), damage: 90, hit_stun: 40, block_stun: 20, push: -270, hit_stop: 12)],
+        ),
+        (
+            id: "hourglass", name: "Hourglass", total: 52, kind: Special,
+            trigger: (motion: [Down, Forward], button: LP), enhanced: "hourglass_ex",
+            projectile: (
+                spawn: 20, offset: (600, 1300), speed: (70, 70), gravity: 4, lifetime: 90,
+                hit: (area: (0, -200, 460, 460), damage: 65, hit_stun: 28, block_stun: 18, push: 40, hit_stop: 8),
+            ),
+        ),
+        (
+            id: "hourglass_ex", name: "Hourglass, enhanced", total: 46, kind: Special, cost: 100,
+            clip: "hourglass",
+            projectile: (
+                spawn: 18, offset: (600, 1300), speed: (85, 70), gravity: 4, lifetime: 90,
+                hit: (area: (0, -260, 620, 620), damage: 95, hit_stun: 46, block_stun: 24, push: 10, hit_stop: 12),
+            ),
+        ),
+        (
+            id: "wrath", name: "Infernal Wrath: Midnight", total: 90, kind: Super, cost: 300,
+            trigger: (motion: [Down, Back, Forward], button: HP),
+            armor: (1, 22),
+            motion: [(from: 8, to: 20, x: 95)],
+            hits: [
+                (from: 16, to: 22, area: (800, 300, 1300, 1500), damage: 100, hit_stun: 44, block_stun: 32, push: 10, hit_stop: 16),
+                (from: 46, to: 52, area: (900, 0, 1700, 2100), damage: 260, hit_stun: 40, block_stun: 20, push: 90, hit_stop: 24, reaction: Launch(90, 105)),
+            ],
+        ),
+    ],
+)
