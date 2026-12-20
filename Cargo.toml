@@ -13,7 +13,7 @@ repository = "https://dev.pivoine.art/valknar/devilish"
 [workspace.dependencies]
 devilish_sim = { path = "crates/devilish_sim" }
 bevy = { version = "=0.20.1", default-features = false, features = [
-    "3d", "ui", "gamepad", "png", "ktx2", "zstd_rust", "x11", "wayland",
+    "3d", "ui", "gamepad", "png", "jpeg", "ktx2", "zstd_rust", "x11", "wayland",
 ] }
 ron = "0.12"
 serde = { version = "1", features = ["derive"] }

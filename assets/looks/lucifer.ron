@@ -1,0 +1,17 @@
+// How lucifer looks: model and which clip shows which move. Times are seconds in the clip.
+// The clip runs from `from` to `hit` during startup and from `hit` to `to` afterwards.
+(
+    model: "models/lucifer.glb",
+    strikes: {
+        "jab": (clip: "jab", from: 0.2, hit: 0.5, to: 1.2),
+        "slash": (clip: "slash", from: 0.15, hit: 0.61, to: 1.4),
+        "low_kick": (clip: "kick", from: 0.5, hit: 0.85, to: 1.6),
+        "high_kick": (clip: "kick", from: 0.45, hit: 1.0, to: 1.8),
+    },
+    // Moves that are not listed use the slash.
+    moves: {
+        "lp": "jab", "clp": "jab", "jlp": "jab", "throw": "jab",
+        "lk": "low_kick", "clk": "low_kick", "jlk": "low_kick", "sweep": "low_kick",
+        "hk": "high_kick", "chk": "high_kick", "jk": "high_kick",
+    },
+)

@@ -1,0 +1,106 @@
+{
+  "body": "lucifer/rig/Character_output.glb",
+  "fists": {
+    "Left": 1.6,
+    "Right": 1.6
+  },
+  "clips": {
+    "idle": {
+      "file": "lucifer/clips.glb",
+      "index": 0,
+      "rig": "lucifer/rig/Character_output.glb"
+    },
+    "walk": {
+      "file": "lucifer/rig/Animation_Walking_withSkin_armature.glb",
+      "rig": "lucifer/rig/Character_output.glb"
+    },
+    "run": {
+      "file": "lucifer/rig/Animation_Running_withSkin_armature.glb",
+      "rig": "lucifer/rig/Character_output.glb"
+    },
+    "jab": {
+      "file": "lucifer/clips.glb",
+      "index": 1,
+      "rig": "lucifer/rig/Character_output.glb"
+    },
+    "slash": {
+      "file": "lucifer/clips.glb",
+      "index": 2,
+      "rig": "lucifer/rig/Character_output.glb"
+    },
+    "kick": {
+      "file": "lucifer/clips.glb",
+      "index": 3,
+      "rig": "lucifer/rig/Character_output.glb"
+    },
+    "block": {
+      "file": "lucifer/clips.glb",
+      "index": 4,
+      "rig": "lucifer/rig/Character_output.glb"
+    },
+    "hit": {
+      "file": "lucifer/clips.glb",
+      "index": 5,
+      "rig": "lucifer/rig/Character_output.glb"
+    },
+    "launch": {
+      "file": "lucifer/clips.glb",
+      "index": 6,
+      "grounded": true,
+      "rig": "lucifer/rig/Character_output.glb"
+    },
+    "get_up": {
+      "file": "lucifer/clips.glb",
+      "index": 7,
+      "rig": "lucifer/rig/Character_output.glb"
+    }
+  },
+  "attachments": [
+    {
+      "file": "lucifer/mace.glb",
+      "height": 1.25,
+      "origin": [
+        0,
+        -0.22,
+        0
+      ],
+      "spots": [
+        {
+          "name": "Mace",
+          "bone": "RightHand",
+          "grip": "Right"
+        }
+      ]
+    },
+    {
+      "file": "lucifer/wing.glb",
+      "height": 1.35,
+      "origin": [
+        -0.36,
+        0.27,
+        0
+      ],
+      "spots": [
+        {
+          "name": "WingL",
+          "bone": "Spine",
+          "offset": [
+            5,
+            2,
+            -13
+          ]
+        },
+        {
+          "name": "WingR",
+          "bone": "Spine",
+          "offset": [
+            -5,
+            2,
+            -13
+          ],
+          "mirror": true
+        }
+      ]
+    }
+  ]
+}

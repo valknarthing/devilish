@@ -22,7 +22,7 @@ random inputs, replay ──────────────────┤
      World::state (positions, actions)      Events (hit, jump, round end)
               │                                      │
               v                                      v
-   stage, hud, debug: drawn every frame,     shake, flashes, later sound
+   stage, model, hud, debug: drawn every frame,     shake, flashes, later sound
    smoothed between two steps                and particles
 ```
 

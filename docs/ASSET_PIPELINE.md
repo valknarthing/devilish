@@ -1,0 +1,35 @@
+# Asset pipeline
+
+How a character sheet becomes a fighter. Needs `ffmpeg`, Python with `numpy`, and the Meshy MCP
+for the generating steps. Blender is not needed.
+
+| Step | Tool | Result |
+|---|---|---|
+| 1. Crop the views of the sheet | `ffmpeg` | `art/crops/<id>/` |
+| 2. Clean up: T-pose, no weapon, no wings | Meshy image to image, `nano-banana-pro` (9) | `art/edits/<id>/` |
+| 3. Model, 30,000 triangles, PBR | Meshy image to 3D, `meshy-t2.5` with `meshy-7` texture, 4K (15) | `art/raw/<id>/body.glb`, not in git |
+| 4. Rig, walk and run | Meshy rig (5) | `art/raw/<id>/rig/` |
+| 5. Attachments: weapon, wings | steps 2 and 3 with fewer triangles (21 each) | `art/raw/<id>/*.glb` |
+| 6. Clips | Meshy animate (3 each), then `tools/strip_clips.py` | `art/raw/<id>/clips.glb` |
+| 7. Build | `tools/build_fighter.py` | `assets/models/<id>.glb` |
+| 8. Timing | by hand | `assets/looks/<id>.ron` |
+
+Numbers in brackets are credits. Every call is logged in `art/manifest.json`. The rigged file of
+step 4 contains the mesh and full textures of step 3, so `body.glb` is not committed.
+
+```sh
+python3 tools/build_fighter.py art/fighters/lucifer.json assets/models/lucifer.glb
+cargo run --example view -- assets/models/lucifer.glb out.png             # four sides
+cargo run --example view -- assets/models/lucifer.glb out.png 4 0.2,0.4   # fifth clip at 20% and 40%
+```
+
+## Findings
+
+- **Clips are shared.** A clip bought for one rig works on every other. Copying rotations is not
+  enough, because arms rest in different poses. `retarget` transfers them in world space after
+  aligning arms and legs. Measured against Meshy's own walk and run for the second rig, before legs
+  were aligned as well, hands were 3 to 4 cm off, the worst joint 7.5 cm, and feet turned at most 1.3 degrees.
+- **Hands come out open**, even if the picture shows fists. `fist` bends the fingers around a bar
+  and returns where a weapon goes.
+- `meshy-t2.5` takes a single picture. It invented good backs for both pilot fighters.
+- Choose the `hit` time by the tip of the weapon, not by the hand.

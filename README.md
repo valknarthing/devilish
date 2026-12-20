@@ -3,8 +3,10 @@
 A dark 1v1 fighting game for Linux and Windows, written in Rust with
 [Bevy](https://bevyengine.org). Seven cursed fighters climb a ladder that ends at the Devil.
 
-> **Status: early development.** The fight itself works, with placeholder capsules instead of
-> characters. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: early development.** The fight works, with Lucifer and Reaper as animated
+> models that share ten clips, in a placeholder arena. See [CHANGELOG.md](CHANGELOG.md).
+
+![Lucifer hits the Reaper with the mace](docs/images/pilot.png)
 
 ## Play
 

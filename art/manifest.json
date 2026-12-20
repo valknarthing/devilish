@@ -1,0 +1,105 @@
+{
+ "cap": 1200,
+ "calls": [
+  {
+   "task": "01a29400-a59f-708e-9bf0-003074313a32",
+   "tool": "image_to_image",
+   "model": "nano-banana-pro",
+   "credits": 9,
+   "file": "edits/lucifer/tpose.png",
+   "date": "2026-12-20",
+   "sha256": "e67c204208e0e335b2cfbea1906b6b8945af19859698aa899d0dbc1cb0d955e3"
+  },
+  {
+   "task": "01a29400-aeb9-75c8-a52d-bc0168b8d774",
+   "tool": "image_to_image",
+   "model": "nano-banana-pro",
+   "credits": 9,
+   "file": "edits/reaper/tpose.png",
+   "date": "2026-12-20",
+   "sha256": "4bb6a935697ddf820a5cec8dbf47ba481fe6ed702602e3c94e4a5f8299d30516"
+  },
+  {
+   "task": "01a29400-b7e3-747a-b2d5-cd9504a21ad2",
+   "tool": "image_to_image",
+   "model": "nano-banana-2",
+   "credits": 6,
+   "file": "edits/lucifer/mace.png",
+   "date": "2026-12-20",
+   "sha256": "b5b6e778b57ced3e59e38be2004a9c7b3a284dfebcd797dbdaeaf9bad2b7d5fd"
+  },
+  {
+   "task": "01a29400-bc19-711f-bfcb-e158d7f5b681",
+   "tool": "image_to_image",
+   "model": "nano-banana-2",
+   "credits": 6,
+   "file": "edits/lucifer/wing.png",
+   "date": "2026-12-20",
+   "sha256": "fc8307b7ccb43a48342c22c974cd1f45d026684adfaddadfd26a87e49db6db0a"
+  },
+  {
+   "task": "01a29401-5c69-7128-b0f5-abb2afb046e7",
+   "tool": "image_to_3d",
+   "model": "meshy-t2.5 + meshy-7 pbr 4k, 30000 tris",
+   "credits": 15,
+   "file": "raw/lucifer/body.glb",
+   "date": "2026-12-20",
+   "sha256": "abad68cf5fa2e70a839b5bc2da1e7e21f8f7f4e791b6baa60c7599a99449704e"
+  },
+  {
+   "task": "01a29401-61b6-721d-8b28-e6706c3a41af",
+   "tool": "image_to_3d",
+   "model": "meshy-t2.5 + meshy-7 pbr 4k, 30000 tris",
+   "credits": 15,
+   "file": "raw/reaper/body.glb",
+   "date": "2026-12-20",
+   "sha256": "b8283365566d4965270701c81859f9e1464adcc5b4abf96a46b40c8a77674ddd"
+  },
+  {
+   "task": "01a29401-6736-70bc-95f6-b4d6d94368ec",
+   "tool": "image_to_3d",
+   "model": "meshy-t2.5 + meshy-7 pbr, 5000 tris",
+   "credits": 15,
+   "file": "raw/lucifer/mace.glb",
+   "date": "2026-12-20",
+   "sha256": "2814ece0c1c1ee887a950c9abdd4b0ae3676bfe848ea683004e367c3c5caa8f3"
+  },
+  {
+   "task": "01a29401-6bcf-7413-b480-bbb267a9bb2d",
+   "tool": "image_to_3d",
+   "model": "meshy-t2.5 + meshy-7 pbr, 6000 tris",
+   "credits": 15,
+   "file": "raw/lucifer/wing.glb",
+   "date": "2026-12-20",
+   "sha256": "a3c021d64a1291ac999daea784799168e83b87d809cc955ef54ec54474914ed0"
+  },
+  {
+   "task": "01a29407-a7c4-7083-87e9-ffde7778a6fc",
+   "tool": "rig",
+   "model": "height 2.0 m",
+   "credits": 5,
+   "file": "raw/lucifer/rig/Character_output.glb",
+   "date": "2026-12-20",
+   "sha256": "cb6b85819c60c1dbfbc5456b3ff7a5130a11aa86a62254bf7c218a192e5fa9c9"
+  },
+  {
+   "task": "01a29407-bff3-70b8-a46c-22da37460a98",
+   "tool": "rig",
+   "model": "height 1.98 m",
+   "credits": 5,
+   "file": "raw/reaper/rig/Character_output.glb",
+   "date": "2026-12-20",
+   "sha256": "c547901a56c01a8b907ab84b491253a1516da7c1dc08a85099a56effa7ad5af0"
+  },
+  {
+   "task": "01a29408-dfe3-73c3-bf95-ad7738d60950",
+   "tool": "animate",
+   "model": "actions 89, 191, 219, 215, 138, 174, 608, 344",
+   "credits": 24,
+   "file": "raw/lucifer/clips.glb",
+   "date": "2026-12-20",
+   "sha256": "f8fe6bd09eb809ad3b97cecdd73eaf68d1c286b31bd317074da2064266c80722"
+  }
+ ],
+ "spent": 124
+}

@@ -19,6 +19,7 @@ dev = ["bevy/dynamic_linking", "bevy/file_watcher"]
 bevy.workspace = true
 devilish_sim.workspace = true
 ron.workspace = true
+serde.workspace = true
 
 [lints]
 workspace = true

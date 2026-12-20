@@ -3,3 +3,5 @@
 *.blend1
 /screenshots
 .claude/settings.local.json
+/art/raw/*/body.glb
+__pycache__/
