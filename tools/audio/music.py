@@ -124,7 +124,8 @@ def main():
     manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
 
     jobs = []
-    for name, cue in cfg["cues"].items():
+    # Stingers are short cues of their own, never looped.
+    for name, cue in {**cfg["cues"], **cfg.get("stingers", {})}.items():
         if only and name not in only:
             continue
         seconds = float(option("--seconds", cue["seconds"]))

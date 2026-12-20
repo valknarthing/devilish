@@ -36,9 +36,35 @@ for. The build also cuts the head off and caps the wound. The result holds the p
 | `assets/ui/arenas/*.png` | `tools/build_previews.sh` | a built game, ImageMagick, a display |
 | `assets/ui/*.png` | `python3 tools/build_ui.py` | `rsvg-convert` |
 | `assets/ui/busts/*.png` | `tools/build_busts.sh` | ImageMagick, a display |
-| `assets/audio/*.ogg` | `python3 tools/build_audio.py FluidR3_GM.sf2` | `fluidsynth`, `ffmpeg` |
+| `assets/ui/logo.png`, `logo_shadow.png`, `docs/images/logo.png` | `tools/build_logo.sh` | Blender 5.3, ImageMagick |
+| `assets/audio/music_*.ogg`, stingers | `tools/audio/.venv/bin/python -I tools/audio/music.py [--only CUES] [--takes N]` | an NVIDIA GPU with 12 GB, `ffmpeg` |
+| `assets/audio/*.ogg`, effects | `HF_TOKEN=... tools/audio/.venv/bin/python -I tools/audio/sfx.py [--only CUES]` | an NVIDIA GPU, a Hugging Face token, `ffmpeg` |
+| older sounds and the fallback music | `python3 tools/build_audio.py FluidR3_GM.sf2` | `fluidsynth`, `ffmpeg` |
 
 Portraits are cropped pictures of the model viewer: `VIEW_PORTRAIT=28 VIEW_FOCUS=0,1.72,0.62`.
+
+## Generated sound
+
+`tools/audio/sounds.yaml` holds every cue: prompt, seed, length, loudness, and the chosen take
+(`pick`). Music comes from MusicGen (`music.py`), sound effects from Stable Audio Open (`sfx.py`).
+Set up the environment once:
+
+```sh
+uv venv -p 3.11 tools/audio/.venv && uv pip install -p tools/audio/.venv -r tools/audio/requirements.txt
+```
+
+Stable Audio Open is gated: accept its terms on Hugging Face and pass a token as `HF_TOKEN`. The
+graphics card does one model at a time, so close the game while generating.
+
+1. Generate takes. They land in `art/audio/music/` or `art/audio/sfx/`, with a `manifest.json` of
+   model, prompt and seed. A take is only made again when its settings change.
+2. Listen: `python3 -I tools/audio/audition.py target/audition/index.html` writes a page with the
+   current sound and all takes, playable on any device.
+3. Write the chosen takes as `pick` into `sounds.yaml` and run the script again: it finishes them
+   into `assets/audio/`. Themes loop: `music.py` finds a loop point and blends the end into the start.
+
+The game plays `music_<arena>` in each arena and `music_title` in the menus. A missing track falls back
+to `music_fight` or `music_judgment`.
 
 ## Blender from Claude Code
 

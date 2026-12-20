@@ -46,7 +46,7 @@ computer, dummy, random inputs, replay ─┤
 | `quit` | Ends the program only when no shader is being compiled any more: the NVIDIA driver crashes otherwise |
 | `fx` | Blood, sparks, dust, trails, projectiles. One mesh per layer, rebuilt every frame on the CPU |
 | `hud` | Bars, clock, seals, announcements |
-| `audio` | Sounds from events and from the frames of a move, music by phase of the match |
+| `audio` | Sounds from events and from the frames of a move, a theme per arena and for the menus, music by phase of the match |
 
 ## Input
 

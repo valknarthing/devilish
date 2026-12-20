@@ -75,6 +75,21 @@ const SINGLES: [&str; 22] = [
     "music_judgment",
 ];
 
+/// Tracks that may be missing: then the general fight or judgment music plays.
+const TRACKS: [&str; 11] = [
+    "music_title",
+    "music_firmament",
+    "music_helheim",
+    "music_cathedral",
+    "music_throne",
+    "music_masquerade",
+    "music_aerie",
+    "music_ossuary",
+    "music_ninth",
+    "music_victory",
+    "music_ending",
+];
+
 #[derive(Resource)]
 struct Sounds {
     /// Chosen volume of effects in decibels, on top of [`EFFECTS`].
@@ -122,6 +137,12 @@ fn load(mut commands: Commands, assets: Res<AssetServer>) {
         })
         .collect();
     files.extend(SINGLES.map(|name| (name, vec![file(name.into())])));
+    let folder = crate::cli::asset_root().join("audio");
+    for name in TRACKS {
+        if folder.join(format!("{name}.ogg")).exists() {
+            files.insert(name, vec![file(name.into())]);
+        }
+    }
     commands.insert_resource(Sounds {
         files,
         next: 0,
@@ -140,9 +161,11 @@ fn play(audio: &Audio, sounds: &mut Sounds, name: &str, volume: f32, side: f32) 
     let trim = TRIM.iter().find(|(loud, _)| *loud == name);
     let volume = volume + trim.map_or(0.0, |(_, trim)| *trim);
     let rate = 0.95 + 0.02 * (sounds.next * 7 % 6) as f64;
+    // And in loudness, within a decibel and a half.
+    let spread = 0.6 * (sounds.next * 5 % 6) as f32 - 1.5;
     audio
         .play(sound)
-        .with_volume(EFFECTS + sounds.volume + volume)
+        .with_volume(EFFECTS + sounds.volume + volume + spread)
         .with_panning(side * 0.6)
         .with_playback_rate(rate);
 }
@@ -299,21 +322,29 @@ fn music(
     flow: Res<Flow>,
     save: Res<Save>,
     looks: Res<Looks>,
-    mut playing: Local<Option<&'static str>>,
+    mut playing: Local<Option<String>>,
     mut last: Local<Option<f32>>,
 ) {
     if !ready.0 {
         return;
     }
-    let track = match fight.sim.state.phase {
-        _ if flow.in_menus() => "music_judgment",
+    let own = format!("music_{}", fight.arena);
+    let wanted = match fight.sim.state.phase {
+        _ if flow.in_menus() => "music_title",
         Phase::Judgment(_) | Phase::MatchOver(_) => "music_judgment",
-        _ => "music_fight",
+        _ => own.as_str(),
+    };
+    let track = if sounds.files.contains_key(wanted) {
+        wanted
+    } else if wanted == "music_judgment" || wanted == "music_title" {
+        "music_judgment"
+    } else {
+        "music_fight"
     };
     let fade = |time| AudioTween::linear(Duration::from_millis(time));
-    if *playing != Some(track) {
-        *playing = Some(track);
-        channel.stop().fade_out(fade(500));
+    if playing.as_deref() != Some(track) {
+        *playing = Some(track.to_string());
+        channel.stop().fade_out(fade(800));
         channel
             .play(sounds.files[track][0].clone())
             .looped()

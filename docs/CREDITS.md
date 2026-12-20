@@ -11,6 +11,8 @@
 | Font New Rocker | `assets/fonts/`, licence text beside it | SIL Open Font License 1.1 |
 | Font Barlow Condensed | `assets/fonts/`, licence text beside it | SIL Open Font License 1.1 |
 | Interface graphics | made for this project, `tools/build_ui.py` | project |
-| Sound effects and music | made for this project, `tools/build_audio.py` | project |
+| Music and stingers | generated for this project with [MusicGen](https://huggingface.co/facebook/musicgen-large) by Meta, `tools/audio/music.py` | the model is CC-BY-NC 4.0: no sale of the game with this music |
+| Sound effects | generated for this project with [Stable Audio Open 1.0](https://huggingface.co/stabilityai/stable-audio-open-1.0) by Stability AI, `tools/audio/sfx.py` | Stability AI Community License: free use below 1 million USD revenue a year |
+| Older sounds and the fallback music | made for this project, `tools/build_audio.py` | project |
 | Instruments of the music | FluidR3 GM sound font by Frank Wen | MIT |
 | Sound playback | [bevy_kira_audio](https://github.com/NiklasEi/bevy_kira_audio) | MIT or Apache-2.0 |

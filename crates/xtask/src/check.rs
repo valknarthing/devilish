@@ -141,6 +141,28 @@ fn check_sounds(id: &str, value: &Value, problems: &mut Vec<String>) {
     }
 }
 
+/// The general tracks must be there; the own tracks of title and arenas may follow later.
+fn music(problems: &mut Vec<String>) {
+    let audio = crate::assets().join("audio");
+    for name in ["music_fight", "music_judgment"] {
+        if !audio.join(format!("{name}.ogg")).exists() {
+            problems.push(format!("no music {name}"));
+        }
+    }
+    let mut own = 0;
+    let arenas = std::fs::read_dir(crate::assets().join("arenas"))
+        .into_iter()
+        .flatten();
+    for entry in arenas.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|ext| ext == "ron") {
+            let id = path.file_stem().unwrap_or_default().to_string_lossy();
+            own += usize::from(audio.join(format!("music_{id}.ogg")).exists());
+        }
+    }
+    println!("{own} arenas with their own music");
+}
+
 /// Reports everything that is missing.
 pub fn run() -> Result<(), String> {
     let assets = crate::assets();
@@ -199,6 +221,12 @@ pub fn run() -> Result<(), String> {
         });
     }
     arenas(&common.unwrap_or_default(), &mut problems)?;
+    music(&mut problems);
+    for picture in ["ui/logo.png", "ui/logo_shadow.png"] {
+        if !assets.join(picture).exists() {
+            problems.push(format!("no {picture}, run tools/build_logo.sh"));
+        }
+    }
     if problems.is_empty() {
         println!("all assets fit together");
         Ok(())
