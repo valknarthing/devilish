@@ -33,7 +33,8 @@ const VARIANTS: [(&str, usize); 5] = [
     ("blade", 3),
     ("block", 2),
 ];
-const SINGLES: [&str; 19] = [
+const SINGLES: [&str; 20] = [
+    "crystal",
     "frost",
     "grave",
     "bats",
@@ -149,7 +150,8 @@ fn effects(
                     Magic::Soul => "soul",
                     Magic::Frost => "frost",
                     Magic::Grave => "grave",
-                    Magic::Blood => "burst",
+                    Magic::Blood | Magic::Rose => "burst",
+                    Magic::Ruby | Magic::Crystal => "crystal",
                 };
                 say(name, -1.0, side(at.0));
             }

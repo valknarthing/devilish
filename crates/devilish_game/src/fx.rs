@@ -284,6 +284,7 @@ pub fn plugin(app: &mut App) {
             (
                 react,
                 raise_hands,
+                grow_rubies,
                 move_hands,
                 projectiles,
                 frost,
@@ -356,6 +357,16 @@ fn spawn(
             NotShadowReceiver,
         ));
     }
+    commands.insert_resource(Rubies(
+        meshes.add(ruby()),
+        materials.add(StandardMaterial {
+            base_color: Color::srgb(0.3, 0.005, 0.02),
+            perceptual_roughness: 0.12,
+            reflectance: 0.9,
+            emissive: LinearRgba::rgb(0.09, 0.0, 0.006),
+            ..default()
+        }),
+    ));
     commands.insert_resource(Bones(
         meshes.add(bony_arm()),
         materials.add(StandardMaterial {
@@ -533,9 +544,9 @@ fn drink(time: Res<Time>, fight: Res<Match>, looks: Res<Looks>, mut particles: R
     }
 }
 
-/// A bony arm that breaks through the floor.
+/// Something that breaks through the floor: a bony arm or a ruby.
 #[derive(Component)]
-struct GraveHand {
+struct Riser {
     /// How far it comes out, in metres.
     height: f32,
     age: f32,
@@ -548,6 +559,9 @@ const GRASP: f32 = 0.75;
 
 #[derive(Resource)]
 struct Bones(Handle<Mesh>, Handle<StandardMaterial>);
+
+#[derive(Resource)]
+struct Rubies(Handle<Mesh>, Handle<StandardMaterial>);
 
 /// Forearm, palm and five clawed fingers. The elbow is at the origin.
 fn bony_arm() -> Mesh {
@@ -597,6 +611,102 @@ fn bony_arm() -> Mesh {
     whole
 }
 
+/// A six-sided ruby, pointed at the top, one metre long. Its foot is at the origin.
+fn ruby() -> Mesh {
+    let ring = |height: f32, radius: f32| {
+        (0..6).map(move |i| {
+            let angle = i as f32 * std::f32::consts::FRAC_PI_3;
+            Vec3::new(angle.cos() * radius, height, angle.sin() * radius)
+        })
+    };
+    let (low, high) = (
+        ring(0.0, 0.035).collect::<Vec<_>>(),
+        ring(0.58, 0.062).collect::<Vec<_>>(),
+    );
+    let mut corners = Vec::new();
+    for i in 0..6 {
+        let j = (i + 1) % 6;
+        corners.extend([low[i], high[i], high[j], low[i], high[j], low[j]]);
+        corners.extend([high[i], Vec3::Y, high[j]]);
+    }
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
+    .with_computed_flat_normals()
+}
+
+/// Rubies grow along the path of a crystal spell and around whoever it hits.
+fn grow_rubies(
+    mut commands: Commands,
+    mut events: MessageReader<FightEvent>,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    rubies: Res<Rubies>,
+    mut particles: ResMut<Particles>,
+    mut last: Local<[f32; 2]>,
+) {
+    let sim = &fight.sim;
+    let crystal = |who: usize, index: usize| {
+        looks.0[who].spell(&sim.defs[who].moves[index]) == Magic::Crystal
+    };
+    // Place, count, spread and size.
+    let mut spots = Vec::new();
+    for FightEvent(event) in events.read() {
+        match *event {
+            Event::ProjectileSpawn {
+                owner,
+                move_index,
+                at,
+            } if crystal(owner, move_index) => {
+                let place = to_scene(at.0, 0);
+                last[owner] = place.x;
+                spots.push((place, 4, 0.22, 0.7));
+            }
+            Event::Hit { attacker, .. } => {
+                if let Action::Attack(i) = sim.state.fighters[attacker].action
+                    && crystal(attacker, i)
+                {
+                    let mut place = fight.position(1 - attacker, 1.0);
+                    place.y = 0.0;
+                    spots.push((place, 9, 0.5, 1.0));
+                }
+            }
+            _ => {}
+        }
+    }
+    for shot in &sim.state.projectiles {
+        let x = to_scene(shot.x, 0).x;
+        if crystal(shot.owner, shot.move_index) && (x - last[shot.owner]).abs() > 0.2 {
+            last[shot.owner] = x;
+            spots.push((Vec3::X * x, 3, 0.2, 0.8));
+        }
+    }
+    for (centre, count, spread, size) in spots {
+        for _ in 0..count {
+            let off = particles.flat(spread);
+            let place = centre + off;
+            let lean = Vec3::new(off.x * 1.1, 1.0, off.z * 1.1).normalize();
+            let lean = Quat::from_rotation_arc(Vec3::Y, lean)
+                * Quat::from_rotation_y(particles.range(0.0, 3.0));
+            particles.sparks(place, Vec3::Y, 3, 2.6, Magic::Crystal.color());
+            let height = particles.range(0.5, 1.0) * size - 0.3;
+            commands.spawn((
+                Riser {
+                    height,
+                    age: 0.0,
+                    place,
+                    lean,
+                },
+                Mesh3d(rubies.0.clone()),
+                MeshMaterial3d(rubies.1.clone()),
+                Transform::from_translation(place - Vec3::Y * 2.0),
+            ));
+        }
+    }
+}
+
 /// Hands rise where a grave spell appears.
 fn raise_hands(
     mut commands: Commands,
@@ -640,7 +750,7 @@ fn raise_hands(
             particles.sparks(place, Vec3::Y, 5, 2.4, Magic::Grave.color());
             let height = particles.range(0.42, 0.78);
             commands.spawn((
-                GraveHand {
+                Riser {
                     height,
                     age,
                     place,
@@ -657,7 +767,7 @@ fn raise_hands(
 fn move_hands(
     mut commands: Commands,
     time: Res<Time>,
-    mut hands: Query<(Entity, &mut GraveHand, &mut Transform)>,
+    mut hands: Query<(Entity, &mut Riser, &mut Transform)>,
 ) {
     for (entity, mut hand, mut transform) in &mut hands {
         hand.age += time.delta_secs();
@@ -728,6 +838,7 @@ fn projectiles(
     fight: Res<Match>,
     looks: Res<Looks>,
     old: Query<Entity, With<ProjectileLight>>,
+    rubies: Res<Rubies>,
     mut particles: ResMut<Particles>,
 ) {
     for entity in &old {
@@ -736,7 +847,7 @@ fn projectiles(
     for projectile in &fight.sim.state.projectiles {
         let mv = &fight.sim.defs[projectile.owner].moves[projectile.move_index];
         let magic = looks.0[projectile.owner].spell(mv);
-        if magic == Magic::Grave {
+        if matches!(magic, Magic::Grave | Magic::Crystal) {
             continue;
         }
         let color = magic.color();
@@ -766,6 +877,26 @@ fn projectiles(
                 color: color.map(|c| c * strength),
                 ..default()
             });
+        }
+        if magic == Magic::Ruby {
+            // A fan of splinters in place of a glowing ball.
+            for i in 0..7 {
+                let angle = (i as f32 - 3.0) * 0.17 + 0.25;
+                let along = Vec3::new(angle.cos() * projectile.facing as f32, angle.sin(), 0.0);
+                let long = size * if i % 2 == 0 { 0.75 } else { 0.95 };
+                let place = at + along * size * 0.25 + Vec3::Z * (i % 3 - 1) as f32 * 0.08;
+                commands.spawn((
+                    ProjectileLight,
+                    Mesh3d(rubies.0.clone()),
+                    MeshMaterial3d(rubies.1.clone()),
+                    Transform::from_translation(place)
+                        .with_rotation(Quat::from_rotation_arc(Vec3::Y, along))
+                        .with_scale(Vec3::new(0.8, long, 0.8)),
+                ));
+                let speed = Vec3::X * projectile.facing as f32 * 4.0;
+                particles.sparks(place, speed, 1, 1.0, color);
+            }
+            continue;
         }
         if magic == Magic::Star {
             // Rays of the star, turning.

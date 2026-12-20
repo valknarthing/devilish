@@ -122,3 +122,92 @@ fn drain_heals_all_damage_up_to_full_health() {
         assert_eq!(world.state.fighters[0].health, after);
     }
 }
+
+fn struck(events: &[Event]) -> bool {
+    events.iter().any(|e| matches!(e, Event::Hit { .. }))
+}
+
+#[test]
+fn ruby_spikes_cross_the_floor_and_must_be_blocked_low() {
+    let script = [(2, D), (2, R), (1, R | I::LK), (60, 0)];
+    let hit = |defence| struck(&play(&mut duel("queen", "reaper", 2600), &script, defence));
+    assert!(hit(0));
+    assert!(hit(I::BLOCK));
+    assert!(!hit(I::BLOCK | D));
+}
+
+#[test]
+fn royal_decree_stuns_whoever_stands() {
+    let script = [(2, L), (2, R), (1, R | I::HP), (72, 0)];
+    let mut world = duel("queen", "reaper", 1800);
+    assert!(struck(&play(&mut world, &script, 0)));
+    // The Queen can act again while the victim still cannot.
+    assert_eq!(world.state.fighters[0].action, Action::Idle);
+    assert!(matches!(world.state.fighters[1].action, Action::HitStun(_)));
+    assert!(!struck(&play(
+        &mut duel("queen", "reaper", 1800),
+        &script,
+        D
+    )));
+}
+
+#[test]
+fn masque_dodges_and_attacks_high_or_low() {
+    let masque = [(2, D), (2, L), (1, L | I::LK), (4, 0)];
+    let mut world = duel("marquis", "lucifer", 900);
+    play(&mut world, &masque, 0);
+    assert_eq!(attack(&world, 0), Some("masque"));
+    assert!(!struck(&play(&mut world, &[(8, 0)], I::LP)));
+
+    for (button, id, weak) in [
+        (I::LP, "masque_high", I::BLOCK | D),
+        (I::LK, "masque_low", I::BLOCK),
+    ] {
+        let mut world = duel("marquis", "reaper", 900);
+        play(&mut world, &masque, weak);
+        play(&mut world, &[(8, 0), (1, button)], weak);
+        assert_eq!(attack(&world, 0), Some(id));
+        assert!(struck(&play(&mut world, &[(30, 0)], weak)), "{id}");
+    }
+}
+
+#[test]
+fn trades_at_the_wall_push_both_sides_alike() {
+    let result = |swapped: bool| {
+        let mut world = if swapped {
+            duel("hel", "marquis", 900)
+        } else {
+            duel("marquis", "hel", 900)
+        };
+        let wall = STAGE_HALF - 260;
+        let side = if swapped { -1 } else { 1 };
+        let (near, far) = if swapped { (1, 0) } else { (0, 1) };
+        world.state.fighters[far].x = side * wall;
+        world.state.fighters[near].x = side * (wall - 750);
+        // Both attacks land in the same frame.
+        let startup = |w: &World, who: usize| {
+            let def = &w.defs[who];
+            i32::from(def.moves[def.find("lp").unwrap()].hits[0].from)
+        };
+        let lead = startup(&world, near) - startup(&world, far);
+        let mut hits = 0;
+        for tick in 0..60 {
+            let mut inputs = [I::NONE; 2];
+            for (who, start) in [(near, 5), (far, 5 + lead)] {
+                if tick == start {
+                    inputs[who] = I(I::LP);
+                }
+            }
+            let events = world.step(inputs);
+            hits = hits.max(
+                events
+                    .iter()
+                    .filter(|e| matches!(e, Event::Hit { .. }))
+                    .count(),
+            );
+        }
+        assert_eq!(hits, 2, "not a trade");
+        [near, far].map(|who| world.state.fighters[who].x * side)
+    };
+    assert_eq!(result(false), result(true));
+}

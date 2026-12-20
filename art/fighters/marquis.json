@@ -1,0 +1,26 @@
+{
+  "body": "marquis/rig/Character_output.glb",
+  "fists": {
+    "Left": 1.6,
+    "Right": 1.6
+  },
+  "clips": "clips.json",
+  "attachments": [
+    {
+      "file": "marquis/rapier.glb",
+      "height": 1.22,
+      "origin": [
+        0.0215,
+        -0.335,
+        0
+      ],
+      "spots": [
+        {
+          "name": "Rapier",
+          "bone": "RightHand",
+          "grip": "Right"
+        }
+      ]
+    }
+  ]
+}

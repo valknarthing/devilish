@@ -1,6 +1,6 @@
 {
   "cap": 1200,
-  "spent": 425,
+  "spent": 555,
   "calls": [
     {"task": "01a29400-a59f-708e-9bf0-003074313a32", "tool": "image_to_image", "model": "nano-banana-pro", "credits": 9, "file": "edits/lucifer/tpose.png", "date": "2026-12-20", "sha256": "e67c204208e0e335b2cfbea1906b6b8945af19859698aa899d0dbc1cb0d955e3"},
     {"task": "01a29400-aeb9-75c8-a52d-bc0168b8d774", "tool": "image_to_image", "model": "nano-banana-pro", "credits": 9, "file": "edits/reaper/tpose.png", "date": "2026-12-20", "sha256": "4bb6a935697ddf820a5cec8dbf47ba481fe6ed702602e3c94e4a5f8299d30516"},
@@ -36,6 +36,23 @@
     {"task": "01a29436-6bf5-778c-8c81-5893795878b9", "tool": "rig", "model": "height 1.9 m", "credits": 5, "file": "raw/hel/rig/Character_output.glb", "date": "2026-12-20", "sha256": "fa1611686d6cdbdc0072e37aabbf6ccfe4ee2eb6bfd745a20a3d42ac1e50f3e5"},
     {"task": "01a29436-8561-7072-a7b0-b8274a619ade", "tool": "rig", "model": "height 1.95 m", "credits": 5, "file": "raw/lord/rig/Character_output.glb", "date": "2026-12-20", "sha256": "a35f253f497429aa6039107013c94875454238b1656b9411335b6a3d8e7869d6"},
     {"task": "01a29437-daa0-74f1-9522-767d5ed5a2bc", "tool": "animate", "model": "actions 129, 131, 133, 135, 97", "credits": 15, "file": "raw/hel/clips.glb", "date": "2026-12-20", "sha256": "ee68258529db32e67402688e22e86e530a3dc44b78dbddd5b8da96fd6cb0f825"},
-    {"task": "01a29437-dd82-7338-9d50-0bc54e223854", "tool": "animate", "model": "actions 92, 147, 86, 202, 149", "credits": 15, "file": "raw/lord/clips.glb", "date": "2026-12-20", "sha256": "ac67305dc5c0c1791a8762c7769953c130012df0aa7066d3544b7b28b43fa1c0"}
+    {"task": "01a29437-dd82-7338-9d50-0bc54e223854", "tool": "animate", "model": "actions 92, 147, 86, 202, 149", "credits": 15, "file": "raw/lord/clips.glb", "date": "2026-12-20", "sha256": "ac67305dc5c0c1791a8762c7769953c130012df0aa7066d3544b7b28b43fa1c0"},
+    {"task": "01a29448-0965-700a-b85b-ed07201f1ae0", "tool": "image_to_image", "model": "nano-banana-pro", "credits": 9, "file": "edits/queen/tpose.png", "date": "2026-12-20", "sha256": "026dafe0bd56cdb992bc86548299f2894d63d68d17296b98fb5e356f87a5c73e"},
+    {"task": "01a29448-13b9-7055-8340-022352a29de4", "tool": "image_to_image", "model": "nano-banana-pro", "credits": 9, "file": "edits/marquis/tpose.png", "date": "2026-12-20", "sha256": "be3d8374e885d487a0fa1410865748d8362bd6eab02c6eb996ce703334a14ad1"},
+    {"task": "01a29448-2b1c-730d-ade6-4e2c1d0ea00c", "tool": "image_to_image", "model": "nano-banana-2", "credits": 6, "file": "edits/queen/sword.png", "date": "2026-12-20", "sha256": "a6bc5887b7a5e6dd856a3688f73b4bb4cd754eeb5f5eadbd4715556279ea24ae"},
+    {"task": "01a29448-2f7a-7625-9bb5-c0c52eaa9b52", "tool": "image_to_image", "model": "nano-banana-2", "credits": 6, "file": "edits/marquis/rapier.png", "date": "2026-12-20", "sha256": "99c98fa9ba198e88903238b1a3a6d0616e4963088a76e5ec6e81da8c4e04e601"},
+    {"task": "01a29448-c561-709f-aef1-32433f31a6ab", "tool": "image_to_3d", "model": "meshy-t2.5 + meshy-7 pbr 4k, 30000 tris", "credits": 15, "file": "raw/queen/body.glb", "date": "2026-12-20", "sha256": "78317bb6ff2d5af146c2d621a6d73f8f03e12c7546782ff338cad2670fbcb810"},
+    {"task": "01a29448-cb1b-7080-97a0-781aaf498b02", "tool": "image_to_3d", "model": "meshy-t2.5 + meshy-7 pbr 4k, 30000 tris", "credits": 15, "file": "raw/marquis/body.glb", "date": "2026-12-20", "sha256": "feb0900e04b8743289becffef06a8148df5f3d1d8cd611597d8ee9dd18418790"},
+    {"task": "01a29448-d10e-72ca-9164-4a38274c3b81", "tool": "image_to_3d", "model": "meshy-t2.5 + meshy-7 pbr, 5000 tris", "credits": 15, "file": "raw/queen/sword.glb", "date": "2026-12-20", "sha256": "408bab549db98499c2c746364a715eeaaf58102db9aaa13899b388cb30ae5ae1"},
+    {"task": "01a29448-d616-71f6-bef0-ee8f4d0fbf56", "tool": "image_to_3d", "model": "meshy-t2.5 + meshy-7 pbr, 5000 tris", "credits": 15, "file": "raw/marquis/rapier.glb", "date": "2026-12-20", "sha256": "e563d7e75be268b7cc481daa688fc838c1871e68ee9c29c7d1fd06b8e125639b"},
+    {"task": "01a29448-fe8e-736a-a037-ef3de52ccd6b", "tool": "text_to_motion", "model": "swift, fencing lunge", "credits": 3, "file": "raw/marquis/motion.glb", "date": "2026-12-20", "sha256": "e6268e856125f834b95468d54333204ef762ba9112e72b6ba474e803998de8a2"},
+    {"task": "01a29449-033a-76d6-ac83-4c9f2c2346f9", "tool": "text_to_motion", "model": "swift, flurry of stabs, not used", "credits": 3, "file": null, "date": "2026-12-20"},
+    {"task": "01a29449-074f-7066-a51b-13ab35675993", "tool": "text_to_motion", "model": "swift, royal gesture", "credits": 3, "file": "raw/queen/motion.glb", "date": "2026-12-20", "sha256": "7d051e8fb8e7beb5c9252065c5255c8faae791c8456af05c7ce47bd992a3875d"},
+    {"task": "01a2944b-833e-7654-a25f-5d4020999a95", "tool": "rig", "model": "height 1.98 m", "credits": 5, "file": "raw/queen/rig/Character_output.glb", "date": "2026-12-20", "sha256": "09137ba5a427c75156ca72152e6673f153d9026a42e330a7f2e4fbc3889ca87f"},
+    {"task": "01a2944b-cd94-73b8-80a4-557557453ab7", "tool": "rig", "model": "height 1.88 m", "credits": 5, "file": "raw/marquis/rig/Character_output.glb", "date": "2026-12-20", "sha256": "2094fb3cb0efbb6ed1431e30bc6725c9b0616631be326091f7d003ed618ec0c0"},
+    {"task": "01a2944c-1024-73b6-8f98-ba96a01d8667", "tool": "animate", "model": "actions 126, 130", "credits": 6, "file": "raw/queen/clips.glb", "date": "2026-12-20", "sha256": "192f542536bfec851cea8342b0358d22982c76663c74852433f08cb4a2935f23"},
+    {"task": "01a2944c-12a4-7532-9b2e-bed8cceb8bf6", "tool": "animate", "model": "royal gesture", "credits": 3, "file": "raw/queen/motion.glb", "date": "2026-12-20", "sha256": "7d051e8fb8e7beb5c9252065c5255c8faae791c8456af05c7ce47bd992a3875d"},
+    {"task": "01a2944c-6106-724e-b703-54af36aaf816", "tool": "animate", "model": "actions 42, 156, 216", "credits": 9, "file": "raw/marquis/clips.glb", "date": "2026-12-20", "sha256": "076cb64242a293e13b500534694efa6d71bd8f4279cd43ab807c06a567552be5"},
+    {"task": "01a2944c-63b5-77e2-ad4b-526a72b0530f", "tool": "animate", "model": "fencing lunge", "credits": 3, "file": "raw/marquis/motion.glb", "date": "2026-12-20", "sha256": "e6268e856125f834b95468d54333204ef762ba9112e72b6ba474e803998de8a2"}
   ]
 }

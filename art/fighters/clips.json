@@ -1,65 +1,375 @@
 {
-  "idle": {"file": "lucifer/clips.glb", "index": 0, "rig": "lucifer/rig/Character_output.glb"},
-  "walk": {"file": "lucifer/rig/Animation_Walking_withSkin_armature.glb", "index": 0, "rig": "lucifer/rig/Character_output.glb"},
-  "run": {"file": "lucifer/rig/Animation_Running_withSkin_armature.glb", "index": 0, "rig": "lucifer/rig/Character_output.glb"},
-  "jab": {"file": "lucifer/clips.glb", "index": 1, "rig": "lucifer/rig/Character_output.glb"},
-  "slash": {"file": "lucifer/clips.glb", "index": 2, "rig": "lucifer/rig/Character_output.glb"},
-  "high_kick": {"file": "lucifer/clips.glb", "index": 3, "rig": "lucifer/rig/Character_output.glb"},
-  "block": {"file": "lucifer/clips.glb", "index": 4, "rig": "lucifer/rig/Character_output.glb"},
-  "hit": {"file": "lucifer/clips.glb", "index": 5, "rig": "lucifer/rig/Character_output.glb"},
-  "launch": {"file": "lucifer/clips.glb", "index": 6, "rig": "lucifer/rig/Character_output.glb", "grounded": true},
-  "get_up": {"file": "lucifer/clips.glb", "index": 7, "rig": "lucifer/rig/Character_output.glb"},
-  "advance": {"file": "lucifer/clips_1.glb", "index": 0, "rig": "lucifer/rig/Character_output.glb"},
-  "retreat": {"file": "lucifer/clips_1.glb", "index": 1, "rig": "lucifer/rig/Character_output.glb"},
-  "jump": {"file": "lucifer/clips_1.glb", "index": 2, "rig": "lucifer/rig/Character_output.glb", "grounded": true},
-  "crouch": {"file": "lucifer/clips_1.glb", "index": 3, "rig": "lucifer/rig/Character_output.glb"},
-  "hook": {"file": "lucifer/clips_1.glb", "index": 4, "rig": "lucifer/rig/Character_output.glb"},
-  "uppercut": {"file": "lucifer/clips_1.glb", "index": 5, "rig": "lucifer/rig/Character_output.glb"},
-  "front_kick": {"file": "lucifer/clips_1.glb", "index": 6, "rig": "lucifer/rig/Character_output.glb"},
-  "sweep": {"file": "lucifer/clips_1.glb", "index": 7, "rig": "lucifer/rig/Character_output.glb", "sway": 0.35},
-  "knee": {"file": "lucifer/clips_2.glb", "index": 0, "rig": "lucifer/rig/Character_output.glb", "sway": 0.35},
-  "flying_kick": {"file": "lucifer/clips_2.glb", "index": 1, "rig": "lucifer/rig/Character_output.glb", "grounded": true, "sway": 0.35},
-  "chop": {"file": "lucifer/clips_2.glb", "index": 2, "rig": "lucifer/rig/Character_output.glb"},
-  "shoulder_throw": {"file": "lucifer/clips_2.glb", "index": 3, "rig": "lucifer/rig/Character_output.glb", "sway": 0.35},
-  "hit_body": {"file": "lucifer/clips_2.glb", "index": 4, "rig": "lucifer/rig/Character_output.glb"},
-  "strangled": {"file": "lucifer/clips_2.glb", "index": 5, "rig": "lucifer/rig/Character_output.glb", "sway": 0.35},
-  "fall_back": {"file": "lucifer/clips_2.glb", "index": 6, "rig": "lucifer/rig/Character_output.glb"},
-  "fall_front": {"file": "lucifer/clips_2.glb", "index": 7, "rig": "lucifer/rig/Character_output.glb"},
-  "victory": {"file": "lucifer/clips_3.glb", "index": 0, "rig": "lucifer/rig/Character_output.glb"},
-  "taunt": {"file": "lucifer/clips_3.glb", "index": 1, "rig": "lucifer/rig/Character_output.glb"},
-  "shocked": {"file": "lucifer/clips_3.glb", "index": 2, "rig": "lucifer/rig/Character_output.glb"},
-  "upward_slash": {"file": "lucifer/clips_3.glb", "index": 3, "rig": "lucifer/rig/Character_output.glb"},
-  "elbow": {"file": "lucifer/clips_3.glb", "index": 4, "rig": "lucifer/rig/Character_output.glb"},
-  "jump_punch": {"file": "lucifer/clips_3.glb", "index": 5, "rig": "lucifer/rig/Character_output.glb", "grounded": true, "sway": 0.35},
-  "cast": {"file": "lucifer/clips_3.glb", "index": 6, "rig": "lucifer/rig/Character_output.glb"},
-  "ground_slam": {"file": "lucifer/clips_3.glb", "index": 7, "rig": "lucifer/rig/Character_output.glb"},
-  "triple_combo": {"file": "lucifer/clips_4.glb", "index": 0, "rig": "lucifer/rig/Character_output.glb", "sway": 0.35},
-  "hammer": {"file": "lucifer/clips_4.glb", "index": 1, "rig": "lucifer/rig/Character_output.glb"},
-  "thrust": {"file": "lucifer/clips_4.glb", "index": 2, "rig": "lucifer/rig/Character_output.glb", "sway": 0.35},
-  "spin_attack": {"file": "lucifer/clips_4.glb", "index": 3, "rig": "lucifer/rig/Character_output.glb"},
-  "side_kick": {"file": "lucifer/clips_4.glb", "index": 4, "rig": "lucifer/rig/Character_output.glb"},
-  "descend": {"file": "lucifer/clips_4.glb", "index": 5, "rig": "lucifer/rig/Character_output.glb", "grounded": true, "sway": 0.35},
-  "summon": {"file": "lucifer/clips_4.glb", "index": 6, "rig": "lucifer/rig/Character_output.glb"},
-  "charged_slash": {"file": "lucifer/clips_4.glb", "index": 7, "rig": "lucifer/rig/Character_output.glb"},
-  "reaping_swing": {"file": "reaper/clips.glb", "index": 0, "rig": "reaper/rig/Character_output.glb", "sway": 0.35},
-  "judgment": {"file": "reaper/clips.glb", "index": 1, "rig": "reaper/rig/Character_output.glb", "sway": 0.35},
-  "axe_chop": {"file": "reaper/clips.glb", "index": 2, "rig": "reaper/rig/Character_output.glb"},
-  "crouch_pull": {"file": "reaper/clips.glb", "index": 3, "rig": "reaper/rig/Character_output.glb"},
-  "grip_throw": {"file": "reaper/clips.glb", "index": 4, "rig": "reaper/rig/Character_output.glb"},
-  "push_cast": {"file": "reaper/clips.glb", "index": 5, "rig": "reaper/rig/Character_output.glb"},
-  "rise": {"file": "reaper/clips.glb", "index": 6, "rig": "reaper/rig/Character_output.glb"},
-  "double_punch": {"file": "reaper/clips.glb", "index": 7, "rig": "reaper/rig/Character_output.glb"},
-  "stomp_kick": {"file": "reaper/clips.glb", "index": 8, "rig": "reaper/rig/Character_output.glb"},
-  "weapon_combo": {"file": "reaper/clips.glb", "index": 9, "rig": "reaper/rig/Character_output.glb", "sway": 0.35},
-  "lift": {"file": "lucifer/lift.glb", "index": 0, "rig": "lucifer/rig/Character_output.glb", "sway": 0.35},
-  "sky_cast": {"file": "hel/clips.glb", "index": 0, "rig": "hel/rig/Character_output.glb"},
-  "earth_cast": {"file": "hel/clips.glb", "index": 1, "rig": "hel/rig/Character_output.glb"},
-  "lunge_cast": {"file": "hel/clips.glb", "index": 2, "rig": "hel/rig/Character_output.glb", "sway": 0.35},
-  "raise_cast": {"file": "hel/clips.glb", "index": 3, "rig": "hel/rig/Character_output.glb"},
-  "left_slash": {"file": "hel/clips.glb", "index": 4, "rig": "hel/rig/Character_output.glb"},
-  "double_combo": {"file": "lord/clips.glb", "index": 0, "rig": "lord/rig/Character_output.glb", "sway": 0.35},
-  "parry": {"file": "lord/clips.glb", "index": 1, "rig": "lord/rig/Character_output.glb"},
-  "jump_attack": {"file": "lord/clips.glb", "index": 2, "rig": "lord/rig/Character_output.glb", "grounded": true, "sway": 0.35},
-  "leaping_combo": {"file": "lord/clips.glb", "index": 3, "rig": "lord/rig/Character_output.glb", "sway": 0.35},
-  "two_hand_parry": {"file": "lord/clips.glb", "index": 4, "rig": "lord/rig/Character_output.glb"}
+  "idle": {
+    "file": "lucifer/clips.glb",
+    "index": 0,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "walk": {
+    "file": "lucifer/rig/Animation_Walking_withSkin_armature.glb",
+    "index": 0,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "run": {
+    "file": "lucifer/rig/Animation_Running_withSkin_armature.glb",
+    "index": 0,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "jab": {
+    "file": "lucifer/clips.glb",
+    "index": 1,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "slash": {
+    "file": "lucifer/clips.glb",
+    "index": 2,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "high_kick": {
+    "file": "lucifer/clips.glb",
+    "index": 3,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "block": {
+    "file": "lucifer/clips.glb",
+    "index": 4,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "hit": {
+    "file": "lucifer/clips.glb",
+    "index": 5,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "launch": {
+    "file": "lucifer/clips.glb",
+    "index": 6,
+    "rig": "lucifer/rig/Character_output.glb",
+    "grounded": true
+  },
+  "get_up": {
+    "file": "lucifer/clips.glb",
+    "index": 7,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "advance": {
+    "file": "lucifer/clips_1.glb",
+    "index": 0,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "retreat": {
+    "file": "lucifer/clips_1.glb",
+    "index": 1,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "jump": {
+    "file": "lucifer/clips_1.glb",
+    "index": 2,
+    "rig": "lucifer/rig/Character_output.glb",
+    "grounded": true
+  },
+  "crouch": {
+    "file": "lucifer/clips_1.glb",
+    "index": 3,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "hook": {
+    "file": "lucifer/clips_1.glb",
+    "index": 4,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "uppercut": {
+    "file": "lucifer/clips_1.glb",
+    "index": 5,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "front_kick": {
+    "file": "lucifer/clips_1.glb",
+    "index": 6,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "sweep": {
+    "file": "lucifer/clips_1.glb",
+    "index": 7,
+    "rig": "lucifer/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "knee": {
+    "file": "lucifer/clips_2.glb",
+    "index": 0,
+    "rig": "lucifer/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "flying_kick": {
+    "file": "lucifer/clips_2.glb",
+    "index": 1,
+    "rig": "lucifer/rig/Character_output.glb",
+    "grounded": true,
+    "sway": 0.35
+  },
+  "chop": {
+    "file": "lucifer/clips_2.glb",
+    "index": 2,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "shoulder_throw": {
+    "file": "lucifer/clips_2.glb",
+    "index": 3,
+    "rig": "lucifer/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "hit_body": {
+    "file": "lucifer/clips_2.glb",
+    "index": 4,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "strangled": {
+    "file": "lucifer/clips_2.glb",
+    "index": 5,
+    "rig": "lucifer/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "fall_back": {
+    "file": "lucifer/clips_2.glb",
+    "index": 6,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "fall_front": {
+    "file": "lucifer/clips_2.glb",
+    "index": 7,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "victory": {
+    "file": "lucifer/clips_3.glb",
+    "index": 0,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "taunt": {
+    "file": "lucifer/clips_3.glb",
+    "index": 1,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "shocked": {
+    "file": "lucifer/clips_3.glb",
+    "index": 2,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "upward_slash": {
+    "file": "lucifer/clips_3.glb",
+    "index": 3,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "elbow": {
+    "file": "lucifer/clips_3.glb",
+    "index": 4,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "jump_punch": {
+    "file": "lucifer/clips_3.glb",
+    "index": 5,
+    "rig": "lucifer/rig/Character_output.glb",
+    "grounded": true,
+    "sway": 0.35
+  },
+  "cast": {
+    "file": "lucifer/clips_3.glb",
+    "index": 6,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "ground_slam": {
+    "file": "lucifer/clips_3.glb",
+    "index": 7,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "triple_combo": {
+    "file": "lucifer/clips_4.glb",
+    "index": 0,
+    "rig": "lucifer/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "hammer": {
+    "file": "lucifer/clips_4.glb",
+    "index": 1,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "thrust": {
+    "file": "lucifer/clips_4.glb",
+    "index": 2,
+    "rig": "lucifer/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "spin_attack": {
+    "file": "lucifer/clips_4.glb",
+    "index": 3,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "side_kick": {
+    "file": "lucifer/clips_4.glb",
+    "index": 4,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "descend": {
+    "file": "lucifer/clips_4.glb",
+    "index": 5,
+    "rig": "lucifer/rig/Character_output.glb",
+    "grounded": true,
+    "sway": 0.35
+  },
+  "summon": {
+    "file": "lucifer/clips_4.glb",
+    "index": 6,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "charged_slash": {
+    "file": "lucifer/clips_4.glb",
+    "index": 7,
+    "rig": "lucifer/rig/Character_output.glb"
+  },
+  "reaping_swing": {
+    "file": "reaper/clips.glb",
+    "index": 0,
+    "rig": "reaper/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "judgment": {
+    "file": "reaper/clips.glb",
+    "index": 1,
+    "rig": "reaper/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "axe_chop": {
+    "file": "reaper/clips.glb",
+    "index": 2,
+    "rig": "reaper/rig/Character_output.glb"
+  },
+  "crouch_pull": {
+    "file": "reaper/clips.glb",
+    "index": 3,
+    "rig": "reaper/rig/Character_output.glb"
+  },
+  "grip_throw": {
+    "file": "reaper/clips.glb",
+    "index": 4,
+    "rig": "reaper/rig/Character_output.glb"
+  },
+  "push_cast": {
+    "file": "reaper/clips.glb",
+    "index": 5,
+    "rig": "reaper/rig/Character_output.glb"
+  },
+  "rise": {
+    "file": "reaper/clips.glb",
+    "index": 6,
+    "rig": "reaper/rig/Character_output.glb"
+  },
+  "double_punch": {
+    "file": "reaper/clips.glb",
+    "index": 7,
+    "rig": "reaper/rig/Character_output.glb"
+  },
+  "stomp_kick": {
+    "file": "reaper/clips.glb",
+    "index": 8,
+    "rig": "reaper/rig/Character_output.glb"
+  },
+  "weapon_combo": {
+    "file": "reaper/clips.glb",
+    "index": 9,
+    "rig": "reaper/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "lift": {
+    "file": "lucifer/lift.glb",
+    "index": 0,
+    "rig": "lucifer/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "sky_cast": {
+    "file": "hel/clips.glb",
+    "index": 0,
+    "rig": "hel/rig/Character_output.glb"
+  },
+  "earth_cast": {
+    "file": "hel/clips.glb",
+    "index": 1,
+    "rig": "hel/rig/Character_output.glb"
+  },
+  "lunge_cast": {
+    "file": "hel/clips.glb",
+    "index": 2,
+    "rig": "hel/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "raise_cast": {
+    "file": "hel/clips.glb",
+    "index": 3,
+    "rig": "hel/rig/Character_output.glb"
+  },
+  "left_slash": {
+    "file": "hel/clips.glb",
+    "index": 4,
+    "rig": "hel/rig/Character_output.glb"
+  },
+  "double_combo": {
+    "file": "lord/clips.glb",
+    "index": 0,
+    "rig": "lord/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "parry": {
+    "file": "lord/clips.glb",
+    "index": 1,
+    "rig": "lord/rig/Character_output.glb"
+  },
+  "jump_attack": {
+    "file": "lord/clips.glb",
+    "index": 2,
+    "rig": "lord/rig/Character_output.glb",
+    "grounded": true,
+    "sway": 0.35
+  },
+  "leaping_combo": {
+    "file": "lord/clips.glb",
+    "index": 3,
+    "rig": "lord/rig/Character_output.glb",
+    "sway": 0.35
+  },
+  "two_hand_parry": {
+    "file": "lord/clips.glb",
+    "index": 4,
+    "rig": "lord/rig/Character_output.glb"
+  },
+  "decree": {
+    "file": "queen/clips.glb",
+    "index": 0,
+    "rig": "queen/rig/Character_output.glb"
+  },
+  "fan_cast": {
+    "file": "queen/clips.glb",
+    "index": 1,
+    "rig": "queen/rig/Character_output.glb"
+  },
+  "rise_cast": {
+    "file": "queen/motion.glb",
+    "index": 0,
+    "rig": "queen/rig/Character_output.glb"
+  },
+  "bow": {
+    "file": "marquis/clips.glb",
+    "index": 0,
+    "rig": "marquis/rig/Character_output.glb"
+  },
+  "sidestep": {
+    "file": "marquis/clips.glb",
+    "index": 1,
+    "rig": "marquis/rig/Character_output.glb"
+  },
+  "spin_kick": {
+    "file": "marquis/clips.glb",
+    "index": 2,
+    "rig": "marquis/rig/Character_output.glb"
+  },
+  "lunge": {
+    "file": "marquis/motion.glb",
+    "index": 0,
+    "rig": "marquis/rig/Character_output.glb"
+  }
 }

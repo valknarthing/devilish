@@ -38,6 +38,9 @@ pub struct Strike {
     /// Pulls a hand or foot to a point on impact, so that low kicks are low.
     #[serde(default)]
     reach: Option<(Limb, f32, f32)>,
+    /// Aims the weapon on impact: forward and up.
+    #[serde(default)]
+    point: Option<(f32, f32)>,
     /// During a hold: the left hand stays at the throat.
     #[serde(default)]
     pub grip: bool,
@@ -46,7 +49,9 @@ pub struct Strike {
 impl Strike {
     /// True if the weapon does the work, not a fist or a foot.
     pub fn swings(&self) -> bool {
-        const SWINGS: [&str; 14] = [
+        const SWINGS: [&str; 16] = [
+            "lunge",
+            "fan_cast",
             "hammer",
             "left_slash",
             "double_combo",
@@ -131,6 +136,12 @@ pub enum Magic {
     Grave,
     /// Red.
     Blood,
+    /// Splinters of ruby.
+    Ruby,
+    /// Ruby that grows out of the floor.
+    Crystal,
+    /// Violet.
+    Rose,
 }
 
 impl Magic {
@@ -142,6 +153,8 @@ impl Magic {
             Self::Frost => [1.3, 3.4, 8.0, 1.0],
             Self::Grave => [2.6, 1.3, 5.0, 1.0],
             Self::Blood => [7.0, 0.22, 0.3, 1.0],
+            Self::Ruby | Self::Crystal => [8.0, 0.2, 0.55, 1.0],
+            Self::Rose => [4.6, 1.2, 6.0, 1.0],
         }
     }
 }
@@ -165,6 +178,9 @@ pub struct Look {
     /// Own stance instead of the shared one: clip and the part that sways to and fro.
     #[serde(default)]
     idle: Option<(String, f32, f32)>,
+    /// Aims the weapon in the own stance: forward and up.
+    #[serde(default)]
+    guard: Option<(f32, f32)>,
     intro: (String, f32, f32),
     victory: (String, f32, f32),
     strikes: HashMap<String, Strike>,
@@ -260,6 +276,7 @@ pub struct Animator {
     materials: Vec<Handle<StandardMaterial>>,
     limbs: HashMap<Limb, [Entity; 3]>,
     neck: Entity,
+    weapon: Option<Entity>,
 }
 
 /// A piece of the model that is not always visible.
@@ -431,6 +448,7 @@ fn bind(
                 .map(|limb| (limb, limb.joints().map(|joint| names[joint])))
                 .into(),
             neck: names["neck"],
+            weapon: names.get(&look.weapon.0).copied(),
         });
     }
 }
@@ -779,6 +797,39 @@ fn bend(
     }
 }
 
+/// Turns the hand of `weapon` so that the weapon points along `aim`.
+fn point(
+    bones: &mut Query<(&mut Transform, Option<&ChildOf>), Without<Body>>,
+    root: Quat,
+    weapon: Entity,
+    aim: Vec3,
+    weight: f32,
+) {
+    // Rotations from the hand up to the body.
+    let Ok((own, Some(hand))) = bones.get(weapon) else {
+        return;
+    };
+    let (hand, mut blade) = (hand.parent(), own.rotation);
+    let mut above = Quat::IDENTITY;
+    let mut next = Some(hand);
+    while let Some(entity) = next {
+        let Ok((transform, parent)) = bones.get(entity) else {
+            break;
+        };
+        blade = transform.rotation * blade;
+        if entity != hand {
+            above = transform.rotation * above;
+        }
+        next = parent.map(ChildOf::parent);
+    }
+    let (above, blade) = (root * above, root * blade);
+    let turn = Quat::from_rotation_arc((blade * Vec3::Y).normalize(), aim.normalize());
+    let turn = Quat::IDENTITY.slerp(turn, weight);
+    if let Ok((mut transform, _)) = bones.get_mut(hand) {
+        transform.rotation = above.inverse() * turn * above * transform.rotation;
+    }
+}
+
 /// Moves hands and feet from where the clip has them to where they have to be.
 fn place_limbs(
     fight: Res<Match>,
@@ -808,6 +859,24 @@ fn place_limbs(
                 let joints = animator.limbs[&limb];
                 bend(&mut bones, &roots, joints, target, weight.min(1.0));
             }
+        }
+        let strike = current_strike(&fight.sim, who, &looks.0[who]);
+        let aimed = match (fighter.action, strike) {
+            (Action::Idle, _) => looks.0[who].guard.map(|aim| (aim, frame / 8.0)),
+            (Action::Attack(i), Some(strike)) => strike.point.map(|aim| {
+                let hit = hit_frames(&fight.sim.defs[who].moves[i])[0];
+                (
+                    aim,
+                    ((frame - hit + 8.0) / 6.0).min((hit + 22.0 - frame) / 10.0),
+                )
+            }),
+            _ => None,
+        };
+        if let (Some(((forward, up), weight)), Some(weapon)) = (aimed, animator.weapon)
+            && weight > 0.0
+        {
+            let aim = root.rotation * Vec3::new(0.0, up, forward);
+            point(&mut bones, root.rotation, weapon, aim, weight.min(1.0));
         }
         let hold = match (fighter.action, current_scene(&fight.sim, &looks)) {
             (Action::Throwing(i), _) => {
@@ -956,6 +1025,7 @@ mod tests {
             to: 1.0,
             weapon: false,
             reach: None,
+            point: None,
             grip: false,
         };
         for (frame, time) in [(0.0, 0.2), (6.0, 0.5), (12.0, 0.8), (20.0, 1.0)] {

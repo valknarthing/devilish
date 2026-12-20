@@ -150,6 +150,8 @@ def effects():
         (0, 1.2, thump(0.8, 90, 30, 5)), (0, 0.9, noise(0.8, 60, 900, 0.7) * decay(0.8, 5, 0.02)), (0.03, 0.8, crack(0.7, 26, 0.45))), 1.8), 1.0, 0.3)
     flutter = np.maximum(np.sin(2 * np.pi * 23 * seconds(0.8) * (1 + 0.3 * seconds(0.8))), 0) ** 2
     sounds["bats"] = room(mix((0, 1.0, noise(0.8, 260, 3600, 0.3) * flutter * np.exp(-seconds(0.8) * 3.2)), (0, 0.5, whoosh(0.5, 120, 1900))), 0.9, 0.3)
+    chimes = mix(*((i * 0.035, 0.45, metal(0.7, f, 6, 6, 0.5)) for i, f in enumerate((1320, 1760, 2210, 2640, 3300))))
+    sounds["crystal"] = room(mix((0, 1.0, chimes), (0, 0.7, crack(0.5, 20, 0.35))), 1.1, 0.35)
     sounds["parry"] = room(mix((0, 1.0, metal(1.4, 1180, 3.6, 10)), (0, 0.6, metal(0.9, 1770, 5, 7)), (0, 0.7, noise(0.05, 1500, 9000) * decay(0.05, 90))), 1.0, 0.25)
     return sounds
 

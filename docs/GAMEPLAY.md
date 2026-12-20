@@ -60,6 +60,14 @@ Directions are relative to the opponent.
 | Lord | Crimson Riposte (counter, heals) | Down, Back + Heavy punch |
 | Lord | Bat Step (appears behind the opponent) | Down, Forward + Light kick |
 | Lord | Drain (command throw, heals) | Down, Back + Light punch |
+| Queen | Ruby Spikes (along the floor, low) | Down, Forward + Light kick |
+| Queen | Shard Fan (climbing projectile, against jumps) | Down, Forward + Light punch |
+| Queen | Royal Decree (high, long stun) | Back, Forward + Heavy punch |
+| Marquis | Flèche (lunge across half the stage) | Down, Forward + Light punch |
+| Marquis | Riposte (counter) | Down, Back + Heavy punch |
+| Marquis | Masque (feint, steps back untouchable) | Down, Back + Light kick |
+| Marquis | Masque: The Truth (overhead) | Light punch during Masque |
+| Marquis | Masque: The Lie (low) | Light kick during Masque |
 
 ### Special rules
 
@@ -68,5 +76,9 @@ Directions are relative to the opponent.
 - **Counter:** during its window a counter swallows any strike and answers with a hit of its own. It
   does nothing against throws and projectiles, and it is easy to punish when nobody attacks.
 - **Stolen life:** some hits give back a share of their damage, never above full health.
+- **Royal Decree:** does little damage but stuns long enough for a full combo. Crouching avoids the
+  plain version. The enhanced one hits crouching fighters too and can be blocked.
+- **Trades:** when both fighters hit in the same frame, both hits count, and neither side of the
+  screen has an advantage.
 - **Stepping through space:** Bat Step lands in front of the opponent if a wall leaves no room
   behind. The plain version does no damage, the enhanced one ends in a slash.

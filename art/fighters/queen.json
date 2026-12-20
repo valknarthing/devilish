@@ -1,0 +1,26 @@
+{
+  "body": "queen/rig/Character_output.glb",
+  "fists": {
+    "Left": 1.6,
+    "Right": 1.6
+  },
+  "clips": "clips.json",
+  "attachments": [
+    {
+      "file": "queen/sword.glb",
+      "height": 1.28,
+      "origin": [
+        0,
+        -0.303,
+        0
+      ],
+      "spots": [
+        {
+          "name": "Blade",
+          "bone": "RightHand",
+          "grip": "Right"
+        }
+      ]
+    }
+  ]
+}

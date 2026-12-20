@@ -211,7 +211,7 @@ fn move_inputs(def: &FighterDef, id: &str) -> Option<Vec<InputFrame>> {
         let mut script = move_inputs(def, before)?;
         // Until the move may be cancelled, counting the freeze of its impact.
         let before = &def.moves[def.find(before)?];
-        let wait = before.cancel?.0 + u16::from(before.hits.first()?.hit_stop);
+        let wait = before.cancel?.0 + before.hits.first().map_or(0, |hit| hit.hit_stop.into());
         script.extend(vec![InputFrame::NONE; usize::from(wait)]);
         script.extend(command(mv.trigger.as_ref()?, 0));
         return Some(script);

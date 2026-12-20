@@ -6,7 +6,11 @@ use common::{Masher, load, match_of};
 use devilish_sim::world::{MAX_DISTANCE, STAGE_HALF};
 use devilish_sim::{Action, Event, Phase, Replay, Rules, World};
 
-const PAIRS: [(&str, &str); 7] = [
+const PAIRS: [(&str, &str); 11] = [
+    ("queen", "marquis"),
+    ("marquis", "hel"),
+    ("lord", "queen"),
+    ("marquis", "marquis"),
     ("lucifer", "reaper"),
     ("hel", "lord"),
     ("lord", "lucifer"),
@@ -107,7 +111,7 @@ fn replays_reproduce_the_match() {
 /// one side has an advantage.
 #[test]
 fn both_sides_are_equal() {
-    for seed in 0..42 {
+    for seed in 0..110 {
         let (a, b) = PAIRS[seed as usize % PAIRS.len()];
         let defs = [load(a), load(b)];
         let mut world = World::new(defs.clone(), Rules::default());
@@ -162,7 +166,7 @@ fn idle_fighters_do_nothing() {
 /// fast as possible while the victim stands in the corner and does nothing.
 #[test]
 fn no_combo_is_endless_or_lethal() {
-    for id in ["lucifer", "reaper", "hel", "lord"] {
+    for id in ["lucifer", "reaper", "hel", "lord", "queen", "marquis"] {
         let def = load(id);
         let scripts: Vec<_> = def.moves.iter().filter_map(common::script_for).collect();
         let mut rng = devilish_sim::rng::Rng::new(42);

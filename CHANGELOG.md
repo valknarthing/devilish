@@ -17,6 +17,9 @@
 - Loading curtain: a match starts when everything is ready
 - Hel, the zoner, and the Lord, who counters and steals life. New rules for them: slowing cold,
   counters, stolen life and stepping behind the opponent
+- The Queen, who rules the middle distance with rubies, and the Marquis, who lunges, parries and
+  bluffs. Weapons can be aimed for true thrusts
+- Fixed: when both fighters hit each other at a wall in the same frame, one side was pushed further
 - Each fighter's magic has its own colour. Skeletal hands, bats, frost, and trails that show level
   swings too
 - Keyboard for two players, gamepads with press-to-join, pause when a gamepad disconnects

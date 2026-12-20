@@ -213,6 +213,20 @@ pub struct World {
     pub state: State,
 }
 
+/// Effects of the hits of one frame that are settled together.
+#[derive(Default)]
+struct Aftermath {
+    push: [Option<i32>; 2],
+    /// Damage dealt and the share of it that heals.
+    heal: [Option<(i32, i32)>; 2],
+}
+
+impl Aftermath {
+    fn add_push(&mut self, who: usize, push: i32) {
+        *self.push[who].get_or_insert(0) += push;
+    }
+}
+
 /// A strike found during collision, applied after both sides were checked.
 struct Contact {
     attacker: usize,
@@ -721,8 +735,21 @@ impl World {
             .iter()
             .map(|c| self.state.fighters[1 - c.attacker].blocks(c.hit.level))
             .collect();
+        // When both hit at once, the order must not matter: push and healing come last.
+        let mut after = Aftermath::default();
         for (contact, blocked) in contacts.into_iter().zip(blocked) {
-            self.apply(contact, blocked, events);
+            self.apply(contact, blocked, &mut after, events);
+        }
+        for who in 0..2 {
+            let fighter = &mut self.state.fighters[who];
+            if let Some(push) = after.push[who] {
+                fighter.push = push;
+            }
+            if let Some((damage, share)) = after.heal[who]
+                && fighter.health > 0
+            {
+                fighter.heal(&self.defs[who], damage, share);
+            }
         }
     }
 
@@ -761,7 +788,13 @@ impl World {
             .map(|h| h.contact_point(area))
     }
 
-    fn apply(&mut self, contact: Contact, blocked: bool, events: &mut Vec<Event>) {
+    fn apply(
+        &mut self,
+        contact: Contact,
+        blocked: bool,
+        after: &mut Aftermath,
+        events: &mut Vec<Event>,
+    ) {
         let Contact {
             attacker,
             hit,
@@ -858,7 +891,9 @@ impl World {
             target.gain_meter(damage / 10);
             target.slowed = target.slowed.max(hit.slow);
             f[attacker].gain_meter(damage / 5);
-            f[attacker].heal(&self.defs[attacker], damage, hit.heal);
+            if hit.heal > 0 {
+                after.heal[attacker] = Some((damage, hit.heal));
+            }
             let heavy = hit.damage >= 70;
             events.push(Event::Hit {
                 attacker,
@@ -870,9 +905,9 @@ impl World {
         }
         // In the corner the attacker slides back instead.
         if cornered && !projectile {
-            f[attacker].push = -direction * push.max(hit.push / 2);
+            after.add_push(attacker, -direction * push.max(hit.push / 2));
         } else {
-            f[victim].push = direction * push;
+            after.add_push(victim, direction * push);
         }
     }
 
