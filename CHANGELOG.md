@@ -8,5 +8,12 @@
 - Animated models for both, with clip times driven by the simulation, crossfades, a mace and
   wings that fold and spread
 - Asset tools: `tools/build_fighter.py` (retargeting, fists, attachments), model viewer example
+- 52 shared clips, so every move has its own animation, and the Reaper's ghostly scythe
+- The Shattered Firmament, the first finished arena
+- Damnations, with Lucifer's "Bow" as the first, and three gore settings
+- Health bars, Sin seals, portraits, announcements and remarks
+- Blood, sparks, dust, weapon trails, projectiles of light, camera scenes and slow motion
+- Sound effects and music
+- Loading curtain: a match starts when everything is ready
 - Keyboard for two players, gamepads with press-to-join, pause when a gamepad disconnects
 - Replays, hit box view, frame stepping

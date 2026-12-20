@@ -22,9 +22,28 @@ random inputs, replay ──────────────────┤
      World::state (positions, actions)      Events (hit, jump, round end)
               │                                      │
               v                                      v
-   stage, model, hud, debug: drawn every frame,     shake, flashes, later sound
-   smoothed between two steps                and particles
+   stage, model, hud, debug: drawn every frame,     fx (particles), audio,
+   smoothed between two steps                shake, announcements
 ```
+
+## Modules of the game
+
+| Module | Task |
+|---|---|
+| `bridge` | Runs the simulation and passes on its events |
+| `loading` | Black curtain until models, arena and shaders are ready. The match waits for it |
+| `model` | Fighters: clips, limb placement, weapons, wings, severed heads |
+| `stage` | Camera, shake, slow motion, image effects |
+| `arena` | Scenery, sky, light, fog, fire |
+| `fx` | Blood, sparks, dust, trails, projectiles. One mesh per layer, rebuilt every frame on the CPU |
+| `hud` | Bars, clock, seals, announcements |
+| `audio` | Sounds from events and from the frames of a move, music by phase of the match |
+
+## Damnations
+
+The simulation knows only range, length and beats of a Damnation (`damnations` in
+`assets/fighters/*.ron`). What it looks like is in `assets/looks/*.ron`: clips for both fighters, the
+grip, the moment of the cut and the camera shots. A beat triggers blood, sound and shake.
 
 ## Rules worth keeping
 

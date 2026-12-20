@@ -245,9 +245,37 @@ def fist(points, normals, weights, side, skeleton, grip):
     return centre, axis
 
 
-def add_mesh(out, source, material, points, normals, mirror=False, skin=None):
+def cut(points, triangles, inside):
+    """Splits triangles into two sets and returns the edges where they meet, seen from the first."""
+    _, weld = np.unique(np.round(points, 3), axis=0, return_inverse=True)
+    weld = weld.reshape(-1)
+    edges = {}
+    for side in (0, 1):
+        for a, b, c in triangles[inside == bool(side)]:
+            for u, v in ((a, b), (b, c), (c, a)):
+                key = (min(weld[u], weld[v]), max(weld[u], weld[v]))
+                edges.setdefault(key, ([], []))[side].append((u, v))
+    return [found[1][0] for found in edges.values() if found[0] and found[1]]
+
+
+def cap(points, edges, outward):
+    """A shallow cone that closes a wound. Returns points, normals and triangles."""
+    ring = np.array([points[i] for edge in edges for i in edge])
+    middle = ring.mean(0) + outward * 0.8
+    corners = np.concatenate([np.stack([points[u], points[v], middle]) for u, v in edges])
+    faces = np.arange(len(corners)).reshape(-1, 3)
+    for face in faces:
+        a, b, c = corners[face]
+        if np.cross(b - a, c - a) @ outward < 0:
+            face[:] = face[::-1]
+    return corners, np.tile(outward, (len(corners), 1)), faces
+
+
+def add_mesh(out, source, material, points, normals, mirror=False, skin=None, indices=None):
     primitive = source.json["meshes"][0]["primitives"][0]
-    indices = source.array(primitive["indices"]).astype("<u4")
+    if indices is None:
+        indices = source.array(primitive["indices"])
+    indices = indices.reshape(-1, 1).astype("<u4")
     if mirror:
         points, normals = points * [-1, 1, 1], normals * [-1, 1, 1]
         indices = indices.reshape(-1, 3)[:, ::-1].reshape(-1, 1)
@@ -288,8 +316,50 @@ def build(recipe_path, target):
         bone = skin["joints"].index(index_of[side + "Hand"])
         grips[side] = fist(points, normals, (weights * (joints == bone)).sum(1), side, skeleton, grip)
     mesh_node = next(n for n in nodes if "mesh" in n)
-    mesh_node["mesh"] = add_mesh(out, body, out.material(body, primitive["material"], size),
-                                 points / unit, normals, skin=True)
+    surface = out.material(body, primitive["material"], size)
+    triangles = body.array(primitive["indices"]).reshape(-1, 3)
+    head_bones = [skin["joints"].index(index_of[b]) for b in ("Head", "head_end", "headfront")]
+    on_head = (weights * np.isin(joints, head_bones)).sum(1) > 0.5
+    inside = on_head[triangles].sum(1) >= 2
+    mesh_node["mesh"] = add_mesh(out, body, surface, points / unit, normals, skin=True,
+                                 indices=triangles[~inside])
+    armature = next(n for n in nodes if index_of["char1"] in n.get("children", []))
+    out.json["materials"].append({"name": "Flesh", "doubleSided": True, "pbrMetallicRoughness": {
+        "baseColorFactor": [0.16, 0.004, 0.006, 1], "metallicFactor": 0, "roughnessFactor": 0.25}})
+    flesh = len(out.json["materials"]) - 1
+    wound = cut(points, triangles, inside)
+    head = skeleton.place["Head"][0]
+    up = np.array([0, 1.0, 0])
+
+    def add_cap(outward, offset, bone):
+        """Closes the wound. With a bone it moves with the skeleton, else it is rigid."""
+        p, n, f = cap(points, wound, outward)
+        attributes = {"POSITION": out.array(((p - offset) / (unit if bone else 1)).astype("<f4"), True),
+                      "NORMAL": out.array(n.astype("<f4"))}
+        if bone:
+            number = skin["joints"].index(index_of[bone])
+            attributes["JOINTS_0"] = out.array(np.tile([number, 0, 0, 0], (len(p), 1)).astype("u1"))
+            attributes["WEIGHTS_0"] = out.array(np.tile([1, 0, 0, 0], (len(p), 1)).astype("<f4"))
+        return {"attributes": attributes, "indices": out.array(f.reshape(-1, 1).astype("<u4")),
+                "material": flesh}
+
+    def add_node(name, mesh, parent, **extra):
+        nodes.append({"name": name, "mesh": mesh, **extra})
+        parent.setdefault("children", []).append(len(nodes) - 1)
+
+    # The head on the shoulders, the stump below it, and a loose head that is hidden at first.
+    add_node("Head_on", add_mesh(out, body, surface, points / unit, normals, skin=True,
+                                 indices=triangles[inside]), armature, skin=0)
+    out.json["meshes"].append({"primitives": [add_cap(up, np.zeros(3), "neck")]})
+    add_node("Stump", len(out.json["meshes"]) - 1, armature, skin=0)
+    used = np.unique(triangles[inside])
+    middle = points[used].mean(0)
+    loose = add_mesh(out, body, surface, points - middle, normals, indices=triangles[inside])
+    out.json["meshes"][loose]["primitives"].append(add_cap(-up, middle, None))
+    world = skeleton.world["Head"][0]
+    add_node("Head_loose", loose, nodes[index_of["Head"]],
+             translation=(world.T @ (middle - head)).tolist(),
+             rotation=quaternions(world.T[None])[0].tolist())
 
     for part in recipe.get("attachments", []):
         source = Glb(RAW / part["file"])
@@ -305,7 +375,8 @@ def build(recipe_path, target):
                 place, axis = grips[spot["grip"]]
                 # Meshes point up. The weapon leaves the fist on the side of the thumb.
                 axis = axis if axis[2] > 0 else -axis
-                turn = arc(np.array([0, 1.0, 0]), axis)
+                roll = np.radians(spot.get("roll", 0)) / 2
+                turn = arc(np.array([0, 1.0, 0]), axis) @ matrices([0, np.sin(roll), 0, np.cos(roll)])
             else:
                 # Offset from the bone and turn in the rest pose of the body.
                 place = skeleton.place[bone][0] + np.array(spot["offset"], float)
@@ -318,7 +389,11 @@ def build(recipe_path, target):
             nodes[index_of[bone]].setdefault("children", []).append(len(nodes) - 1)
 
     files = {}
-    for name, clip in recipe["clips"].items():
+    clips = recipe["clips"]
+    if isinstance(clips, str):
+        # A library next to the recipe, shared by all fighters.
+        clips = json.loads((Path(recipe_path).parent / clips).read_text())
+    for name, clip in clips.items():
         for path in (clip["file"], clip["rig"]):
             if path not in files:
                 files[path] = Glb(RAW / path)
@@ -329,7 +404,8 @@ def build(recipe_path, target):
         times, hips = times[keep] - times[keep][0], hips[keep]
         for axis in (0, 2):
             drift = np.linspace(0, hips[-1, axis] - hips[0, axis], len(hips))
-            hips[:, axis] += skeleton.pos["Hips"][axis] - hips[0, axis] - drift
+            sway = hips[:, axis] - hips[0, axis] - drift
+            hips[:, axis] = skeleton.pos["Hips"][axis] + sway * clip.get("sway", 1.0)
         if clip.get("grounded"):
             hips[:, 1] = np.minimum(hips[:, 1], skeleton.pos["Hips"][1])
         stamp = out.array(times[:, None].astype("<f4"), True)

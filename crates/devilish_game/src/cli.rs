@@ -14,10 +14,27 @@ Usage: devilish [options]
   --mash SEED             both fighters press random buttons
   --record FILE           save the match as a replay
   --replay FILE           play a replay
+  --judgment              start with the final judgment and perform player one's Damnation
+  --show MOVE             player one performs a move once, for example morningstar
+  --gore full|reduced|off how Damnations end (default: full)
+  --fps                   run as fast as possible and report the frame rate
+  --mute                  no sound
   --boxes                 show hit boxes from the start
   --screenshot-at TICK    save a picture at this simulation step, then quit
   --screenshot FILE       where to save it (default: screenshot.png)
   --help                  show this text";
+
+/// How much of a Damnation is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Gore {
+    /// Blood and severed heads.
+    #[default]
+    Full,
+    /// Embers instead of blood, bodies stay whole.
+    Reduced,
+    /// The loser burns to ashes.
+    Off,
+}
 
 /// Parsed command line.
 #[derive(Resource, Clone, Debug)]
@@ -30,6 +47,16 @@ pub struct Options {
     pub record: Option<PathBuf>,
     /// Replay to play.
     pub replay: Option<PathBuf>,
+    /// Start with the final judgment.
+    pub judgment: bool,
+    /// Move to perform once.
+    pub show: Option<String>,
+    /// How Damnations end.
+    pub gore: Gore,
+    /// Run without a frame limit and report the frame rate.
+    pub fps: bool,
+    /// No sound.
+    pub mute: bool,
     /// Show boxes.
     pub boxes: bool,
     /// Step at which to take a screenshot and quit.
@@ -46,6 +73,11 @@ impl Options {
             mash: None,
             record: None,
             replay: None,
+            judgment: false,
+            show: None,
+            gore: Gore::default(),
+            fps: false,
+            mute: false,
             boxes: false,
             screenshot_at: None,
             screenshot: "screenshot.png".into(),
@@ -62,6 +94,18 @@ impl Options {
                 "--mash" => options.mash = Some(number(value()?)?.into()),
                 "--record" => options.record = Some(value()?.into()),
                 "--replay" => options.replay = Some(value()?.into()),
+                "--judgment" => options.judgment = true,
+                "--show" => options.show = Some(value()?),
+                "--gore" => {
+                    options.gore = match value()?.as_str() {
+                        "full" => Gore::Full,
+                        "reduced" => Gore::Reduced,
+                        "off" => Gore::Off,
+                        other => return Err(format!("unknown gore setting {other}")),
+                    }
+                }
+                "--fps" => options.fps = true,
+                "--mute" => options.mute = true,
                 "--boxes" => options.boxes = true,
                 "--screenshot-at" => options.screenshot_at = Some(number(value()?)?),
                 "--screenshot" => options.screenshot = value()?.into(),

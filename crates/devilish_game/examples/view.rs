@@ -4,6 +4,7 @@
 //! cargo run --example view -- model.glb out.png            # front, left, back, right
 //! cargo run --example view -- model.glb out.png 2 0.1,0.5  # clip 2 at 10% and 50%
 //! VIEW_FOCUS=0.4,0.25,0.15 cargo run ...                  # zoom: centre x, y and height
+//! VIEW_PORTRAIT=-25 VIEW_FOCUS=... cargo run ...          # one square picture in dramatic light
 //! ```
 
 use bevy::gltf::GltfAssetLabel;
@@ -46,13 +47,37 @@ fn main() -> AppExit {
             .collect(),
         None => [0.0, 90.0, 180.0, 270.0].map(|angle| (angle, 0.0)).to_vec(),
     };
+    let portrait: Option<f32> = portrait();
+    let copies = portrait.map_or(copies, |angle| vec![(angle, 0.0)]);
+    let side = if portrait.is_some() { 640 } else { 0 };
+    let window = Window {
+        resolution: if side > 0 {
+            (side, side).into()
+        } else {
+            default()
+        },
+        resizable: side == 0,
+        ..default()
+    };
+    let background = if side > 0 {
+        Color::srgb(0.03, 0.006, 0.01)
+    } else {
+        Color::srgb(0.16, 0.16, 0.18)
+    };
     let model = std::path::absolute(model).map_or(model.clone(), |p| p.display().to_string());
     App::new()
-        .add_plugins(DefaultPlugins.set(AssetPlugin {
-            file_path: "/".into(),
-            ..default()
-        }))
-        .insert_resource(ClearColor(Color::srgb(0.16, 0.16, 0.18)))
+        .add_plugins(
+            DefaultPlugins
+                .set(AssetPlugin {
+                    file_path: "/".into(),
+                    ..default()
+                })
+                .set(WindowPlugin {
+                    primary_window: Some(window),
+                    ..default()
+                }),
+        )
+        .insert_resource(ClearColor(background))
         .insert_resource(Job {
             model: model.trim_start_matches('/').into(),
             output: output.clone(),
@@ -64,6 +89,11 @@ fn main() -> AppExit {
         .add_systems(Startup, spawn)
         .add_systems(Update, capture)
         .run()
+}
+
+/// Angle of the portrait asked for with `VIEW_PORTRAIT`.
+fn portrait() -> Option<f32> {
+    std::env::var("VIEW_PORTRAIT").ok()?.parse().ok()
 }
 
 fn spawn(mut commands: Commands, assets: Res<AssetServer>, job: Res<Job>) {
@@ -79,9 +109,22 @@ fn spawn(mut commands: Commands, assets: Res<AssetServer>, job: Res<Job>) {
             ))
             .observe(start_clip);
     }
-    for (position, illuminance) in [((-3.0, 4.0, 6.0), 7000.0), ((4.0, 2.0, 3.0), 3500.0)] {
+    let white = Color::WHITE;
+    let lights = if portrait().is_some() {
+        [
+            ((-3.0, 4.0, 4.0), 9500.0, Color::srgb(1.0, 0.86, 0.72)),
+            ((4.0, 1.0, -3.0), 16000.0, Color::srgb(1.0, 0.3, 0.12)),
+        ]
+    } else {
+        [
+            ((-3.0, 4.0, 6.0), 7000.0, white),
+            ((4.0, 2.0, 3.0), 3500.0, white),
+        ]
+    };
+    for (position, illuminance, color) in lights {
         commands.spawn((
             DirectionalLight {
+                color,
                 illuminance,
                 ..default()
             },
@@ -99,8 +142,15 @@ fn start_clip(
     children: Query<&Children>,
     mut players: Query<&mut AnimationPlayer>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
+    names: Query<(Entity, &Name)>,
 ) {
     job.ready += 1;
+    // Only seen after a beheading.
+    for (entity, name) in &names {
+        if matches!(name.as_str(), "Stump" | "Head_loose") {
+            commands.entity(entity).insert(Visibility::Hidden);
+        }
+    }
     let (Some(clip), Ok(_)) = (job.clip, copies.get(ready.entity)) else {
         return;
     };

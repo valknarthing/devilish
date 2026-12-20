@@ -173,4 +173,13 @@
             ],
         ),
     ],
+    damnations: [
+        (
+            id: "bow", name: "Bow",
+            trigger: (motion: [Down, Down], button: HP),
+            range: (500, 1700), gap: 820, approach: 26, total: 400,
+            // Grip, knees, swing, body on the floor.
+            beats: [(44, 8), (158, 4), (240, 18), (300, 3)],
+        ),
+    ],
 )

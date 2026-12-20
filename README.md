@@ -3,10 +3,11 @@
 A dark 1v1 fighting game for Linux and Windows, written in Rust with
 [Bevy](https://bevyengine.org). Seven cursed fighters climb a ladder that ends at the Devil.
 
-> **Status: early development.** The fight works, with Lucifer and Reaper as animated
-> models that share ten clips, in a placeholder arena. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: vertical slice.** Lucifer and Reaper fight in the Shattered Firmament, with effects,
+> sound and one Damnation. Menus, computer opponents and the other six fighters follow. See
+> [CHANGELOG.md](CHANGELOG.md).
 
-![Lucifer hits the Reaper with the mace](docs/images/pilot.png)
+![Lucifer and the Reaper fight in front of the statue of a fallen angel](docs/images/fight.png)
 
 ## Play
 
@@ -14,10 +15,12 @@ A dark 1v1 fighting game for Linux and Windows, written in Rust with
 cargo run                                # Lucifer against Reaper, two players
 cargo run -- --p1 reaper --p2 reaper
 cargo run -- --mash 3                    # watch two random fighters
+cargo run -- --judgment                  # watch Lucifer's Damnation
+cargo run -- --gore off                  # or reduced: no blood, losers burn instead
 cargo run -- --help
 ```
 
-Debian and Ubuntu need `pkg-config libudev-dev libwayland-dev libxkbcommon-dev` to build.
+Debian and Ubuntu need `pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev` to build.
 
 ### Controls
 
@@ -44,7 +47,11 @@ Keys are physical positions, so they work on every keyboard layout. The rules ar
 | `cargo test --workspace` | All tests |
 | `cargo run --features dev` | Faster incremental builds |
 | `cargo run -- --boxes` | Show hit boxes (F1 in the game, F3 steps a frame while paused) |
+| `cargo run -- --show morningstar` | Perform one move of player one |
+| `cargo run -- --fps` | Measure the frame rate |
 | `cargo run -- --record a.ron` | Save a replay, play it with `--replay a.ron` |
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is organised and why
 - [docs/GAMEPLAY.md](docs/GAMEPLAY.md): rules and numbers
+- [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md): how models, arena, interface and sound are made
+- [docs/CREDITS.md](docs/CREDITS.md): sources and licences

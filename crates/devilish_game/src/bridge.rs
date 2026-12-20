@@ -5,11 +5,15 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
+use devilish_sim::data::{Dir, MAX_METER, Trigger};
 use devilish_sim::rng::Rng;
-use devilish_sim::{Event, FPS, FighterDef, InputFrame, Phase, Replay, Rules, World as Sim};
+use devilish_sim::{
+    Event, FPS, FighterDef, InputFrame, MoveDef, Phase, Replay, Rules, Stance, World as Sim,
+};
 
 use crate::cli::Options;
 use crate::input::Players;
+use crate::loading::Ready;
 
 /// Millimetres per metre.
 const MM: f32 = 1000.0;
@@ -32,6 +36,17 @@ enum Source {
     Players,
     Mash([(Rng, InputFrame); 2]),
     Replay(std::vec::IntoIter<[InputFrame; 2]>),
+}
+
+impl Source {
+    /// Player one follows a script, player two stands still.
+    fn script(inputs: Vec<InputFrame>) -> Self {
+        let pairs: Vec<_> = inputs
+            .into_iter()
+            .map(|p1| [p1, InputFrame::NONE])
+            .collect();
+        Self::Replay(pairs.into_iter())
+    }
 }
 
 /// The running match.
@@ -70,6 +85,21 @@ impl Match {
         } else {
             let defs = [load(&options.fighters[0])?, load(&options.fighters[1])?];
             let source = match options.mash {
+                _ if options.judgment => {
+                    let script = damnation_inputs(&defs[0])
+                        .ok_or(format!("{} has no Damnation", defs[0].name))?;
+                    let sim = Sim::judgment(defs, Rules::default(), 0);
+                    return Ok(Self::new(sim, Source::script(script)));
+                }
+                _ if options.show.is_some() => {
+                    let id = options.show.as_deref().unwrap_or_default();
+                    let mut script = vec![InputFrame::NONE; 10];
+                    script.extend(
+                        move_inputs(&defs[0], id)
+                            .ok_or(format!("{} has no move {id}", defs[0].name))?,
+                    );
+                    return Ok(Self::new(close_fight(defs), Source::script(script)));
+                }
                 Some(seed) => {
                     Source::Mash([seed, seed + 1].map(|s| (Rng::new(s), InputFrame::NONE)))
                 }
@@ -77,13 +107,16 @@ impl Match {
             };
             (Sim::new(defs, Rules::default()), source)
         };
-        let previous = positions(&sim);
-        Ok(Self {
+        Ok(Self::new(sim, source))
+    }
+
+    fn new(sim: Sim, source: Source) -> Self {
+        Self {
             recording: Replay::new(&sim),
+            previous: positions(&sim),
             sim,
-            previous,
             source,
-        })
+        }
     }
 
     /// Starts over with the same fighters.
@@ -120,6 +153,84 @@ impl Match {
         let now = &self.sim.state.fighters[who];
         to_scene(x, y).lerp(to_scene(now.x, now.y), blend)
     }
+}
+
+fn direction(dir: Dir) -> u16 {
+    match dir {
+        Dir::Up => InputFrame::UP,
+        Dir::Down => InputFrame::DOWN,
+        Dir::Forward => InputFrame::RIGHT,
+        Dir::Back => InputFrame::LEFT,
+    }
+}
+
+/// Inputs of player one for a command, facing right.
+fn command(trigger: &Trigger, held: u16) -> Vec<InputFrame> {
+    let mut script = Vec::new();
+    for &dir in &trigger.motion {
+        let bits = direction(dir);
+        script.extend([InputFrame::NONE, InputFrame(bits), InputFrame(bits)]);
+    }
+    let held = held | trigger.hold.map_or(0, direction);
+    let button = 1 << (4 + trigger.button as u16);
+    script.extend([InputFrame(held), InputFrame(held | button)]);
+    script
+}
+
+/// Player one walks up to the beaten opponent and enters the first Damnation.
+fn damnation_inputs(def: &FighterDef) -> Option<Vec<InputFrame>> {
+    let scene = def.damnations.first()?;
+    let start = 2200;
+    let steps = (start - (scene.range.0 + scene.range.1) / 2) / def.walk_forward;
+    let mut script = vec![InputFrame::NONE; 60];
+    script.extend(vec![InputFrame(InputFrame::RIGHT); steps.max(0) as usize]);
+    script.extend(command(&scene.trigger, 0));
+    Some(script)
+}
+
+/// Inputs that perform the move `id` once, including the moves it follows.
+fn move_inputs(def: &FighterDef, id: &str) -> Option<Vec<InputFrame>> {
+    let mv = &def.moves[def.find(id)?];
+    if let Some(before) = mv.follows.first() {
+        let mut script = move_inputs(def, before)?;
+        // Until the move may be cancelled, counting the freeze of its impact.
+        let before = &def.moves[def.find(before)?];
+        let wait = before.cancel?.0 + u16::from(before.hits.first()?.hit_stop);
+        script.extend(vec![InputFrame::NONE; usize::from(wait)]);
+        script.extend(command(mv.trigger.as_ref()?, 0));
+        return Some(script);
+    }
+    let enhances = |base: &&MoveDef| base.enhanced.as_deref() == Some(id);
+    if let Some(base) = def.moves.iter().find(enhances) {
+        let mut script = move_inputs(def, &base.id)?;
+        script.extend([InputFrame::NONE, InputFrame(InputFrame::BLOCK)]);
+        return Some(script);
+    }
+    let mut script = Vec::new();
+    if mv.stance == Stance::Air {
+        script.push(InputFrame(InputFrame::UP));
+        script.extend(vec![InputFrame::NONE; 14]);
+    }
+    let held = if mv.stance == Stance::Crouch {
+        InputFrame::DOWN
+    } else {
+        0
+    };
+    script.extend(command(mv.trigger.as_ref()?, held));
+    Some(script)
+}
+
+/// A fight that has begun, with both fighters close together and a full Sin meter.
+fn close_fight(defs: [Arc<FighterDef>; 2]) -> Sim {
+    let mut sim = Sim::new(defs, Rules::default());
+    while sim.state.phase != Phase::Fight {
+        sim.step([InputFrame::NONE; 2]);
+    }
+    for (fighter, x) in sim.state.fighters.iter_mut().zip([-550, 550]) {
+        fighter.x = x;
+        fighter.meter = MAX_METER;
+    }
+    sim
 }
 
 fn positions(sim: &Sim) -> [(i32, i32); 2] {
@@ -161,12 +272,13 @@ fn controls(
 
 fn step(
     pause: Res<Pause>,
+    ready: Res<Ready>,
     options: Res<Options>,
     mut players: ResMut<Players>,
     mut fight: ResMut<Match>,
     mut messages: MessageWriter<FightEvent>,
 ) {
-    if pause.0 {
+    if pause.0 || !ready.0 {
         return;
     }
     // Screenshots skip ahead and only play the last second, so effects look natural.
@@ -232,4 +344,30 @@ fn screenshot(
                 exit.write(AppExit::Success);
             },
         );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every move of every fighter can be performed with the inputs made for it.
+    #[test]
+    fn every_move_can_be_shown() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fighters");
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+            let def = Arc::new(FighterDef::from_ron(&text).unwrap());
+            for (index, mv) in def.moves.iter().enumerate() {
+                let mut sim = close_fight([def.clone(), def.clone()]);
+                let mut script = vec![InputFrame::NONE; 10];
+                script.extend(move_inputs(&def, &mv.id).unwrap());
+                script.extend([InputFrame::NONE; 8]);
+                let performed = script.into_iter().any(|input| {
+                    sim.step([input, InputFrame::NONE]);
+                    sim.state.fighters[0].action == devilish_sim::Action::Attack(index)
+                });
+                assert!(performed, "{}: {}", def.name, mv.id);
+            }
+        }
+    }
 }

@@ -4,18 +4,19 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use bevy::app::AnimationSystems;
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
-use devilish_sim::fighter::Fighter;
-use devilish_sim::{Action, FighterDef};
+use devilish_sim::{Action, FighterDef, MoveDef, Phase, World as Sim};
 use serde::Deserialize;
 
 use crate::bridge::Match;
+use crate::cli::{Gore, Options};
 
 /// Seconds to blend from one clip to the next.
 const FADE: f32 = 0.08;
-/// Distance covered by one cycle of the walk and run clips, in millimetres.
-const STRIDE: (f32, f32) = (1500.0, 2600.0);
+/// Distance covered by one cycle of the clips for walking forward, back and running, in millimetres.
+const STRIDE: (f32, f32, f32) = (1450.0, 1370.0, 2600.0);
 /// Yaw of a fighter facing right. A little less than a profile, so the chest stays visible.
 const YAW: f32 = 1.35;
 
@@ -27,7 +28,83 @@ pub struct Strike {
     from: f32,
     /// Moment of impact, shown on the first frame that can connect.
     hit: f32,
+    /// Impacts of the following hits.
+    #[serde(default)]
+    more: Vec<f32>,
     to: f32,
+    /// Draws a weapon that is otherwise out of sight.
+    #[serde(default)]
+    pub weapon: bool,
+    /// Pulls a hand or foot to a point on impact, so that low kicks are low.
+    #[serde(default)]
+    reach: Option<(Limb, f32, f32)>,
+}
+
+impl Strike {
+    /// True if the weapon does the work, not a fist or a foot.
+    pub fn swings(&self) -> bool {
+        const SWINGS: [&str; 7] = [
+            "slash",
+            "upward_slash",
+            "chop",
+            "spin_attack",
+            "triple_combo",
+            "cast",
+            "uppercut",
+        ];
+        SWINGS.contains(&self.clip.as_str())
+    }
+}
+
+/// An arm or a leg.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+enum Limb {
+    LeftArm,
+    RightArm,
+    LeftLeg,
+    RightLeg,
+}
+
+impl Limb {
+    /// Names of the three joints from the body outwards.
+    const fn joints(self) -> [&'static str; 3] {
+        match self {
+            Self::LeftArm => ["LeftArm", "LeftForeArm", "LeftHand"],
+            Self::RightArm => ["RightArm", "RightForeArm", "RightHand"],
+            Self::LeftLeg => ["LeftUpLeg", "LeftLeg", "LeftFoot"],
+            Self::RightLeg => ["RightUpLeg", "RightLeg", "RightFoot"],
+        }
+    }
+}
+
+/// Plays part of a clip until the next cue of the same track.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Cue(u16, String, f32, f32);
+
+/// A camera position: first frame, eye at the start, eye at the end, focus. In metres, seen from
+/// the winner: forward, up, towards the camera.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Shot(
+    pub u16,
+    pub (f32, f32, f32),
+    pub (f32, f32, f32),
+    pub (f32, f32, f32),
+);
+
+/// Choreography of a Damnation. All times are frames of the scene.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scene {
+    winner: Vec<Cue>,
+    loser: Vec<Cue>,
+    /// Height of the loser above the floor: frame and metres.
+    lift: Vec<(u16, f32)>,
+    /// The winner's left hand holds the loser's throat between these frames.
+    grip: (u16, u16),
+    /// The loser's head comes off.
+    pub sever: u16,
+    /// Camera cuts.
+    pub shots: Vec<Shot>,
 }
 
 /// Presentation of one fighter, from `assets/looks/<id>.ron`.
@@ -35,21 +112,39 @@ pub struct Strike {
 #[serde(deny_unknown_fields)]
 pub struct Look {
     model: String,
+    /// Name of the weapon and distance from the hand to its striking end in metres.
+    pub weapon: (String, f32),
+    /// The weapon only appears for strikes with `weapon: true`.
+    #[serde(default)]
+    pub spectral: bool,
+    intro: (String, f32, f32),
+    victory: (String, f32, f32),
     strikes: HashMap<String, Strike>,
     moves: HashMap<String, String>,
+    #[serde(default)]
+    damnations: HashMap<String, Scene>,
 }
 
 impl Look {
     /// Reads the look of a fighter.
-    pub fn load(assets: &Path, id: &str) -> Result<Self, String> {
-        let path = assets.join("looks").join(format!("{id}.ron"));
+    pub fn load(assets: &Path, def: &FighterDef) -> Result<Self, String> {
+        let path = assets.join("looks").join(format!("{}.ron", def.id));
         let text = std::fs::read_to_string(&path)
             .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-        let look: Self =
-            ron::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-        for strike in look.moves.values().chain([&"slash".to_string()]) {
+        let look: Self = ron::Options::default()
+            .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
+            .from_str(&text)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        let fail = |text: String| Err(format!("{}: {text}", path.display()));
+        let fallbacks = ["slash", "throwing"].map(String::from);
+        for strike in look.moves.values().chain(&fallbacks) {
             if !look.strikes.contains_key(strike) {
-                return Err(format!("{}: unknown strike {strike}", path.display()));
+                return fail(format!("unknown strike {strike}"));
+            }
+        }
+        for scene in &def.damnations {
+            if !look.damnations.contains_key(&scene.id) {
+                return fail(format!("no choreography for {}", scene.id));
             }
         }
         Ok(look)
@@ -58,6 +153,35 @@ impl Look {
     fn strike(&self, id: &str) -> &Strike {
         &self.strikes[self.moves.get(id).map_or("slash", String::as_str)]
     }
+
+    /// The hold after a successful grab, listed as `throwing_<move>` or plain `throwing`.
+    fn hold(&self, id: &str) -> &Strike {
+        let own = self.strikes.get(&format!("throwing_{id}"));
+        own.unwrap_or_else(|| &self.strikes["throwing"])
+    }
+}
+
+/// The strike that `who` is performing.
+pub fn current_strike<'a>(sim: &Sim, who: usize, look: &'a Look) -> Option<&'a Strike> {
+    let moves = &sim.defs[who].moves;
+    match sim.state.fighters[who].action {
+        Action::Attack(i) => Some(look.strike(moves[i].clip.as_deref().unwrap_or(&moves[i].id))),
+        Action::Throwing(i) => Some(look.hold(moves[i].clip.as_deref().unwrap_or(&moves[i].id))),
+        _ => None,
+    }
+}
+
+/// The Damnation in progress or just finished: winner, choreography and frame.
+pub fn current_scene<'a>(sim: &Sim, looks: &'a Looks) -> Option<(usize, &'a Scene, u16)> {
+    (0..2).find_map(|loser| {
+        let Action::Damned(index) = sim.state.fighters[loser].action else {
+            return None;
+        };
+        let winner = 1 - loser;
+        let id = &sim.defs[winner].damnations[index].id;
+        let frame = sim.state.fighters[loser].frame;
+        Some((winner, &looks.0[winner].damnations[id], frame))
+    })
 }
 
 /// The looks of both fighters.
@@ -76,10 +200,32 @@ pub struct Body {
 
 /// Added when the model has appeared.
 #[derive(Component)]
-struct Animator {
+pub struct Animator {
     player: Entity,
     clips: HashMap<String, (AnimationNodeIndex, f32)>,
     materials: Vec<Handle<StandardMaterial>>,
+    limbs: HashMap<Limb, [Entity; 3]>,
+    neck: Entity,
+}
+
+/// A piece of the model that is not always visible.
+#[derive(Component)]
+pub struct Part {
+    /// Player index.
+    pub who: usize,
+    /// What it is.
+    pub kind: PartKind,
+}
+
+/// Kinds of [`Part`]s.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub enum PartKind {
+    Weapon,
+    Head,
+    Stump,
+    /// Never shown itself. Severed heads are copies of it.
+    LooseHead,
 }
 
 /// A wing that folds and spreads.
@@ -105,7 +251,16 @@ struct Pose<'a> {
 pub fn plugin(app: &mut App) {
     app.add_systems(Startup, spawn)
         .add_systems(PreUpdate, add_mipmaps)
-        .add_systems(Update, (bind, place, animate, flash, move_wings).chain());
+        .add_systems(
+            Update,
+            (bind, place, animate, flash, move_wings, show_parts).chain(),
+        )
+        .add_systems(
+            PostUpdate,
+            place_limbs
+                .after(AnimationSystems)
+                .before(TransformSystems::Propagate),
+        );
 }
 
 fn spawn(mut commands: Commands, assets: Res<AssetServer>, looks: Res<Looks>) {
@@ -134,6 +289,7 @@ fn bind(
     mut players: Query<&mut AnimationPlayer>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    looks: Res<Looks>,
 ) {
     for (entity, body) in &bodies {
         let Some(gltf) = gltfs.get(&body.gltf) else {
@@ -161,7 +317,22 @@ fn bind(
             .insert(AnimationGraphHandle(graphs.add(graph)));
         // Own materials, so that only the fighter who was hit flashes.
         let mut own: HashMap<AssetId<StandardMaterial>, Handle<StandardMaterial>> = HashMap::new();
+        let mut names = HashMap::new();
         for part in children.iter_descendants(entity) {
+            if let Ok((Some(name), ..)) = parts.get(part) {
+                names.entry(name.to_string()).or_insert(part);
+                let kind = match name.as_str() {
+                    "Head_on" => Some(PartKind::Head),
+                    "Stump" => Some(PartKind::Stump),
+                    "Head_loose" => Some(PartKind::LooseHead),
+                    name if name == looks.0[body.who].weapon.0 => Some(PartKind::Weapon),
+                    _ => None,
+                };
+                if let Some(kind) = kind {
+                    let who = body.who;
+                    commands.entity(part).insert(Part { who, kind });
+                }
+            }
             if let Ok(surface) = surfaces.get(part)
                 && let Some(material) = materials.get(&surface.0).cloned()
             {
@@ -184,10 +355,28 @@ fn bind(
                 });
             }
         }
+        let look = &looks.0[body.who];
+        if let Some(&weapon) = names.get(&look.weapon.0).filter(|_| look.spectral) {
+            // A ghostly glow.
+            for part in children.iter_descendants(weapon).chain([weapon]) {
+                if let Ok(surface) = surfaces.get(part)
+                    && let Some(mut material) = materials.get(&surface.0).cloned()
+                {
+                    material.emissive = LinearRgba::rgb(0.10, 1.5, 1.05);
+                    material.emissive_texture = material.base_color_texture.clone();
+                    let glowing = MeshMaterial3d(materials.add(material));
+                    commands.entity(part).insert(glowing);
+                }
+            }
+        }
         commands.entity(entity).insert(Animator {
             player: player_entity,
             clips: nodes,
             materials: own.into_values().collect(),
+            limbs: [Limb::LeftArm, Limb::RightArm, Limb::LeftLeg, Limb::RightLeg]
+                .map(|limb| (limb, limb.joints().map(|joint| names[joint])))
+                .into(),
+            neck: names["neck"],
         });
     }
 }
@@ -196,11 +385,18 @@ fn place(
     fight: Res<Match>,
     fixed: Res<Time<Fixed>>,
     time: Res<Time>,
+    looks: Res<Looks>,
     mut bodies: Query<(&Body, &mut Transform)>,
 ) {
+    let scene = current_scene(&fight.sim, &looks);
     for (body, mut transform) in &mut bodies {
         let facing = fight.sim.state.fighters[body.who].facing as f32;
         transform.translation = fight.position(body.who, fixed.overstep_fraction());
+        if let Some((winner, scene, frame)) = scene
+            && winner != body.who
+        {
+            transform.translation.y += curve(&scene.lift, frame.into());
+        }
         transform.rotation.smooth_nudge(
             &Quat::from_rotation_y(YAW * facing),
             25.0,
@@ -214,18 +410,62 @@ fn ramp(a: f32, b: f32, part: f32) -> f32 {
     a + (b - a) * part.clamp(0.0, 1.0)
 }
 
-/// Time in a strike: the impact falls on frame `startup`.
-fn strike_time(strike: &Strike, frame: f32, startup: f32, total: f32) -> f32 {
-    if frame < startup {
-        ramp(strike.from, strike.hit, frame / startup)
+/// Time in a strike: every impact falls on the first frame of its hit.
+fn strike_time(strike: &Strike, frame: f32, hits: &[f32], total: f32) -> f32 {
+    let impacts = [strike.hit].into_iter().chain(strike.more.iter().copied());
+    let (mut start, mut time) = (0.0, strike.from);
+    for (&hit, impact) in hits.iter().zip(impacts) {
+        if frame < hit {
+            return ramp(time, impact, (frame - start) / (hit - start).max(1.0));
+        }
+        (start, time) = (hit, impact);
+    }
+    ramp(time, strike.to, (frame - start) / (total - start).max(1.0))
+}
+
+/// First frames of all hits of a move.
+fn hit_frames(mv: &MoveDef) -> Vec<f32> {
+    if mv.hits.is_empty() {
+        vec![mv.startup().map_or(f32::from(mv.total) / 2.0, f32::from)]
     } else {
-        let rest = (total - startup).max(1.0);
-        ramp(strike.hit, strike.to, (frame - startup) / rest)
+        mv.hits.iter().map(|hit| f32::from(hit.from)).collect()
     }
 }
 
+/// Clip and time of a track at `frame`.
+fn cue(track: &[Cue], frame: f32, total: f32) -> (&str, f32) {
+    let next = track.partition_point(|cue| f32::from(cue.0) <= frame);
+    let Cue(start, clip, from, to) = &track[next.saturating_sub(1)];
+    let start = f32::from(*start);
+    let end = track.get(next).map_or(total, |cue| f32::from(cue.0));
+    (
+        clip,
+        ramp(*from, *to, (frame - start) / (end - start).max(1.0)),
+    )
+}
+
+/// Value of a curve through points at given frames.
+fn curve(points: &[(u16, f32)], frame: f32) -> f32 {
+    let next = points.partition_point(|point| f32::from(point.0) <= frame);
+    match (next.checked_sub(1).map(|i| points[i]), points.get(next)) {
+        (Some((x0, a)), Some(&(x1, b))) => {
+            let part = (frame - f32::from(x0)) / f32::from(x1 - x0).max(1.0);
+            ramp(a, b, part * part * (3.0 - 2.0 * part))
+        }
+        (Some((_, a)), None) | (None, Some(&(_, a))) => a,
+        (None, None) => 0.0,
+    }
+}
+
+/// Runs from `from` to `to` and back, over and over.
+fn swing(from: f32, to: f32, time: f32) -> f32 {
+    let part = (time / (to - from)).rem_euclid(2.0);
+    ramp(from, to, if part > 1.0 { 2.0 - part } else { part })
+}
+
 /// Chooses the pose. `clock` only drives breathing and swaying.
-fn pose<'a>(fighter: &Fighter, def: &FighterDef, look: &'a Look, clock: f32) -> Pose<'a> {
+fn pose<'a>(sim: &Sim, who: usize, looks: &'a Looks, clock: f32) -> Pose<'a> {
+    let (fighter, def, look) = (&sim.state.fighters[who], &sim.defs[who], &looks.0[who]);
     let frame = f32::from(fighter.frame);
     let at = |clip, time| Pose {
         clip,
@@ -234,17 +474,34 @@ fn pose<'a>(fighter: &Fighter, def: &FighterDef, look: &'a Look, clock: f32) -> 
     };
     let travelled = (fighter.x * fighter.facing) as f32;
     let crouch = if fighter.ducking(def) { 1.0 } else { 0.0 };
+    let phase_frame = sim.state.phase_frame as f32;
     match fighter.action {
-        Action::Idle | Action::Victory => at("idle", clock),
+        Action::Idle if sim.state.phase == Phase::Intro && sim.state.round == 1 => {
+            let (clip, from, to) = &look.intro;
+            at(clip, ramp(*from, *to, phase_frame / 84.0))
+        }
+        Action::Idle => at("idle", clock),
+        Action::Victory => {
+            let (clip, from, to) = &look.victory;
+            at(clip, swing(*from, *to, (phase_frame / 60.0 - 0.3).max(0.0)))
+        }
         // Steps follow the distance, so the feet do not slide.
-        Action::Walk(_) => at("walk", travelled / STRIDE.0),
-        Action::Dash(_) => at("run", travelled / STRIDE.1),
-        Action::Crouch => at("crouch", 0.0),
-        Action::JumpSquat(_) | Action::Land => Pose {
-            crouch: 0.5,
-            ..at("idle", clock)
-        },
-        Action::Jump => at("run", 0.2),
+        Action::Walk(dir) if dir > 0 => at("advance", travelled / STRIDE.0),
+        Action::Walk(_) => at("retreat", -travelled / STRIDE.1),
+        Action::Dash(dir) if dir > 0 => at("run", travelled / STRIDE.2),
+        Action::Dash(_) => at("jump", ramp(0.62, 1.2, frame / 20.0)),
+        Action::Crouch => at("crouch", swing(1.0, 2.2, clock * 0.4)),
+        Action::JumpSquat(_) => at("jump", ramp(0.2, 0.5, frame / 4.0)),
+        Action::Land => at("jump", 1.35),
+        // Legs tuck on the way up and reach for the floor on the way down.
+        Action::Jump if fighter.vy > 0 => {
+            let speed = fighter.vy as f32 / def.jump_speed as f32;
+            at("jump", ramp(0.88, 0.56, speed))
+        }
+        Action::Jump => {
+            let speed = -fighter.vy as f32 / def.jump_speed as f32;
+            at("jump", ramp(0.88, 1.2, speed))
+        }
         Action::Block { .. } => Pose {
             crouch: crouch * 0.6,
             ..at("block", 0.2)
@@ -253,42 +510,68 @@ fn pose<'a>(fighter: &Fighter, def: &FighterDef, look: &'a Look, clock: f32) -> 
             crouch: crouch * 0.6,
             ..at("block", ramp(1.2, 2.2, frame / f32::from(time.max(1))))
         },
-        Action::Breaker => at("block", 1.5),
+        Action::Breaker => at("taunt", ramp(2.2, 3.0, frame / 24.0)),
         Action::Attack(i) => {
             let mv = &def.moves[i];
             let strike = look.strike(mv.clip.as_deref().unwrap_or(&mv.id));
-            let total = f32::from(mv.total);
-            let startup = mv.startup().map_or(total / 2.0, f32::from);
+            let time = strike_time(strike, frame, &hit_frames(mv), mv.total.into());
             Pose {
-                crouch: crouch * 0.5,
-                ..at(&strike.clip, strike_time(strike, frame, startup, total))
+                crouch: crouch * 0.45,
+                ..at(&strike.clip, time)
             }
         }
         Action::Throwing(i) => {
-            let strike = look.strike("throwing");
-            let times = def.moves[i].throw.map(|t| (t.release, t.total));
+            let mv = &def.moves[i];
+            let strike = look.hold(mv.clip.as_deref().unwrap_or(&mv.id));
+            let times = mv.throw.map(|t| (t.release, t.total));
             let (release, total) = times.unwrap_or((15, 30));
-            let time = strike_time(strike, frame, release.into(), total.into());
+            let time = strike_time(strike, frame, &[release.into()], total.into());
             at(&strike.clip, time)
         }
-        Action::Held => at("hit", 0.9),
+        Action::Held => at("strangled", ramp(1.6, 2.4, frame / 40.0)),
         Action::Tech => at("hit", ramp(0.8, 2.4, frame / 20.0)),
         Action::HitStun(time) => {
             let part = frame / f32::from(time.max(1));
-            at(
-                "hit",
-                if part < 0.3 {
-                    ramp(0.55, 1.1, part / 0.3)
-                } else {
-                    ramp(1.1, 2.4, (part - 0.3) / 0.7)
-                },
-            )
+            // Every other blow of a combo bends the body forward.
+            let (clip, snap, peak, end) = if fighter.combo_hits % 2 == 0 {
+                ("hit_body", 0.3, 0.75, 1.55)
+            } else {
+                ("hit", 0.55, 1.1, 2.4)
+            };
+            let time = if part < 0.3 {
+                ramp(snap, peak, part / 0.3)
+            } else {
+                ramp(peak, end, (part - 0.3) / 0.7)
+            };
+            at(clip, time)
         }
         Action::Launched if fighter.vy > 0 => at("launch", ramp(0.0, 0.36, frame / 10.0)),
         Action::Launched => at("launch", ramp(0.6, 0.36, fighter.y as f32 / 700.0)),
+        // Finished on the feet: first the knees, then the floor.
+        Action::Dead
+            if matches!(sim.state.phase, Phase::MatchOver(_)) && frame <= phase_frame + 1.0 =>
+        {
+            at("fall_front", ramp(0.9, 2.95, frame / 110.0))
+        }
         Action::Down | Action::Dead => at("launch", ramp(0.65, 1.5, frame / 24.0)),
         Action::GetUp => at("get_up", ramp(4.5, 6.0, frame / 22.0)),
         Action::Dazed => at("hit", 1.3 + 0.35 * (clock * 2.2).sin()),
+        Action::Damning(_) | Action::Damned(_) => {
+            let Some((winner, scene, _)) = current_scene(sim, looks) else {
+                return at("idle", clock);
+            };
+            let track = if who == winner {
+                &scene.winner
+            } else {
+                &scene.loser
+            };
+            let total = match sim.state.fighters[1 - winner].action {
+                Action::Damned(index) => sim.defs[winner].damnations[index].total,
+                _ => 1,
+            };
+            let (clip, time) = cue(track, frame, total.into());
+            at(clip, time)
+        }
     }
 }
 
@@ -303,24 +586,21 @@ fn animate(
         let Ok(mut player) = players.get_mut(animator.player) else {
             continue;
         };
-        let fighter = &fight.sim.state.fighters[*who];
         // The players do not breathe in step.
         let clock = time.elapsed_secs() + *who as f32 * 0.7;
-        let pose = pose(fighter, &fight.sim.defs[*who], &looks.0[*who], clock);
+        let pose = pose(&fight.sim, *who, &looks, clock);
         let step = time.delta_secs() / FADE;
         for (name, &(node, duration)) in &animator.clips {
             let (target, seek) = match name.as_str() {
-                // Squatting halfway through getting up doubles as the crouch.
-                "get_up" if pose.clip == "crouch" => (1.0, Some(5.05)),
-                "get_up" if pose.crouch > 0.0 => (pose.crouch, Some(5.05)),
                 name if name == pose.clip => {
                     let time = match name {
                         "idle" => pose.time.rem_euclid(duration),
-                        "walk" | "run" => pose.time.rem_euclid(1.0) * duration,
-                        _ => pose.time.min(duration),
+                        "advance" | "retreat" | "run" => pose.time.rem_euclid(1.0) * duration,
+                        _ => pose.time.clamp(0.0, duration),
                     };
                     (1.0 - pose.crouch, Some(time))
                 }
+                "crouch" if pose.crouch > 0.0 => (pose.crouch, Some(1.4)),
                 _ => (0.0, None),
             };
             let Some(active) = player.animation_mut(node) else {
@@ -330,6 +610,146 @@ fn animate(
             active.set_weight(weight + (target - weight).clamp(-step, step));
             if let Some(seek) = seek {
                 active.seek_to(seek);
+            }
+        }
+    }
+}
+
+/// Shows spectral weapons only while they are used, and removes severed heads.
+fn show_parts(
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    options: Res<Options>,
+    parts: Query<(Entity, &Part)>,
+    mut commands: Commands,
+) {
+    let beheaded = current_scene(&fight.sim, &looks)
+        .filter(|(_, scene, frame)| options.gore == Gore::Full && *frame >= scene.sever)
+        .map(|(winner, ..)| 1 - winner);
+    for (entity, part) in &parts {
+        let visible = match part.kind {
+            PartKind::Weapon => {
+                let look = &looks.0[part.who];
+                !look.spectral
+                    || current_strike(&fight.sim, part.who, look).is_some_and(|s| s.weapon)
+            }
+            PartKind::Head => beheaded != Some(part.who),
+            PartKind::Stump => beheaded == Some(part.who),
+            PartKind::LooseHead => false,
+        };
+        commands.entity(entity).insert(if visible {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+}
+
+/// Bends a limb so that its end comes closer to `target`. `weight` goes from 0 to 1.
+fn bend(
+    bones: &mut Query<(&mut Transform, Option<&ChildOf>), Without<Body>>,
+    roots: &Query<&Transform, With<Body>>,
+    joints: [Entity; 3],
+    target: Vec3,
+    weight: f32,
+) {
+    let world = |bones: &Query<(&mut Transform, Option<&ChildOf>), Without<Body>>, bone| {
+        let mut matrix = GlobalTransform::IDENTITY;
+        let mut next = Some(bone);
+        while let Some(entity) = next {
+            if let Ok((transform, parent)) = bones.get(entity) {
+                matrix = *transform * matrix;
+                next = parent.map(ChildOf::parent);
+            } else {
+                if let Ok(transform) = roots.get(entity) {
+                    matrix = *transform * matrix;
+                }
+                next = None;
+            }
+        }
+        matrix
+    };
+    let places = joints.map(|joint| world(&*bones, joint));
+    let [root, middle, end] = places.map(|place| place.translation());
+    let (upper, lower) = (root.distance(middle), middle.distance(end));
+    let aim = end.lerp(target, weight) - root;
+    let reach = aim
+        .length()
+        .clamp((upper - lower).abs() + 0.01, (upper + lower) * 0.995);
+    let Some(aim) = aim.try_normalize() else {
+        return;
+    };
+    let side = (middle - root)
+        .reject_from_normalized(aim)
+        .try_normalize()
+        .unwrap_or_else(|| aim.any_orthonormal_vector());
+    let along = (upper * upper + reach * reach - lower * lower) / (2.0 * reach);
+    let across = (upper * upper - along * along).max(0.0).sqrt();
+    let new_middle = root + aim * along + side * across;
+    let new_end = root + aim * reach;
+    let turn = |from: Vec3, to: Vec3| {
+        Quat::from_rotation_arc(from.normalize_or(Vec3::Y), to.normalize_or(Vec3::Y))
+    };
+    let first = turn(middle - root, new_middle - root);
+    let second = turn(first * (end - middle), new_end - new_middle);
+    // The turn of a joint, expressed in the space of its parent.
+    for (joint, place, delta) in [
+        (joints[0], places[0], first),
+        (joints[1], places[1], first.inverse() * second * first),
+    ] {
+        if let Ok((mut transform, _)) = bones.get_mut(joint) {
+            let parent = place.rotation() * transform.rotation.inverse();
+            transform.rotation = parent.inverse() * delta * parent * transform.rotation;
+        }
+    }
+}
+
+/// Moves hands and feet from where the clip has them to where they have to be.
+fn place_limbs(
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    bodies: Query<(Entity, &Body, &Animator)>,
+    roots: Query<&Transform, With<Body>>,
+    heads: Query<&GlobalTransform>,
+    mut bones: Query<(&mut Transform, Option<&ChildOf>), Without<Body>>,
+) {
+    for (entity, body, animator) in &bodies {
+        let who = body.who;
+        let Ok(root) = roots.get(entity) else {
+            continue;
+        };
+        let fighter = &fight.sim.state.fighters[who];
+        let frame = f32::from(fighter.frame);
+        if let (Action::Attack(i), Some(strike)) = (
+            fighter.action,
+            current_strike(&fight.sim, who, &looks.0[who]),
+        ) && let Some((limb, forward, up)) = strike.reach
+        {
+            let mv = &fight.sim.defs[who].moves[i];
+            let hit = hit_frames(mv)[0];
+            let weight = ((frame - hit + 5.0) / 5.0).min((hit + 10.0 - frame) / 7.0);
+            let target = root.transform_point(Vec3::new(0.0, up, forward));
+            if weight > 0.0 {
+                let joints = animator.limbs[&limb];
+                bend(&mut bones, &roots, joints, target, weight.min(1.0));
+            }
+        }
+        if let Some((winner, scene, frame)) = current_scene(&fight.sim, &looks)
+            && winner == who
+            && let Some((.., other)) = bodies.iter().find(|(_, body, _)| body.who != who)
+            && let Ok(neck) = heads.get(other.neck)
+        {
+            let (frame, from, to) = (
+                f32::from(frame),
+                f32::from(scene.grip.0),
+                f32::from(scene.grip.1),
+            );
+            let weight = ((frame - from) / 14.0).min((to - frame) / 10.0);
+            if weight > 0.0 && matches!(fighter.action, Action::Damning(_)) {
+                // The palm in front of the throat, not inside it.
+                let palm = neck.translation() - root.rotation * Vec3::new(0.0, 0.0, 0.13);
+                let joints = animator.limbs[&Limb::LeftArm];
+                bend(&mut bones, &roots, joints, palm, weight.min(1.0));
             }
         }
     }
@@ -347,7 +767,7 @@ fn flash(
         body.flash = (body.flash - time.delta_secs() * 7.0).max(0.0);
         for handle in &animator.materials {
             if let Some(mut material) = materials.get_mut(handle) {
-                material.emissive = LinearRgba::rgb(1.0, 0.25, 0.08) * (body.flash * 0.35);
+                material.emissive = LinearRgba::rgb(1.0, 0.25, 0.08) * (body.flash * 0.13);
             }
         }
     }
@@ -358,7 +778,11 @@ fn move_wings(fight: Res<Match>, time: Res<Time>, mut wings: Query<(&mut Wing, &
     for (mut wing, mut transform) in &mut wings {
         let fighter = &fight.sim.state.fighters[wing.who];
         let target = match fighter.action {
-            Action::Jump | Action::Launched | Action::Victory | Action::Breaker => 1.0,
+            Action::Jump
+            | Action::Launched
+            | Action::Victory
+            | Action::Breaker
+            | Action::Damning(_) => 1.0,
             Action::Attack(_) | Action::Throwing(_) | Action::Dash(_) => 0.55,
             Action::HitStun(_) | Action::Dazed => 0.35,
             _ => 0.0,
@@ -444,11 +868,28 @@ mod tests {
             clip: "jab".into(),
             from: 0.2,
             hit: 0.5,
+            more: vec![0.8],
             to: 1.0,
+            weapon: false,
+            reach: None,
         };
-        assert_eq!(strike_time(&strike, 0.0, 6.0, 20.0), 0.2);
-        assert_eq!(strike_time(&strike, 6.0, 6.0, 20.0), 0.5);
-        assert_eq!(strike_time(&strike, 20.0, 6.0, 20.0), 1.0);
+        for (frame, time) in [(0.0, 0.2), (6.0, 0.5), (12.0, 0.8), (20.0, 1.0)] {
+            assert_eq!(strike_time(&strike, frame, &[6.0, 12.0], 20.0), time);
+        }
+        assert_eq!(strike_time(&strike, 20.0, &[6.0], 20.0), 1.0);
+    }
+
+    #[test]
+    fn tracks_change_clips_at_their_cues() {
+        let track = [
+            Cue(0, "walk".into(), 0.0, 1.0),
+            Cue(10, "slash".into(), 0.5, 0.9),
+        ];
+        assert_eq!(cue(&track, 5.0, 20.0), ("walk", 0.5));
+        assert_eq!(cue(&track, 10.0, 20.0), ("slash", 0.5));
+        assert_eq!(cue(&track, 99.0, 20.0), ("slash", 0.9));
+        assert_eq!(curve(&[(10, 0.0), (20, 1.0)], 15.0), 0.5);
+        assert_eq!(curve(&[(10, 0.0), (20, 1.0)], 90.0), 1.0);
     }
 
     #[test]
@@ -464,9 +905,9 @@ mod tests {
         let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         for entry in std::fs::read_dir(assets.join("fighters")).unwrap() {
             let path = entry.unwrap().path();
-            let id = path.file_stem().unwrap().to_str().unwrap();
-            let look = Look::load(&assets, id).unwrap();
-            assert!(assets.join(&look.model).exists(), "{id}: model missing");
+            let def = FighterDef::from_ron(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let look = Look::load(&assets, &def).unwrap();
+            assert!(assets.join(&look.model).exists(), "{}: no model", def.id);
         }
     }
 }

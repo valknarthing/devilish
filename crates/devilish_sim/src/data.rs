@@ -50,6 +50,31 @@ pub struct FighterDef {
     pub air: Vec<LocalBox>,
     /// All attacks.
     pub moves: Vec<MoveDef>,
+    /// Ways to end a beaten opponent.
+    #[serde(default)]
+    pub damnations: Vec<DamnationDef>,
+}
+
+/// A finishing move. Only available while the loser of the match awaits judgment.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DamnationDef {
+    /// Unique within the fighter.
+    pub id: String,
+    /// Name in the move list.
+    pub name: String,
+    /// Command.
+    pub trigger: Trigger,
+    /// Smallest and largest distance from which it works.
+    pub range: (i32, i32),
+    /// Distance between both fighters during the scene.
+    pub gap: i32,
+    /// Frames until that distance is reached.
+    pub approach: u16,
+    /// Length of the scene.
+    pub total: u16,
+    /// Dramatic moments: frame and length of the impact freeze.
+    pub beats: Vec<(u16, u8)>,
 }
 
 /// A dash.
@@ -396,6 +421,16 @@ impl FighterDef {
                 .find(|id| self.find(id).is_none())
             {
                 return fail(&format!("unknown move {id}"));
+            }
+        }
+        for scene in &self.damnations {
+            if scene.approach == 0
+                || scene.approach >= scene.total
+                || scene.range.0 > scene.range.1
+                || scene.beats.iter().any(|beat| beat.0 >= scene.total)
+                || !ids.insert(&scene.id)
+            {
+                return fail(format!("damnation {}: inconsistent", scene.id));
             }
         }
         Ok(())

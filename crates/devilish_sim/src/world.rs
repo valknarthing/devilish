@@ -89,6 +89,15 @@ pub enum Event {
     MatchEnd {
         winner: Option<usize>,
     },
+    DamnationStart {
+        winner: usize,
+        index: usize,
+    },
+    /// A dramatic moment of a Damnation, counted from 0.
+    DamnationBeat {
+        winner: usize,
+        beat: usize,
+    },
     MoveStart {
         who: usize,
         index: usize,
@@ -224,6 +233,15 @@ impl World {
         Self { defs, rules, state }
     }
 
+    /// A match that starts with judgment: `winner` may finish the opponent right away.
+    pub fn judgment(defs: [Arc<FighterDef>; 2], rules: Rules, winner: usize) -> Self {
+        let mut world = Self::new(defs, rules);
+        world.state.wins[winner] = rules.rounds_to_win;
+        world.state.fighters[1 - winner].health = 1;
+        world.set_phase(Phase::Judgment(winner));
+        world
+    }
+
     /// Fingerprint of the current state. Two matches with the same inputs always agree.
     pub fn state_hash(&self) -> u64 {
         stable_hash(&self.state)
@@ -245,6 +263,7 @@ impl World {
             return events;
         }
         s.phase_frame += 1;
+        self.start_damnation(&mut events);
         self.advance_fighters(&mut events);
         self.separate();
         self.advance_projectiles(&mut events);
@@ -266,6 +285,68 @@ impl World {
             Phase::Judgment(winner) => winner == who,
             _ => false,
         }
+    }
+
+    /// Starts a Damnation if the winner entered its command at the right distance.
+    fn start_damnation(&mut self, events: &mut Vec<Event>) {
+        let Phase::Judgment(winner) = self.state.phase else {
+            return;
+        };
+        let [me, other] = [winner, 1 - winner].map(|who| &self.state.fighters[who]);
+        if !me.neutral() || me.y > 0 || other.action != Action::Dazed {
+            return;
+        }
+        let distance = (other.x - me.x).abs();
+        let Some(index) = self.defs[winner].damnations.iter().position(|scene| {
+            (scene.range.0..=scene.range.1).contains(&distance)
+                && me.input.matches(&scene.trigger, me.facing)
+        }) else {
+            return;
+        };
+        let facing = me.facing;
+        for (who, action, facing) in [
+            (winner, Action::Damning(index), facing),
+            (1 - winner, Action::Damned(index), -facing),
+        ] {
+            let fighter = &mut self.state.fighters[who];
+            fighter.set(action);
+            fighter.facing = facing;
+            fighter.vx = 0;
+            fighter.push = 0;
+            fighter.input.consume();
+        }
+        self.state.projectiles.clear();
+        events.push(Event::DamnationStart { winner, index });
+    }
+
+    /// Runs a Damnation. Returns true while one is in progress.
+    fn advance_damnation(&mut self, winner: usize, events: &mut Vec<Event>) -> bool {
+        let me = &self.state.fighters[winner];
+        let Action::Damning(index) = me.action else {
+            return false;
+        };
+        let scene = &self.defs[winner].damnations[index];
+        let (frame, facing) = (me.frame, me.facing);
+        if frame <= scene.approach {
+            // Both are led to their marks, the loser only if a wall leaves too little room.
+            let half = STAGE_HALF - self.defs[winner].push_half;
+            let mark = (self.state.fighters[1 - winner].x - facing * scene.gap).clamp(-half, half);
+            let left = i32::from(scene.approach - frame) + 1;
+            let me = &mut self.state.fighters[winner];
+            me.x += (mark - me.x) / left;
+            let mark = mark + facing * scene.gap;
+            let loser = &mut self.state.fighters[1 - winner];
+            loser.x += (mark - loser.x) / left;
+        }
+        if let Some(beat) = scene.beats.iter().position(|beat| beat.0 == frame) {
+            self.state.hit_stop = scene.beats[beat].1;
+            events.push(Event::DamnationBeat { winner, beat });
+        }
+        if frame >= scene.total {
+            self.state.fighters[winner].set(Action::Idle);
+            self.finish(Some(winner), events);
+        }
+        true
     }
 
     fn advance_fighters(&mut self, events: &mut Vec<Event>) {
@@ -314,7 +395,8 @@ impl World {
     fn separate(&mut self) {
         let half = [self.defs[0].push_half, self.defs[1].push_half];
         let [a, b] = &mut self.state.fighters;
-        if matches!(a.action, Action::Held) || matches!(b.action, Action::Held) {
+        let led = |f: &Fighter| matches!(f.action, Action::Held | Action::Damned(_));
+        if led(a) || led(b) {
             return;
         }
         // Whoever is further left stays left. On equal positions facing decides.
@@ -734,13 +816,18 @@ impl World {
                 }
             }
             Phase::Judgment(winner) => {
+                if self.advance_damnation(winner, events) {
+                    return;
+                }
                 let loser = &mut self.state.fighters[1 - winner];
                 let struck = frame > 1
                     && (loser.combo_hits > 0 && loser.action != Action::Launched)
                     && matches!(loser.action, Action::Dead | Action::HitStun(_));
                 let standing = loser.action == Action::Dazed;
                 if struck || (frame >= JUDGMENT && standing) {
-                    loser.set(Action::Dead);
+                    if loser.action != Action::Dead {
+                        loser.set(Action::Dead);
+                    }
                     self.finish(Some(winner), events);
                 } else if frame >= 2 * JUDGMENT {
                     self.finish(Some(winner), events);

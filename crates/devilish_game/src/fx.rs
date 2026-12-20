@@ -1,0 +1,839 @@
+//! Effects: sparks, blood, smoke, weapon trails, projectiles and severed heads.
+//!
+//! All particles are kept on the CPU and drawn as two meshes, one that adds light and one that
+//! covers. A fight needs a few hundred at most, so this stays cheap and easy to follow.
+
+use std::collections::VecDeque;
+
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::visibility::NoFrustumCulling;
+use bevy::light::{NotShadowCaster, NotShadowReceiver};
+use bevy::mesh::{Indices, PrimitiveTopology};
+use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use devilish_sim::{Action, Event, Phase};
+
+use crate::bridge::{FightEvent, Match, to_scene};
+use crate::cli::{Gore, Options};
+use crate::model::{Body, Looks, Part, PartKind, current_scene, current_strike};
+
+/// Upper limit, old particles go first.
+const MAX_PARTICLES: usize = 2600;
+/// Positions remembered for a weapon trail.
+const TRAIL: usize = 14;
+
+/// How a particle is drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Layer {
+    /// Adds light: fire, sparks, magic.
+    #[default]
+    Glow,
+    /// Covers what is behind: blood, smoke, ash.
+    Matter,
+}
+
+/// One particle.
+#[derive(Clone, Debug)]
+#[allow(missing_docs)]
+pub struct Particle {
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub age: f32,
+    pub life: f32,
+    /// Size at the start and at the end.
+    pub size: (f32, f32),
+    /// Linear colour, may exceed 1 to glow.
+    pub color: [f32; 4],
+    pub gravity: f32,
+    /// Speed lost per second.
+    pub drag: f32,
+    /// Seconds of movement shown as a streak.
+    pub stretch: f32,
+    /// Strength of random swaying.
+    pub drift: f32,
+    pub layer: Layer,
+    /// Becomes a stain where it lands.
+    pub stains: bool,
+    /// Lies flat on the floor.
+    pub flat: bool,
+}
+
+impl Default for Particle {
+    fn default() -> Self {
+        Self {
+            position: Vec3::ZERO,
+            velocity: Vec3::ZERO,
+            age: 0.0,
+            life: 1.0,
+            size: (0.1, 0.0),
+            color: [1.0; 4],
+            gravity: 0.0,
+            drag: 0.0,
+            stretch: 0.0,
+            drift: 0.0,
+            layer: Layer::Glow,
+            stains: false,
+            flat: false,
+        }
+    }
+}
+
+/// All particles and their source of randomness.
+#[derive(Resource)]
+pub struct Particles {
+    list: VecDeque<Particle>,
+    seed: u32,
+}
+
+impl Default for Particles {
+    fn default() -> Self {
+        Self {
+            list: VecDeque::new(),
+            seed: 0x9E37_79B9,
+        }
+    }
+}
+
+impl Particles {
+    /// Adds a particle.
+    pub fn add(&mut self, particle: Particle) {
+        if self.list.len() >= MAX_PARTICLES {
+            self.list.pop_front();
+        }
+        self.list.push_back(particle);
+    }
+
+    /// Random number between `from` and `to`.
+    pub fn range(&mut self, from: f32, to: f32) -> f32 {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 17;
+        self.seed ^= self.seed << 5;
+        from + (to - from) * (self.seed as f32 / u32::MAX as f32)
+    }
+
+    /// True in `share` of all cases.
+    pub fn chance(&mut self, share: f32) -> bool {
+        self.range(0.0, 1.0) < share
+    }
+
+    /// Random point in a horizontal circle.
+    pub fn flat(&mut self, radius: f32) -> Vec3 {
+        let (angle, part) = (self.range(0.0, std::f32::consts::TAU), self.range(0.0, 1.0));
+        Vec3::new(angle.cos(), 0.0, angle.sin()) * radius * part.sqrt()
+    }
+
+    /// Random direction.
+    fn any(&mut self) -> Vec3 {
+        let up = self.range(-1.0, 1.0);
+        let angle = self.range(0.0, std::f32::consts::TAU);
+        let flat = (1.0 - up * up).sqrt();
+        Vec3::new(angle.cos() * flat, up, angle.sin() * flat)
+    }
+
+    fn sparks(&mut self, at: Vec3, along: Vec3, count: usize, speed: f32, color: [f32; 4]) {
+        for _ in 0..count {
+            let velocity = (self.any() + along * 0.8) * self.range(0.25, 1.0) * speed;
+            let life = self.range(0.16, 0.5);
+            let size = self.range(0.012, 0.03);
+            self.add(Particle {
+                position: at,
+                velocity,
+                life,
+                size: (size, size * 0.3),
+                color,
+                gravity: 7.0,
+                drag: 2.5,
+                stretch: 0.035,
+                ..default()
+            });
+        }
+    }
+
+    fn blood(&mut self, at: Vec3, along: Vec3, count: usize, speed: f32) {
+        for _ in 0..count * 2 {
+            let velocity = (self.any() * 0.6 + along) * self.range(0.1, 1.0) * speed;
+            let size = self.range(0.003, 0.014);
+            self.add(Particle {
+                position: at + velocity * 0.01,
+                velocity,
+                life: 2.5,
+                size: (size, size),
+                color: [0.16, 0.004, 0.006, 0.96],
+                gravity: 9.8,
+                drag: 0.6,
+                stretch: 0.012,
+                layer: Layer::Matter,
+                stains: true,
+                ..default()
+            });
+        }
+        for _ in 0..count / 8 {
+            let velocity = (self.any() * 0.5 + along) * speed * 0.25;
+            self.add(Particle {
+                position: at,
+                velocity,
+                life: 0.35,
+                size: (0.1, 0.42),
+                color: [0.12, 0.004, 0.006, 0.45],
+                drag: 3.0,
+                layer: Layer::Matter,
+                ..default()
+            });
+        }
+    }
+
+    fn flash(&mut self, at: Vec3, size: f32, color: [f32; 4]) {
+        self.add(Particle {
+            position: at,
+            life: 0.11,
+            size: (size, size * 1.9),
+            color,
+            ..default()
+        });
+    }
+
+    fn dust(&mut self, at: Vec3, count: usize, speed: f32) {
+        for _ in 0..count {
+            let away = self.flat(1.0);
+            let life = self.range(0.5, 1.1);
+            self.add(Particle {
+                position: at + away * 0.15 + Vec3::Y * 0.06,
+                velocity: away * speed + Vec3::Y * 0.35,
+                life,
+                size: (0.16, 0.62),
+                color: [0.10, 0.085, 0.085, 0.26],
+                drag: 3.2,
+                layer: Layer::Matter,
+                ..default()
+            });
+        }
+    }
+}
+
+/// Glow colour of a fighter's magic.
+fn magic(spectral: bool) -> [f32; 4] {
+    if spectral {
+        [0.5, 4.6, 3.4, 1.0]
+    } else {
+        [9.0, 4.4, 1.2, 1.0]
+    }
+}
+
+#[derive(Component)]
+struct Canvas(Layer);
+
+/// Short light of an impact.
+#[derive(Component)]
+struct ImpactLight(f32);
+
+#[derive(Component)]
+struct ProjectileLight;
+
+/// A severed head in flight.
+#[derive(Component)]
+struct FlyingHead {
+    velocity: Vec3,
+    spin: Vec3,
+}
+
+/// Recent positions of a weapon: tip and middle.
+#[derive(Resource, Default)]
+struct Trails([VecDeque<(Vec3, Vec3)>; 2]);
+
+/// Draws all effects.
+pub fn plugin(app: &mut App) {
+    app.init_resource::<Particles>()
+        .init_resource::<Trails>()
+        .add_systems(Startup, spawn)
+        .add_systems(
+            Update,
+            (react, projectiles, damnation, heads, fly, fade).chain(),
+        )
+        .add_systems(
+            PostUpdate,
+            (record_trails, draw)
+                .chain()
+                .after(TransformSystems::Propagate),
+        );
+}
+
+fn spawn(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    // Two round dots side by side: soft for light and smoke, hard for drops.
+    const SIDE: u32 = 64;
+    let mut pixels = Vec::new();
+    for y in 0..SIDE {
+        for x in 0..2 * SIDE {
+            let (x, hard) = (x % SIDE, x >= SIDE);
+            let at = |v: u32| (v as f32 + 0.5) / SIDE as f32 * 2.0 - 1.0;
+            let far = at(x).hypot(at(y)).min(1.0);
+            let alpha = if hard {
+                ((1.0 - far) * 5.0).min(1.0)
+            } else {
+                (1.0 - far * far).powi(2)
+            };
+            pixels.extend([255, 255, 255, (alpha * 255.0) as u8]);
+        }
+    }
+    let dot = images.add(Image::new(
+        Extent3d {
+            width: 2 * SIDE,
+            height: SIDE,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        pixels,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::RENDER_WORLD,
+    ));
+    for (layer, alpha_mode) in [
+        (Layer::Matter, AlphaMode::Blend),
+        (Layer::Glow, AlphaMode::Add),
+    ] {
+        commands.spawn((
+            Canvas(layer),
+            Mesh3d(meshes.add(Quads::default().mesh())),
+            MeshMaterial3d(materials.add(StandardMaterial {
+                base_color_texture: Some(dot.clone()),
+                unlit: true,
+                fog_enabled: false,
+                cull_mode: None,
+                alpha_mode,
+                ..default()
+            })),
+            NoFrustumCulling,
+            NotShadowCaster,
+            NotShadowReceiver,
+        ));
+    }
+    commands.spawn((
+        ImpactLight(0.0),
+        PointLight {
+            color: Color::srgb(1.0, 0.6, 0.3),
+            intensity: 0.0,
+            range: 7.0,
+            ..default()
+        },
+    ));
+}
+
+/// Turns events into particles.
+fn react(
+    mut events: MessageReader<FightEvent>,
+    fight: Res<Match>,
+    options: Res<Options>,
+    looks: Res<Looks>,
+    mut particles: ResMut<Particles>,
+    light: Single<(&mut ImpactLight, &mut Transform)>,
+) {
+    let (mut light, mut place) = light.into_inner();
+    let fighters = &fight.sim.state.fighters;
+    let mut glow = |at: Vec3, strength: f32| {
+        light.0 = strength;
+        place.translation = at + Vec3::Z * 0.7;
+    };
+    for FightEvent(event) in events.read() {
+        match *event {
+            Event::Hit {
+                attacker,
+                at,
+                heavy,
+                ..
+            } => {
+                let at = to_scene(at.0, at.1) + Vec3::Z * 0.2;
+                let along = Vec3::X * fighters[attacker].facing as f32;
+                let size = if heavy { 1.0 } else { 0.55 };
+                particles.flash(at, 0.24 * size, [4.0, 1.7, 0.6, 0.6]);
+                let count = (26.0 * size) as usize;
+                particles.sparks(at, along, count, 7.0 * size + 2.0, [16.0, 6.0, 1.5, 1.0]);
+                if options.gore == Gore::Full {
+                    particles.blood(at, along * 0.9 + Vec3::Y * 0.35, count, 4.6 * size + 0.8);
+                }
+                glow(at, size);
+            }
+            Event::Blocked { at, attacker } | Event::Armored { at, attacker } => {
+                let at = to_scene(at.0, at.1) + Vec3::Z * 0.2;
+                let along = Vec3::X * -fighters[attacker].facing as f32;
+                particles.flash(at, 0.3, [1.6, 2.2, 4.0, 0.8]);
+                particles.sparks(at, along, 16, 5.0, [4.0, 6.0, 12.0, 1.0]);
+                glow(at, 0.3);
+            }
+            Event::ProjectileClash { at } => {
+                let at = to_scene(at.0, at.1);
+                particles.flash(at, 1.1, [6.0, 4.0, 3.0, 1.0]);
+                particles.sparks(at, Vec3::ZERO, 50, 9.0, [12.0, 8.0, 5.0, 1.0]);
+                glow(at, 1.5);
+            }
+            Event::Crash { who } => particles.dust(fight.position(who, 1.0), 12, 2.2),
+            Event::Land { who } | Event::Jump { who } => {
+                particles.dust(fight.position(who, 1.0), 4, 1.2);
+            }
+            Event::Enhanced { who, .. } | Event::Breaker { who } => {
+                let at = fight.position(who, 1.0) + Vec3::Y;
+                let color = magic(looks.0[who].spectral);
+                particles.flash(at, 1.4, color.map(|c| c * 0.35));
+                for _ in 0..36 {
+                    let out = particles.any();
+                    particles.add(Particle {
+                        position: at + out * 0.3,
+                        velocity: out * 5.0,
+                        life: 0.4,
+                        size: (0.05, 0.0),
+                        color,
+                        drag: 4.0,
+                        stretch: 0.04,
+                        ..default()
+                    });
+                }
+                glow(at, 1.0);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn fade(
+    time: Res<Time>,
+    mut lights: Query<(&mut ImpactLight, &mut PointLight)>,
+    mut particles: ResMut<Particles>,
+) {
+    let delta = time.delta_secs();
+    for (mut impact, mut light) in &mut lights {
+        impact.0 = (impact.0 - delta * 6.0).max(0.0);
+        light.intensity = impact.0 * impact.0 * 170_000.0;
+    }
+    let now = time.elapsed_secs();
+    let floor = |p: Vec3| p.x.abs() < 11.0 && p.z > -9.0;
+    for (index, particle) in particles.list.iter_mut().enumerate() {
+        particle.age += delta;
+        if particle.flat {
+            continue;
+        }
+        particle.velocity.y -= particle.gravity * delta;
+        particle.velocity *= (1.0 - particle.drag * delta).max(0.0);
+        if particle.drift > 0.0 {
+            let phase = index as f32 * 1.7 + now * 2.0;
+            let sway = Vec3::new(phase.sin(), 0.2, (phase * 0.8).cos());
+            particle.velocity += sway * particle.drift * delta;
+        }
+        particle.position += particle.velocity * delta;
+        if particle.gravity > 0.0 && particle.position.y < 0.012 && floor(particle.position) {
+            if particle.stains {
+                let size = particle.size.0 * 5.0;
+                particle.position.y = 0.010 + (index % 16) as f32 * 0.0004;
+                *particle = Particle {
+                    position: particle.position,
+                    life: 22.0,
+                    size: (size, size * 1.25),
+                    color: [0.09, 0.002, 0.004, 0.9],
+                    layer: Layer::Matter,
+                    flat: true,
+                    ..default()
+                };
+            } else {
+                particle.velocity.y = particle.velocity.y.abs() * 0.35;
+                particle.position.y = 0.012;
+            }
+        }
+    }
+    particles.list.retain(|p| p.age < p.life);
+}
+
+/// Projectiles are made of light.
+fn projectiles(
+    mut commands: Commands,
+    time: Res<Time>,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    old: Query<Entity, With<ProjectileLight>>,
+    mut particles: ResMut<Particles>,
+) {
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
+    for projectile in &fight.sim.state.projectiles {
+        let spectral = looks.0[projectile.owner].spectral;
+        let color = magic(spectral);
+        let at = to_scene(projectile.x, projectile.y);
+        let size = fight
+            .sim
+            .projectile_def(projectile)
+            .map_or(0.4, |def| def.hit.area.3 as f32 / 1000.0);
+        commands.spawn((
+            ProjectileLight,
+            PointLight {
+                color: Color::linear_rgb(color[0] / 9.0, color[1] / 9.0, color[2] / 9.0),
+                intensity: 160_000.0,
+                range: 6.0,
+                ..default()
+            },
+            Transform::from_translation(at + Vec3::Z * 0.2),
+        ));
+        // The body is redrawn every frame.
+        let once = 0.0001;
+        let pulse = 1.0 + 0.12 * (time.elapsed_secs() * 40.0).sin();
+        for (scale, strength) in [(1.5, 0.28), (0.7, 0.8), (0.3, 2.0)] {
+            particles.add(Particle {
+                position: at,
+                life: once,
+                size: (size * scale * pulse, size * scale * pulse),
+                color: color.map(|c| c * strength),
+                ..default()
+            });
+        }
+        if !spectral {
+            // Rays of the star, turning.
+            for i in 0..4 {
+                let angle = time.elapsed_secs() * 5.0 + i as f32 * std::f32::consts::FRAC_PI_4;
+                let ray = Vec3::new(angle.cos(), angle.sin(), 0.0);
+                particles.add(Particle {
+                    position: at,
+                    velocity: ray * size * if i % 2 == 0 { 2.6 } else { 1.5 },
+                    life: once,
+                    size: (0.05, 0.05),
+                    color,
+                    stretch: 1.0,
+                    ..default()
+                });
+            }
+        }
+        for _ in 0..(time.delta_secs() * 160.0).ceil() as usize {
+            let off = particles.any() * size * 0.35;
+            let life = particles.range(0.2, 0.55);
+            particles.add(Particle {
+                position: at + off,
+                velocity: Vec3::new(-projectile.facing as f32 * 1.2, 0.3, 0.0) + off * 2.0,
+                life,
+                size: (size * 0.22, 0.0),
+                color: color.map(|c| c * 0.6),
+                drift: 2.0,
+                ..default()
+            });
+        }
+    }
+}
+
+/// Blood or fire at the end of a Damnation.
+fn damnation(
+    time: Res<Time>,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    options: Res<Options>,
+    parts: Query<(&Part, &GlobalTransform)>,
+    mut bodies: Query<(&Body, &mut Visibility)>,
+    mut particles: ResMut<Particles>,
+    mut before: Local<u16>,
+) {
+    let Some((winner, scene, frame)) = current_scene(&fight.sim, &looks) else {
+        if *before > 0 {
+            for (_, mut visibility) in &mut bodies {
+                *visibility = Visibility::Inherited;
+            }
+        }
+        *before = 0;
+        return;
+    };
+    let loser = 1 - winner;
+    let facing = fight.sim.state.fighters[winner].facing as f32;
+    let since = frame.saturating_sub(scene.sever);
+    let now = *before < scene.sever && frame >= scene.sever;
+    *before = frame;
+    if frame < scene.sever {
+        return;
+    }
+    let neck = parts
+        .iter()
+        .find(|(part, _)| part.who == loser && part.kind == PartKind::LooseHead)
+        .map_or(fight.position(loser, 1.0), |(_, place)| {
+            place.translation() - place.up() * 0.17
+        });
+    let along = Vec3::new(facing, 0.5, 0.0);
+    if now {
+        particles.flash(neck, 0.45, [4.0, 1.3, 0.4, 0.8]);
+        particles.sparks(neck, along, 60, 11.0, [18.0, 6.0, 1.4, 1.0]);
+        if options.gore == Gore::Full {
+            particles.blood(neck, along, 170, 7.5);
+        }
+    }
+    let seconds = f32::from(since) / 60.0;
+    match options.gore {
+        // The pulse weakens.
+        Gore::Full if seconds < 2.6 && fight.sim.state.phase != Phase::Intro => {
+            let pulse = (0.55 + 0.45 * (seconds * 11.0).sin()) * (1.0 - seconds / 2.6);
+            let count = (time.delta_secs() * 420.0 * pulse).round() as usize;
+            let up = Vec3::new(facing * 0.22, 1.0, 0.1);
+            particles.blood(neck, up, count, 3.6 * pulse + 0.4);
+        }
+        Gore::Off if seconds < 1.6 => {
+            let at = fight.position(loser, 1.0);
+            for _ in 0..(time.delta_secs() * 420.0).ceil() as usize {
+                let around = particles.flat(0.4);
+                let up = particles.range(0.0, 1.2);
+                particles.add(Particle {
+                    position: at + around + Vec3::Y * up,
+                    velocity: Vec3::Y * 1.4,
+                    life: 1.0,
+                    size: (0.085, 0.0),
+                    color: [3.2, 0.7, 0.1, 0.5],
+                    stretch: 0.06,
+                    drift: 3.0,
+                    ..default()
+                });
+            }
+            if seconds > 0.9 {
+                for (body, mut visibility) in &mut bodies {
+                    if body.who == loser {
+                        *visibility = Visibility::Hidden;
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Sends a copy of the severed head flying and cleans it up before the next match.
+fn heads(
+    mut commands: Commands,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    options: Res<Options>,
+    flying: Query<Entity, With<FlyingHead>>,
+    parts: Query<(Entity, &Part, &GlobalTransform)>,
+    children: Query<&Children>,
+    pieces: Query<(&Mesh3d, &MeshMaterial3d<StandardMaterial>)>,
+) {
+    let scene = current_scene(&fight.sim, &looks)
+        .filter(|(_, scene, frame)| options.gore == Gore::Full && *frame >= scene.sever);
+    let Some((winner, ..)) = scene else {
+        for entity in &flying {
+            commands.entity(entity).despawn();
+        }
+        return;
+    };
+    if !flying.is_empty() {
+        return;
+    }
+    for (entity, part, place) in &parts {
+        if part.who == winner || part.kind != PartKind::LooseHead {
+            continue;
+        }
+        let facing = fight.sim.state.fighters[winner].facing as f32;
+        commands
+            .spawn((
+                FlyingHead {
+                    velocity: Vec3::new(facing * 2.3, 3.4, 0.9),
+                    spin: Vec3::new(2.0, 4.0, -facing * 9.0),
+                },
+                place.compute_transform(),
+                Visibility::Visible,
+            ))
+            .with_children(|head| {
+                for piece in children.iter_descendants(entity).chain([entity]) {
+                    if let Ok((mesh, material)) = pieces.get(piece) {
+                        head.spawn((mesh.clone(), material.clone()));
+                    }
+                }
+            });
+    }
+}
+
+fn fly(
+    time: Res<Time>,
+    mut heads: Query<(&mut FlyingHead, &mut Transform)>,
+    mut particles: ResMut<Particles>,
+) {
+    const RADIUS: f32 = 0.13;
+    let delta = time.delta_secs();
+    for (mut head, mut transform) in &mut heads {
+        head.velocity.y -= 9.8 * delta;
+        transform.translation += head.velocity * delta;
+        let turn = Quat::from_scaled_axis(head.spin * delta);
+        transform.rotation = turn * transform.rotation;
+        if transform.translation.y < RADIUS {
+            transform.translation.y = RADIUS;
+            if head.velocity.y < -1.0 {
+                particles.blood(transform.translation, Vec3::Y * 0.5, 14, 1.8);
+            }
+            head.velocity.y *= -0.32;
+            // Rolls on and comes to rest.
+            let rub = (1.0 - 2.6 * delta).max(0.0);
+            head.velocity.x *= rub;
+            head.velocity.z *= rub;
+            head.spin = Vec3::new(head.velocity.z, 0.0, -head.velocity.x) / RADIUS;
+        } else if head.velocity.length() > 1.5 {
+            let back = -head.velocity * 0.12;
+            particles.blood(transform.translation, back, 2, 1.0);
+        }
+    }
+}
+
+/// Remembers where weapons were while they strike.
+fn record_trails(
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    parts: Query<(&Part, &GlobalTransform)>,
+    mut trails: ResMut<Trails>,
+) {
+    let sim = &fight.sim;
+    for (part, place) in &parts {
+        if part.kind != PartKind::Weapon {
+            continue;
+        }
+        let look = &looks.0[part.who];
+        let striking = match sim.state.fighters[part.who].action {
+            Action::Damning(_) => current_scene(sim, &looks)
+                .is_some_and(|(_, s, f)| (s.sever.saturating_sub(14)..s.sever + 12).contains(&f)),
+            _ => current_strike(sim, part.who, look)
+                .is_some_and(|strike| strike.weapon || (!look.spectral && strike.swings())),
+        };
+        let trail = &mut trails.0[part.who];
+        if striking {
+            let (_, length) = look.weapon;
+            let point = |share| place.transform_point(Vec3::Y * length * share);
+            trail.push_front((point(1.0), point(0.55)));
+            trail.truncate(TRAIL);
+        } else {
+            trail.pop_back();
+        }
+    }
+}
+
+#[derive(Default)]
+struct Quads {
+    positions: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
+    colors: Vec<[f32; 4]>,
+    indices: Vec<u32>,
+}
+
+impl Quads {
+    fn quad(&mut self, corners: [Vec3; 4], uvs: [[f32; 2]; 4], colors: [[f32; 4]; 4]) {
+        let first = self.positions.len() as u32;
+        self.positions.extend(corners.map(|c| c.to_array()));
+        self.uvs.extend(uvs);
+        self.colors.extend(colors);
+        self.indices
+            .extend([0, 1, 2, 0, 2, 3].map(|index| first + index));
+    }
+
+    fn mesh(mut self) -> Mesh {
+        if self.positions.is_empty() {
+            // An empty mesh cannot be drawn.
+            self.quad([Vec3::ZERO; 4], [[0.0; 2]; 4], [[0.0; 4]; 4]);
+        }
+        let normals = vec![[0.0, 1.0, 0.0]; self.positions.len()];
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)
+        .with_inserted_indices(Indices::U32(self.indices))
+    }
+}
+
+/// Builds both meshes anew.
+fn draw(
+    particles: Res<Particles>,
+    trails: Res<Trails>,
+    looks: Res<Looks>,
+    camera: Single<&GlobalTransform, With<Camera3d>>,
+    canvases: Query<(&Canvas, &Mesh3d)>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let eye = camera.translation();
+    let mut layers = [Quads::default(), Quads::default()];
+    // Corners of the soft and the hard dot.
+    let dots = [0.0, 0.5].map(|left| {
+        let right = left + 0.5;
+        [[left, 0.0], [right, 0.0], [right, 1.0], [left, 1.0]]
+    });
+    for particle in &particles.list {
+        let part = (particle.age / particle.life).clamp(0.0, 1.0);
+        let size = particle.size.0 + (particle.size.1 - particle.size.0) * part;
+        let mut color = particle.color;
+        // Stains stay until their last seconds.
+        color[3] *= if particle.flat {
+            ((1.0 - part) * 8.0).min(1.0)
+        } else {
+            1.0 - part * part
+        };
+        let view = (eye - particle.position).normalize_or(Vec3::Z);
+        let streak = particle.velocity * particle.stretch;
+        let (right, up) = if particle.flat {
+            (Vec3::X * size, Vec3::Z * size)
+        } else if streak.length() > size {
+            let side = streak.cross(view).normalize_or(Vec3::X) * size;
+            (side, streak)
+        } else {
+            (camera.right() * size, camera.up() * size)
+        };
+        let p = particle.position;
+        layers[usize::from(particle.layer == Layer::Glow)].quad(
+            [
+                p - right - up,
+                p + right - up,
+                p + right + up,
+                p - right + up,
+            ],
+            dots[usize::from(particle.stains || particle.flat)],
+            [color; 4],
+        );
+    }
+    for (trail, look) in trails.0.iter().zip(&looks.0) {
+        let color = magic(look.spectral);
+        let count = trail.len() as f32;
+        for (i, (new, old)) in trail.iter().zip(trail.iter().skip(1)).enumerate() {
+            let tone = |step: f32| {
+                let strength = (1.0 - step / count).powi(2) * 0.34;
+                [color[0], color[1], color[2], strength]
+            };
+            let (a, b) = (tone(i as f32), tone(i as f32 + 1.0));
+            // Bright in the middle of the dot, dark at its rim.
+            let uvs = [[0.25, 0.45], [0.25, 1.0], [0.25, 1.0], [0.25, 0.45]];
+            layers[1].quad([new.0, new.1, old.1, old.0], uvs, [a, a, b, b]);
+        }
+    }
+    let [matter, glow] = layers;
+    for (quads, layer) in [(matter, Layer::Matter), (glow, Layer::Glow)] {
+        let canvas = canvases.iter().find(|(canvas, _)| canvas.0 == layer);
+        if let Some((_, mesh)) = canvas {
+            // Replacing an asset that exists cannot fail.
+            let _ = meshes.insert(mesh.id(), quads.mesh());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_particles_make_room() {
+        let mut particles = Particles::default();
+        for i in 0..MAX_PARTICLES + 5 {
+            particles.add(Particle {
+                age: i as f32,
+                ..default()
+            });
+        }
+        assert_eq!(particles.list.len(), MAX_PARTICLES);
+        assert_eq!(particles.list[0].age, 5.0);
+    }
+
+    #[test]
+    fn random_numbers_stay_in_range() {
+        let mut particles = Particles::default();
+        for _ in 0..1000 {
+            assert!((2.0..=3.0).contains(&particles.range(2.0, 3.0)));
+            assert!((particles.any().length() - 1.0).abs() < 1e-3);
+        }
+    }
+}

@@ -1,17 +1,43 @@
-// How reaper looks: model and which clip shows which move. Times are seconds in the clip.
+// How the Reaper looks: model and which clip shows which move. Times are seconds in the clip.
 // The clip runs from `from` to `hit` during startup and from `hit` to `to` afterwards.
+// `reach` pulls a limb to a point on impact: metres forward and up.
 (
     model: "models/reaper.glb",
+    weapon: ("Scythe", 1.05),
+    // The scythe only exists while he needs it.
+    spectral: true,
+    intro: ("rise", 2.4, 5.4),
+    victory: ("taunt", 1.4, 4.6),
     strikes: {
-        "jab": (clip: "jab", from: 0.2, hit: 0.5, to: 1.2),
-        "slash": (clip: "slash", from: 0.15, hit: 0.57, to: 1.4),
-        "low_kick": (clip: "kick", from: 0.5, hit: 0.85, to: 1.6),
-        "high_kick": (clip: "kick", from: 0.45, hit: 1.0, to: 1.8),
+        "jab": (clip: "jab", from: 0.2, hit: 0.53, to: 1.2),
+        "hook": (clip: "hook", from: 0.05, hit: 0.3, to: 0.95),
+        "slash": (clip: "double_punch", from: 0.9, hit: 1.68, to: 2.9),
+        "boot": (clip: "front_kick", from: 0.2, hit: 0.66, to: 1.3),
+        "high_kick": (clip: "stomp_kick", from: 0.1, hit: 0.67, to: 1.35),
+        "hammer": (clip: "chop", from: 0.2, hit: 1.2, to: 2.7),
+        "uppercut": (clip: "uppercut", from: 0.1, hit: 0.6, to: 0.95),
+        "shin_kick": (clip: "front_kick", from: 0.3, hit: 0.66, to: 1.2, reach: (RightLeg, 1.0, 0.16)),
+        "sweep": (clip: "sweep", from: 0.75, hit: 1.36, to: 2.2, reach: (RightLeg, 1.1, 0.12)),
+        "knee": (clip: "knee", from: 0.35, hit: 0.93, to: 1.9),
+        "air_fists": (clip: "chop", from: 0.6, hit: 1.1, to: 1.7),
+        "cuff": (clip: "jump_punch", from: 0.4, hit: 0.7, to: 1.0),
+        "air_kick": (clip: "flying_kick", from: 0.25, hit: 0.56, to: 0.85),
+        "air_knee": (clip: "knee", from: 0.6, hit: 0.93, to: 1.3),
+        "grab": (clip: "shoulder_throw", from: 0.4, hit: 0.93, to: 1.4),
+        "throwing": (clip: "shoulder_throw", from: 0.93, hit: 2.7, to: 4.1),
+        "reap": (clip: "weapon_combo", from: 2.5, hit: 3.13, to: 4.4, weapon: true),
+        "throwing_reap": (clip: "reaping_swing", from: 2.6, hit: 4.1, to: 5.3, weapon: true),
+        "soul_hook": (clip: "thrust", from: 0.95, hit: 1.53, to: 2.8, weapon: true),
+        "hourglass": (clip: "push_cast", from: 0.3, hit: 1.4, to: 3.1),
+        "wrath": (clip: "reaping_swing", from: 1.7, hit: 2.6, more: [4.1], to: 5.5, weapon: true),
     },
     // Moves that are not listed use the slash.
     moves: {
-        "lp": "jab", "clp": "jab", "jlp": "jab", "throw": "jab",
-        "lk": "low_kick", "clk": "low_kick", "jlk": "low_kick", "sweep": "low_kick",
-        "hk": "high_kick", "chk": "high_kick", "jk": "high_kick",
+        "lp": "jab", "lp2": "hook",
+        "lk": "boot", "hk": "high_kick", "overhead": "hammer",
+        "clp": "jab", "uppercut": "uppercut", "clk": "shin_kick", "sweep": "sweep", "chk": "knee",
+        "jp": "air_fists", "jlp": "cuff", "jk": "air_kick", "jlk": "air_knee",
+        "throw": "grab",
+        "reap": "reap", "soul_hook": "soul_hook", "hourglass": "hourglass", "wrath": "wrath",
     },
 )

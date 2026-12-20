@@ -17,7 +17,29 @@ pub fn plugin(app: &mut App) {
         .is_some_and(|options| options.boxes);
     app.insert_resource(ShowBoxes(show))
         .add_systems(Startup, always_in_front)
+        .add_systems(
+            Update,
+            frame_rate.run_if(|options: Res<Options>| options.fps),
+        )
         .add_systems(Update, (toggle, draw.run_if(|show: Res<ShowBoxes>| show.0)));
+}
+
+/// Reports average and worst frame every two seconds.
+fn frame_rate(time: Res<Time<Real>>, window: Single<&Window>, mut frames: Local<Vec<f32>>) {
+    frames.push(time.delta_secs());
+    let sum: f32 = frames.iter().sum();
+    if sum >= 2.0 {
+        frames.sort_by(f32::total_cmp);
+        let slow = frames[frames.len() * 99 / 100];
+        info!(
+            "{:.0} fps, 99% of frames under {:.1} ms, {}x{}",
+            frames.len() as f32 / sum,
+            slow * 1000.0,
+            window.physical_width(),
+            window.physical_height()
+        );
+        frames.clear();
+    }
 }
 
 fn always_in_front(mut config: ResMut<GizmoConfigStore>) {

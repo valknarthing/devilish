@@ -21,7 +21,7 @@ jobs:
         include:
           - name: linux
             target: x86_64-unknown-linux-gnu
-            packages: pkg-config libudev-dev libwayland-dev libxkbcommon-dev
+            packages: pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
             program: devilish
           - name: windows
             target: x86_64-pc-windows-gnu

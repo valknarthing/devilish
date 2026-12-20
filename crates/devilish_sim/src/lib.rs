@@ -26,7 +26,7 @@ pub mod rng;
 pub mod world;
 
 pub use collision::Rect;
-pub use data::{FighterDef, HitDef, Level, MoveDef, Stance};
+pub use data::{DamnationDef, FighterDef, HitDef, Level, MoveDef, Stance};
 pub use fighter::{Action, Fighter};
 pub use input::{Button, InputFrame};
 pub use replay::Replay;

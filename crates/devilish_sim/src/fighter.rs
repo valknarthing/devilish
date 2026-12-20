@@ -78,6 +78,10 @@ pub enum Action {
     Dead,
     /// Won the round.
     Victory,
+    /// Performing the Damnation with this index.
+    Damning(usize),
+    /// Suffering the opponent's Damnation with this index, and what is left afterwards.
+    Damned(usize),
 }
 
 /// State of one fighter.
@@ -200,6 +204,8 @@ impl Fighter {
             | Action::Tech
             | Action::Breaker
             | Action::Dead
+            | Action::Damning(_)
+            | Action::Damned(_)
             | Action::Victory => true,
             Action::Attack(i) => def.moves[i]
                 .invincible

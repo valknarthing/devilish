@@ -1,0 +1,246 @@
+//! Sounds and music. Everything is triggered by simulation events or by the frame of a move.
+//!
+//! Sounds are files in `assets/audio`, made by `tools/build_audio.py`. Replace a file to replace a
+//! sound.
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use bevy::prelude::*;
+use bevy_kira_audio::prelude::*;
+use devilish_sim::{Action, Event, Phase};
+
+use crate::bridge::{FightEvent, Match, Pause};
+use crate::cli::{Gore, Options};
+use crate::loading::Ready;
+use crate::model::{Looks, current_strike};
+
+/// Channel of the music.
+#[derive(Resource)]
+struct Music;
+
+/// Loudness in decibels.
+const MUSIC: f32 = -15.0;
+const EFFECTS: f32 = -7.0;
+/// A swing is heard this many frames before it can connect.
+const LEAD: u16 = 6;
+
+/// Sounds with several versions, so that repetition is less obvious.
+const VARIANTS: [(&str, usize); 5] = [
+    ("hit_light", 3),
+    ("hit_heavy", 3),
+    ("swing", 3),
+    ("blade", 3),
+    ("block", 2),
+];
+const SINGLES: [&str; 15] = [
+    "crash",
+    "step",
+    "grab",
+    "holy",
+    "soul",
+    "burst",
+    "choke",
+    "sever",
+    "drip",
+    "round",
+    "fight",
+    "victory",
+    "damnation",
+    "music_fight",
+    "music_judgment",
+];
+
+#[derive(Resource)]
+struct Sounds {
+    files: HashMap<&'static str, Vec<Handle<AudioSource>>>,
+    next: usize,
+}
+
+impl Sounds {
+    fn pick(&mut self, name: &str) -> Option<Handle<AudioSource>> {
+        self.next = self.next.wrapping_add(1);
+        let versions = self.files.get(name)?;
+        versions.get(self.next % versions.len()).cloned()
+    }
+}
+
+/// Plays sounds, unless the program only takes a picture.
+pub fn plugin(app: &mut App) {
+    app.add_plugins(AudioPlugin)
+        .add_audio_channel::<Music>()
+        .add_systems(Startup, load)
+        .add_systems(
+            Update,
+            (effects, movement, music)
+                .run_if(|options: Res<Options>| !options.mute && options.screenshot_at.is_none()),
+        );
+}
+
+fn load(mut commands: Commands, assets: Res<AssetServer>) {
+    let file = |name: String| assets.load(format!("audio/{name}.ogg"));
+    let mut files: HashMap<_, Vec<_>> = VARIANTS
+        .iter()
+        .map(|&(name, count)| {
+            let versions = (0..count).map(|i| file(format!("{name}_{i}")));
+            (name, versions.collect())
+        })
+        .collect();
+    files.extend(SINGLES.map(|name| (name, vec![file(name.into())])));
+    commands.insert_resource(Sounds { files, next: 0 });
+}
+
+/// Plays a sound at a place between left (-1) and right (1).
+fn play(audio: &Audio, sounds: &mut Sounds, name: &str, volume: f32, side: f32) {
+    let Some(sound) = sounds.pick(name) else {
+        return;
+    };
+    // Small differences in pitch.
+    let rate = 0.95 + 0.02 * (sounds.next * 7 % 6) as f64;
+    audio
+        .play(sound)
+        .with_volume(EFFECTS + volume)
+        .with_panning(side * 0.6)
+        .with_playback_rate(rate);
+}
+
+fn effects(
+    mut events: MessageReader<FightEvent>,
+    audio: Res<Audio>,
+    mut sounds: ResMut<Sounds>,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    options: Res<Options>,
+    camera: Single<&Transform, With<Camera3d>>,
+) {
+    let centre = camera.translation.x;
+    let side = |x: i32| ((x as f32 / 1000.0 - centre) / 4.0).clamp(-1.0, 1.0);
+    let of = |who: usize| side(fight.sim.state.fighters[who].x);
+    let mut say = |name: &str, volume: f32, side: f32| {
+        play(&audio, &mut sounds, name, volume, side);
+    };
+    for FightEvent(event) in events.read() {
+        match *event {
+            Event::RoundStart { .. } => say("round", -3.0, 0.0),
+            Event::Fight => say("fight", -5.0, 0.0),
+            Event::RoundEnd { .. } => say("burst", 2.0, 0.0),
+            Event::Hit { at, heavy, .. } if heavy => say("hit_heavy", 3.0, side(at.0)),
+            Event::Hit { at, .. } => say("hit_light", 0.0, side(at.0)),
+            Event::Blocked { at, .. } | Event::Armored { at, .. } => {
+                say("block", -3.0, side(at.0));
+            }
+            Event::Crash { who } => say("crash", 1.0, of(who)),
+            Event::Jump { who } | Event::Land { who } => say("step", 0.0, of(who)),
+            Event::ThrowStart { attacker } => say("grab", 0.0, of(attacker)),
+            Event::ThrowTech => say("block", -4.0, of(0)),
+            Event::Breaker { who } | Event::Enhanced { who, .. } => say("burst", -1.0, of(who)),
+            Event::ProjectileSpawn { owner } => {
+                let name = if looks.0[owner].spectral {
+                    "soul"
+                } else {
+                    "holy"
+                };
+                say(name, -2.0, of(owner));
+            }
+            Event::ProjectileClash { at } => say("burst", 0.0, side(at.0)),
+            Event::DamnationBeat { beat, .. } => match beat {
+                0 => say("choke", 2.0, 0.0),
+                2 if options.gore == Gore::Full => {
+                    say("sever", 6.0, 0.0);
+                    say("drip", -4.0, 0.0);
+                }
+                2 => say("burst", 5.0, 0.0),
+                _ => say("crash", 0.0, 0.0),
+            },
+            Event::MatchEnd { winner: Some(who) } => {
+                let damned = matches!(fight.sim.state.fighters[1 - who].action, Action::Damned(_));
+                say(if damned { "damnation" } else { "victory" }, -2.0, 0.0);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Swings and steps follow the frames of the running action.
+fn movement(
+    audio: Res<Audio>,
+    mut sounds: ResMut<Sounds>,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    mut before: Local<[(u16, i32); 2]>,
+) {
+    for who in 0..2 {
+        let fighter = &fight.sim.state.fighters[who];
+        let (last_frame, last_step) = before[who];
+        // Half a stride.
+        let step = fighter.x.div_euclid(720);
+        before[who] = (fighter.frame, step);
+        let walking = matches!(fighter.action, Action::Walk(_) | Action::Dash(_));
+        if walking && step != last_step {
+            play(&audio, &mut sounds, "step", -9.0, 0.0);
+        }
+        let Action::Attack(index) = fighter.action else {
+            continue;
+        };
+        for hit in &fight.sim.defs[who].moves[index].hits {
+            let cue = hit.from.saturating_sub(LEAD).max(1);
+            if fighter.frame >= cue && (last_frame < cue || last_frame > fighter.frame) {
+                let look = &looks.0[who];
+                let armed = current_strike(&fight.sim, who, look)
+                    .is_some_and(|strike| strike.weapon || (!look.spectral && strike.swings()));
+                let name = if armed { "blade" } else { "swing" };
+                play(&audio, &mut sounds, name, -6.0, 0.0);
+            }
+        }
+    }
+}
+
+/// Drums during the fight, a procession once the match is decided.
+fn music(
+    channel: Res<AudioChannel<Music>>,
+    sounds: Res<Sounds>,
+    fight: Res<Match>,
+    ready: Res<Ready>,
+    pause: Res<Pause>,
+    mut playing: Local<Option<&'static str>>,
+    mut quiet: Local<bool>,
+) {
+    if !ready.0 {
+        return;
+    }
+    let track = match fight.sim.state.phase {
+        Phase::Judgment(_) | Phase::MatchOver(_) => "music_judgment",
+        _ => "music_fight",
+    };
+    let fade = |time| AudioTween::linear(Duration::from_millis(time));
+    if *playing != Some(track) {
+        *playing = Some(track);
+        channel.stop().fade_out(fade(500));
+        channel
+            .play(sounds.files[track][0].clone())
+            .looped()
+            .with_volume(MUSIC)
+            .fade_in(fade(400));
+    }
+    if pause.0 != *quiet {
+        *quiet = pause.0;
+        let volume = if pause.0 { -12.0 } else { 0.0 };
+        channel.set_volume(volume).fade_in(fade(250));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_sound_exists() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/audio");
+        let variants = VARIANTS
+            .iter()
+            .flat_map(|(name, count)| (0..*count).map(move |i| format!("{name}_{i}")));
+        for name in variants.chain(SINGLES.map(String::from)) {
+            assert!(folder.join(format!("{name}.ogg")).exists(), "{name}");
+        }
+    }
+}

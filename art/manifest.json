@@ -99,7 +99,116 @@
    "file": "raw/lucifer/clips.glb",
    "date": "2026-12-20",
    "sha256": "f8fe6bd09eb809ad3b97cecdd73eaf68d1c286b31bd317074da2064266c80722"
+  },
+  {
+   "task": "01a29413-f5fc-7779-b857-342485780423",
+   "tool": "animate",
+   "model": "actions 689, 688, 466, 258, 193, 194, 209, 217",
+   "credits": 24,
+   "file": "raw/lucifer/clips_1.glb",
+   "date": "2026-12-20",
+   "sha256": "f9edd17a227aefa959e80fc4335be5e89972b5692c96fd579cfda32dd1a0868a"
+  },
+  {
+   "task": "01a29413-f8a8-702b-b9c3-c3550db849ef",
+   "tool": "animate",
+   "model": "actions 211, 422, 4, 421, 171, 186, 189, 8",
+   "credits": 24,
+   "file": "raw/lucifer/clips_2.glb",
+   "date": "2026-12-20",
+   "sha256": "418da83758eea4f6952aad2275c6db8f2cad6cb457dde3b081ded12e48a23bf4"
+  },
+  {
+   "task": "01a29413-faf7-759c-8c80-e71bb354bfb9",
+   "tool": "animate",
+   "model": "actions 412, 88, 172, 221, 212, 457, 136, 127",
+   "credits": 24,
+   "file": "raw/lucifer/clips_3.glb",
+   "date": "2026-12-20",
+   "sha256": "dd177409623f35cec9c54a3de3596f5355aa52fc97bf67729c6670adbf773064"
+  },
+  {
+   "task": "01a29413-fd3e-74da-a252-f3320f9e761a",
+   "tool": "animate",
+   "model": "actions 105, 128, 240, 238, 218, 460, 125, 242",
+   "credits": 24,
+   "file": "raw/lucifer/clips_4.glb",
+   "date": "2026-12-20",
+   "sha256": "15234065758eefeffaf9b541c968cf9d071f21fbb67e6391355ac7f8567d49e6"
+  },
+  {
+   "task": "01a29413-ff1f-7196-926a-9edaac9076b1",
+   "tool": "animate",
+   "model": "actions 99, 102, 237, 239, 389, 132, 85, 214, 206, 241",
+   "credits": 30,
+   "file": "raw/reaper/clips.glb",
+   "date": "2026-12-20",
+   "sha256": "3af1378f53254354800d698e43cd859174082a47c8e98cf4f0ed2a40c99607a7"
+  },
+  {
+   "task": "01a29414-01f2-7711-b6d6-6670af93d8dc",
+   "tool": "text_to_motion",
+   "model": "swift, 5 s",
+   "credits": 3,
+   "file": "raw/motions/damnation_lift_attacker.bvh",
+   "date": "2026-12-20",
+   "sha256": "db8cc89a6c098ebea14ae70395992cb7d87fe5ac7211d34bdf6f0be6361a0ab0"
+  },
+  {
+   "task": "01a29414-0777-7637-8302-efce13b4dee1",
+   "tool": "text_to_motion",
+   "model": "swift, 5 s",
+   "credits": 3,
+   "file": "raw/motions/damnation_lift_victim.bvh",
+   "date": "2026-12-20",
+   "note": "unusable: falls over",
+   "sha256": "82ed4efcd35f169bd3f8be5babfde6f67321876c7036fbde05717ed05adb49f5"
+  },
+  {
+   "task": "01a29415-9360-770b-b69d-3ec3b2d1cce6",
+   "tool": "animate",
+   "model": "motion 01a29414-01f2",
+   "credits": 3,
+   "file": "raw/lucifer/lift.glb",
+   "date": "2026-12-20",
+   "sha256": "c95b0a8f673c0df2f1bd18f304adf4b47e5ea80fa692d7bc0068cdd96b4bb3c4"
+  },
+  {
+   "task": "01a29414-0cc2-770e-b282-9cb271fac34b",
+   "tool": "text_to_image",
+   "model": "nano-banana-2",
+   "credits": 6,
+   "file": "edits/reaper/scythe.png",
+   "date": "2026-12-20",
+   "sha256": "ebd5f0d65c14711b427204965c0976b5d8cee4a39fa4488235b21b05b4ff99af"
+  },
+  {
+   "task": "01a29415-9605-71d0-8290-66bfffc85f0c",
+   "tool": "image_to_3d",
+   "model": "meshy-t2.5 + meshy-7 pbr, 5000 tris",
+   "credits": 15,
+   "file": "raw/reaper/scythe.glb",
+   "date": "2026-12-20",
+   "sha256": "96ea1058cf3d972ccb288fcfb2914ef58222f5d4c823e9fd4fc040f56be61870"
+  },
+  {
+   "task": "01a29414-27ad-72c6-9b2d-53809913908e",
+   "tool": "text_to_3d",
+   "model": "meshy-t2.5, 20000 tris",
+   "credits": 5,
+   "file": "raw/arenas/angel.glb",
+   "date": "2026-12-20",
+   "sha256": "a048bdea33d9d7c8c7494f52af48deec484027ce126a4da698034158ac3e5c44"
+  },
+  {
+   "task": "01a29417-a17e-71e4-a2f6-2265f4341267",
+   "tool": "text_to_3d_refine",
+   "model": "meshy-7 pbr",
+   "credits": 10,
+   "file": "raw/arenas/angel.glb",
+   "date": "2026-12-20",
+   "sha256": "a048bdea33d9d7c8c7494f52af48deec484027ce126a4da698034158ac3e5c44"
   }
  ],
- "spent": 124
+ "spent": 295
 }

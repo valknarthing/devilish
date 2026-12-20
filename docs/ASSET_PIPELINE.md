@@ -1,7 +1,7 @@
 # Asset pipeline
 
 How a character sheet becomes a fighter. Needs `ffmpeg`, Python with `numpy`, and the Meshy MCP
-for the generating steps. Blender is not needed.
+for the generating steps. Only arenas need Blender.
 
 | Step | Tool | Result |
 |---|---|---|
@@ -22,6 +22,20 @@ python3 tools/build_fighter.py art/fighters/lucifer.json assets/models/lucifer.g
 cargo run --example view -- assets/models/lucifer.glb out.png             # four sides
 cargo run --example view -- assets/models/lucifer.glb out.png 4 0.2,0.4   # fifth clip at 20% and 40%
 ```
+
+`art/fighters/clips.json` lists the clips all fighters share: file, index and the rig they were made
+for. The build also cuts the head off and caps the wound. The result holds the parts `Head_on`,
+`Stump` and `Head_loose`, and the game shows what is needed.
+
+## Arena, interface, sound
+
+| Result | Command | Needs |
+|---|---|---|
+| `assets/arenas/firmament.glb` | `blender -b --factory-startup -P tools/blender/firmament.py -- assets/arenas/firmament.glb` | Blender 5.3 |
+| `assets/ui/*.png` | `python3 tools/build_ui.py` | `rsvg-convert` |
+| `assets/audio/*.ogg` | `python3 tools/build_audio.py FluidR3_GM.sf2` | `fluidsynth`, `ffmpeg` |
+
+Portraits are cropped pictures of the model viewer: `VIEW_PORTRAIT=28 VIEW_FOCUS=0,1.72,0.62`.
 
 ## Findings
 

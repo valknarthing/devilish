@@ -30,8 +30,15 @@ Three segments, filled by dealing, taking and blocking damage. It carries over b
 
 ## Judgment
 
-The loser of the match gets up once more and sways for 8 seconds. Any hit ends it. Damnations, the
-proper way to do this, follow in a later version.
+The loser of the match gets up once more and sways for 8 seconds. Any hit ends it. A **Damnation**
+ends it properly: stand at the right distance and enter its command.
+
+| Fighter | Damnation | Command | Distance |
+|---|---|---|---|
+| Lucifer | Bow | Down, Down + Heavy punch | close, 0.5 to 1.7 m |
+
+`--gore` sets what is shown: `full`, `reduced` (little blood, nothing is severed) or `off` (no blood,
+the loser burns away).
 
 ## Specials so far
 
