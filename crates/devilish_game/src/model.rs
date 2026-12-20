@@ -10,6 +10,8 @@ use bevy::prelude::*;
 use devilish_sim::{Action, FighterDef, MoveDef, Phase, World as Sim};
 use serde::Deserialize;
 
+use devilish_sim::fighter::RISE_TIME;
+
 use crate::bridge::{Match, to_scene};
 use crate::cli::{Gore, Options};
 
@@ -269,6 +271,14 @@ pub fn current_scene<'a>(sim: &Sim, looks: &'a Looks) -> Option<(usize, &'a Scen
 #[derive(Resource)]
 pub struct Looks(pub [Look; 2]);
 
+impl Looks {
+    /// Reads the looks of both fighters.
+    pub fn load(assets: &Path, defs: &[std::sync::Arc<FighterDef>; 2]) -> Result<Self, String> {
+        let [a, b] = defs.each_ref().map(|def| Look::load(assets, def));
+        Ok(Self([a?, b?]))
+    }
+}
+
 /// Root of a fighter model. Its origin is between the feet.
 #[derive(Component)]
 pub struct Body {
@@ -343,29 +353,34 @@ struct Pose<'a> {
 
 /// Shows the fighters of the running match.
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, spawn)
-        .add_systems(PreUpdate, add_mipmaps)
-        .add_systems(
-            Update,
-            (
-                bind,
-                place,
-                animate,
-                flash,
-                move_wings,
-                move_tail,
-                show_parts,
-                throw_weapon,
-                vanish,
-            )
-                .chain(),
+    app.add_systems(
+        PreUpdate,
+        spawn
+            .after(crate::bridge::begin)
+            .run_if(resource_exists_and_changed::<Looks>),
+    )
+    .add_systems(PreUpdate, add_mipmaps)
+    .add_systems(
+        Update,
+        (
+            bind,
+            place,
+            animate,
+            flash,
+            move_wings,
+            move_tail,
+            show_parts,
+            throw_weapon,
+            vanish,
         )
-        .add_systems(
-            PostUpdate,
-            place_limbs
-                .after(AnimationSystems)
-                .before(TransformSystems::Propagate),
-        );
+            .chain(),
+    )
+    .add_systems(
+        PostUpdate,
+        place_limbs
+            .after(AnimationSystems)
+            .before(TransformSystems::Propagate),
+    );
 }
 
 fn spawn(mut commands: Commands, assets: Res<AssetServer>, looks: Res<Looks>) {
@@ -629,6 +644,10 @@ fn pose<'a>(sim: &Sim, who: usize, looks: &'a Looks, clock: f32) -> Pose<'a> {
             ..at("block", ramp(1.2, 2.2, frame / f32::from(time.max(1))))
         },
         Action::Breaker => at("taunt", ramp(2.2, 3.0, frame / 24.0)),
+        Action::Rise => {
+            let (clip, from, to) = &look.intro;
+            at(clip, ramp(*from, *to, frame / f32::from(RISE_TIME)))
+        }
         Action::Attack(i) => {
             let mv = &def.moves[i];
             let strike = look.strike(mv.clip.as_deref().unwrap_or(&mv.id));
@@ -979,6 +998,7 @@ fn move_wings(fight: Res<Match>, time: Res<Time>, mut wings: Query<(&mut Wing, &
             | Action::Launched
             | Action::Victory
             | Action::Breaker
+            | Action::Rise
             | Action::Damning(_) => 1.0,
             Action::Attack(_) | Action::Throwing(_) | Action::Dash(_) => 0.55,
             Action::HitStun(_) | Action::Dazed => 0.35,

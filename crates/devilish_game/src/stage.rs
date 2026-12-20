@@ -8,6 +8,7 @@ use devilish_sim::{Event, Phase};
 
 use crate::bridge::{FightEvent, Match};
 use crate::cli::Options;
+use crate::flow::Flow;
 use crate::model::{Body, Looks, Shot, current_scene};
 
 /// Colours of the visual identity.
@@ -105,6 +106,7 @@ fn react(
             }
             Event::DamnationBeat { .. } => shake.0 = shake.0.max(0.07),
             Event::Crash { .. } => shake.0 = shake.0.max(0.05),
+            Event::Rise { .. } => shake.0 = shake.0.max(0.22),
             _ => {}
         }
     }
@@ -116,6 +118,7 @@ fn follow(
     fixed: Res<Time<Fixed>>,
     time: Res<Time>,
     looks: Res<Looks>,
+    flow: Res<Flow>,
     mut shake: ResMut<Shake>,
     camera: Single<(&mut Transform, &Projection), With<Camera3d>>,
     mut smooth: Local<Option<Vec3>>,
@@ -138,6 +141,14 @@ fn follow(
         let (eye, focus) = (place(eye), place(focus));
         *transform = Transform::from_translation(focus + (eye - focus) * back + wobble)
             .looking_at(focus, Vec3::Y);
+        *smooth = None;
+        return;
+    }
+    if flow.in_menus() {
+        // A slow walk around both fighters.
+        let t = time.elapsed_secs() * 0.12;
+        let eye = Vec3::new(t.sin() * 2.6, 1.15 + 0.35 * (t * 0.7).sin(), 6.4);
+        *transform = Transform::from_translation(eye).looking_at(Vec3::new(0.0, 1.5, 0.0), Vec3::Y);
         *smooth = None;
         return;
     }

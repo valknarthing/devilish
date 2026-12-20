@@ -7,9 +7,10 @@ use bevy::prelude::*;
 use bevy::text::FontSize;
 use bevy::ui::UiScale;
 use devilish_sim::data::SEGMENT;
-use devilish_sim::{Event, FPS, Phase};
+use devilish_sim::{Action, Event, FPS, Phase};
 
-use crate::bridge::{FightEvent, Match, Pause};
+use crate::bridge::{FightEvent, Match};
+use crate::flow::Flow;
 use crate::model::{Looks, current_scene};
 use crate::stage::palette;
 
@@ -57,15 +58,34 @@ struct Banner {
 #[derive(Component)]
 struct Remark(usize, f32);
 
+/// The two typefaces of the game.
 #[derive(Resource)]
-struct Fonts {
-    display: Handle<Font>,
-    plain: Handle<Font>,
+pub struct Fonts {
+    /// Blackletter for names and headings.
+    pub display: Handle<Font>,
+    /// Everything that has to be read quickly.
+    pub plain: Handle<Font>,
+}
+
+impl FromWorld for Fonts {
+    fn from_world(world: &mut World) -> Self {
+        let assets = world.resource::<AssetServer>();
+        Self {
+            display: assets.load("fonts/PirataOne-Regular.ttf"),
+            plain: assets.load("fonts/BarlowCondensed-SemiBold.ttf"),
+        }
+    }
 }
 
 /// Draws the display.
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, spawn).add_systems(
+    app.init_resource::<Fonts>().add_systems(
+        PreUpdate,
+        spawn
+            .after(crate::bridge::begin)
+            .run_if(resource_exists_and_changed::<Looks>),
+    );
+    app.add_systems(
         Update,
         (
             scale,
@@ -113,11 +133,16 @@ fn area(left: f32, top: f32, width: f32, height: f32) -> Node {
     }
 }
 
-fn spawn(mut commands: Commands, assets: Res<AssetServer>, fight: Res<Match>) {
-    let fonts = Fonts {
-        display: assets.load("fonts/PirataOne-Regular.ttf"),
-        plain: assets.load("fonts/BarlowCondensed-SemiBold.ttf"),
-    };
+fn spawn(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    fonts: Res<Fonts>,
+    fight: Res<Match>,
+    old: Query<Entity, Or<(With<Panel>, With<Banner>)>>,
+) {
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
     let image = |name: &str, flip: bool| ImageNode {
         image: assets.load(format!("ui/{name}.png")),
         flip_x: flip,
@@ -277,7 +302,6 @@ fn spawn(mut commands: Commands, assets: Res<AssetServer>, fight: Res<Match>) {
             banner.spawn((Label::Title, text(&fonts.display, 122.0, palette::BONE)));
             banner.spawn((Label::Subtitle, text(&fonts.plain, 40.0, palette::GOLD)));
         });
-    commands.insert_resource(fonts);
 }
 
 fn update_bars(
@@ -344,12 +368,12 @@ fn update_seals(
 }
 
 /// Title and subtitle for the current moment.
-fn announcement(fight: &Match, paused: bool) -> (String, String) {
+fn announcement(fight: &Match, hidden: bool) -> (String, String) {
     let state = &fight.sim.state;
     let name = |who: usize| fight.sim.defs[who].name.clone();
     let line = |title: &str, subtitle: &str| (title.to_string(), subtitle.to_string());
-    if paused {
-        return line("Paused", "");
+    if hidden {
+        return line("", "");
     }
     match state.phase {
         Phase::Intro if state.phase_frame < 18 => line("", ""),
@@ -362,6 +386,10 @@ fn announcement(fight: &Match, paused: bool) -> (String, String) {
             )
         }
         Phase::Fight if state.phase_frame < 42 => line("Fight", ""),
+        // The boss rises again in the middle of a round.
+        Phase::Fight if state.fighters[1].action == Action::Rise => {
+            line("The ninth circle opens", "")
+        }
         Phase::RoundOver(None) | Phase::MatchOver(None) => line("Draw", ""),
         Phase::RoundOver(Some(who)) => {
             let perfect = state.fighters[who].health == fight.sim.defs[who].health;
@@ -384,22 +412,27 @@ fn announcement(fight: &Match, paused: bool) -> (String, String) {
 
 fn update_labels(
     fight: Res<Match>,
-    pause: Res<Pause>,
+    flow: Res<Flow>,
     mut banner: Single<(&mut Banner, &mut Visibility)>,
     mut labels: Query<(&Label, &mut Text, &mut TextColor)>,
 ) {
     let state = &fight.sim.state;
-    let (title, subtitle) = announcement(&fight, pause.0);
+    let (title, subtitle) = announcement(&fight, !flow.fighting());
     for (label, mut text, mut color) in &mut labels {
         let value = match *label {
             Label::Clock => {
                 let seconds = state.clock.div_ceil(FPS);
-                color.0 = if seconds <= 10 {
+                let timed = fight.sim.rules.round_seconds > 0;
+                color.0 = if timed && seconds <= 10 {
                     palette::EMBER
                 } else {
                     palette::BONE
                 };
-                seconds.to_string()
+                if timed {
+                    seconds.to_string()
+                } else {
+                    "–".into()
+                }
             }
             Label::Combo(who) => match state.fighters[1 - who].combo_hits {
                 hits @ 2.. => format!("{hits} hits"),
@@ -472,6 +505,7 @@ fn remarks(
                 say(attacker, "First blood".into());
             }
             Event::Breaker { who } => say(who, "Breaker".into()),
+            Event::Rise { who } => say(who, "Not dead yet".into()),
             Event::Countered { who, .. } => say(who, "Countered".into()),
             Event::ThrowTech => {
                 say(0, "Throw broken".into());
@@ -492,13 +526,14 @@ fn remarks(
     }
 }
 
-/// A Damnation gets the whole screen.
+/// A Damnation gets the whole screen, and so do the menus.
 fn hide_for_scenes(
     fight: Res<Match>,
     looks: Res<Looks>,
+    flow: Res<Flow>,
     mut panels: Query<&mut Visibility, With<Panel>>,
 ) {
-    let target = if current_scene(&fight.sim, &looks).is_some() {
+    let target = if !flow.fighting() || current_scene(&fight.sim, &looks).is_some() {
         Visibility::Hidden
     } else {
         Visibility::Inherited

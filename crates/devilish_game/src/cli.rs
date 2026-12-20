@@ -2,7 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::flow::Mode;
+
 use bevy::prelude::Resource;
+use serde::{Deserialize, Serialize};
 
 /// Shown by `--help`.
 pub const HELP: &str = "\
@@ -11,6 +14,9 @@ Devilish
 Usage: devilish [options]
 
   --p1 ID, --p2 ID        fighters (default: lucifer, reaper)
+  --mode MODE             start with arcade, computer, survival, training or demo
+  --autoplay              the computer plays for player one
+  --script STEPS          press menu buttons, for example \"ok,down,ok,wait:2,shot:a.png\"
   --mash SEED             both fighters press random buttons
   --record FILE           save the match as a replay
   --replay FILE           play a replay
@@ -25,7 +31,7 @@ Usage: devilish [options]
   --help                  show this text";
 
 /// How much of a Damnation is shown.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Gore {
     /// Blood and severed heads.
     #[default]
@@ -41,6 +47,14 @@ pub enum Gore {
 pub struct Options {
     /// Fighter IDs.
     pub fighters: [String; 2],
+    /// Mode to start with.
+    pub mode: Option<Mode>,
+    /// The computer plays for player one.
+    pub autoplay: bool,
+    /// Steps of an automated check.
+    pub script: Option<String>,
+    /// The options describe a match, so there are no menus.
+    pub direct: bool,
     /// Seed for random inputs.
     pub mash: Option<u64>,
     /// Replay to write.
@@ -51,8 +65,10 @@ pub struct Options {
     pub judgment: bool,
     /// Move to perform once.
     pub show: Option<String>,
-    /// How Damnations end.
+    /// How Damnations end. The saved setting counts unless `gore_given`.
     pub gore: Gore,
+    /// The command line decides about gore.
+    pub gore_given: bool,
     /// Run without a frame limit and report the frame rate.
     pub fps: bool,
     /// No sound.
@@ -70,12 +86,17 @@ impl Options {
     pub fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
         let mut options = Self {
             fighters: ["lucifer".into(), "reaper".into()],
+            mode: None,
+            autoplay: false,
+            script: None,
+            direct: false,
             mash: None,
             record: None,
             replay: None,
             judgment: false,
             show: None,
             gore: Gore::default(),
+            gore_given: false,
             fps: false,
             mute: false,
             boxes: false,
@@ -88,7 +109,23 @@ impl Options {
                 text.parse::<u32>()
                     .map_err(|_| format!("{text} is not a valid number"))
             };
+            options.direct |= matches!(
+                arg.as_str(),
+                "--p1" | "--p2" | "--mash" | "--replay" | "--judgment" | "--show" | "--fps"
+            );
             match arg.as_str() {
+                "--mode" => {
+                    options.mode = Some(match value()?.as_str() {
+                        "arcade" => Mode::Arcade,
+                        "computer" => Mode::Computer,
+                        "survival" => Mode::Survival,
+                        "training" => Mode::Training,
+                        "demo" => Mode::Demo,
+                        other => return Err(format!("unknown mode {other}")),
+                    });
+                }
+                "--autoplay" => options.autoplay = true,
+                "--script" => options.script = Some(value()?),
                 "--p1" => options.fighters[0] = value()?,
                 "--p2" => options.fighters[1] = value()?,
                 "--mash" => options.mash = Some(number(value()?)?.into()),
@@ -97,6 +134,7 @@ impl Options {
                 "--judgment" => options.judgment = true,
                 "--show" => options.show = Some(value()?),
                 "--gore" => {
+                    options.gore_given = true;
                     options.gore = match value()?.as_str() {
                         "full" => Gore::Full,
                         "reduced" => Gore::Reduced,
@@ -113,6 +151,7 @@ impl Options {
                 _ => return Err(format!("unknown option {arg}\n\n{HELP}")),
             }
         }
+        options.direct &= options.mode.is_none();
         Ok(options)
     }
 }

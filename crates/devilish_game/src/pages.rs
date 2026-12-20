@@ -1,0 +1,1009 @@
+//! Draws every screen that is not a fight, and the training display.
+//!
+//! A page is rebuilt whenever [`Flow`] says that something changed. Pages are laid out on a canvas
+//! of 1920x1080 units that scales with the window.
+
+use std::collections::HashMap;
+
+use bevy::prelude::*;
+use bevy::text::FontSize;
+use devilish_sim::campaign::{DEVIL, ROSTER, TABLE};
+use devilish_sim::data::{Dir, Kind, Trigger};
+use devilish_sim::{Button as Key, Difficulty, FighterDef, InputFrame, Progress};
+use serde::Deserialize;
+
+use crate::bridge::{AssetFolder, Match};
+use crate::flow::{COLUMNS, Flow, MENU, Mode, PauseItem, Screen, tables};
+use crate::hud::Fonts;
+use crate::save::{LOUDEST, Save};
+use crate::stage::palette::{BONE, EMBER, GOLD, IRON};
+use crate::training::{Tape, Training};
+
+/// Words of a fighter outside of a match.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Story {
+    wish: String,
+    taunt: String,
+    /// Three parts.
+    ending: Vec<String>,
+}
+
+/// Names, titles and stories of all fighters.
+#[derive(Resource)]
+struct Cast(HashMap<String, (FighterDef, Story)>);
+
+impl Cast {
+    fn load(assets: &std::path::Path) -> Result<Self, String> {
+        let read = |path: String| {
+            std::fs::read_to_string(assets.join(&path)).map_err(|error| format!("{path}: {error}"))
+        };
+        let mut stories: HashMap<String, Story> =
+            ron::from_str(&read("stories.ron".into())?).map_err(|error| error.to_string())?;
+        ROSTER
+            .iter()
+            .map(|id| {
+                let text = read(format!("fighters/{id}.ron"))?;
+                let def = FighterDef::from_ron(&text).map_err(|error| error.to_string())?;
+                let story = stories.remove(*id).ok_or(format!("{id} has no story"))?;
+                Ok((id.to_string(), (def, story)))
+            })
+            .collect::<Result<_, String>>()
+            .map(Self)
+    }
+
+    fn name(&self, id: &str) -> &str {
+        &self.0[id].0.name
+    }
+}
+
+/// Root of the current page.
+#[derive(Component)]
+struct Page;
+
+/// Something that breathes to catch the eye.
+#[derive(Component)]
+struct Pulse;
+
+/// Moves in from a side when a page opens: distance in pixels.
+#[derive(Component)]
+struct Slide(f32);
+
+/// Root of the training display.
+#[derive(Component)]
+struct Board;
+
+/// Draws pages.
+pub fn plugin(app: &mut App) {
+    let folder = app.world().resource::<AssetFolder>().0.clone();
+    let cast = Cast::load(&folder).unwrap_or_else(|message| panic!("{message}"));
+    app.insert_resource(cast).add_systems(
+        Update,
+        (draw, pulse, slide, training_board)
+            .chain()
+            .after(crate::game::Drive),
+    );
+}
+
+/// Helps to write pages down.
+struct Pen<'a> {
+    assets: &'a AssetServer,
+    fonts: &'a Fonts,
+}
+
+type Parent<'a, 'b> = &'a mut ChildSpawnerCommands<'b>;
+
+fn at(left: f32, top: f32, width: f32, height: f32) -> Node {
+    Node {
+        position_type: PositionType::Absolute,
+        left: px(left),
+        top: px(top),
+        width: px(width),
+        height: px(height),
+        ..default()
+    }
+}
+
+impl Pen<'_> {
+    fn text(&self, text: &str, size: f32, color: Color, display: bool) -> impl Bundle {
+        let font = if display {
+            self.fonts.display.clone()
+        } else {
+            self.fonts.plain.clone()
+        };
+        (
+            Text::new(text),
+            TextFont {
+                font: font.into(),
+                font_size: FontSize::Px(size),
+                ..default()
+            },
+            TextColor(color),
+            TextShadow {
+                offset: Vec2::splat(3.0),
+                color: Color::BLACK.with_alpha(0.85),
+            },
+        )
+    }
+
+    /// Text in a box, aligned to the left, centre or right (-1, 0, 1).
+    fn line(
+        &self,
+        parent: Parent,
+        place: (f32, f32, f32),
+        align: i32,
+        text: &str,
+        size: f32,
+        color: Color,
+        display: bool,
+    ) {
+        let (left, top, width) = place;
+        let mut node = at(left, top, width, size * 1.3);
+        node.height = auto();
+        node.justify_content = match align {
+            -1 => JustifyContent::FlexStart,
+            0 => JustifyContent::Center,
+            _ => JustifyContent::FlexEnd,
+        };
+        let justify = match align {
+            -1 => Justify::Left,
+            0 => Justify::Center,
+            _ => Justify::Right,
+        };
+        parent.spawn(node).with_child((
+            self.text(text, size, color, display),
+            TextLayout::justify(justify),
+        ));
+    }
+
+    fn picture(&self, name: &str, flip: bool) -> ImageNode {
+        ImageNode {
+            image: self.assets.load(format!("ui/{name}.png")),
+            flip_x: flip,
+            image_mode: NodeImageMode::Stretch,
+            ..default()
+        }
+    }
+
+    /// An iron plate.
+    fn frame(&self, parent: Parent, place: (f32, f32, f32, f32)) {
+        let mut image = self.picture("frame", false);
+        image.image_mode = NodeImageMode::Sliced(TextureSlicer {
+            border: BorderRect::all(44.0),
+            ..default()
+        });
+        parent.spawn((at(place.0, place.1, place.2, place.3), image));
+    }
+
+    fn heading(&self, parent: Parent, text: &str) {
+        self.line(parent, (0.0, 56.0, 1920.0), 0, text, 112.0, BONE, true);
+        let mut rule = at(660.0, 206.0, 600.0, 3.0);
+        rule.border = UiRect::ZERO;
+        parent.spawn((rule, BackgroundColor(GOLD.with_alpha(0.7))));
+    }
+
+    fn hint(&self, parent: Parent, text: &str) {
+        let color = BONE.with_alpha(0.6);
+        self.line(parent, (0.0, 1012.0, 1920.0), 0, text, 30.0, color, false);
+    }
+
+    /// A list of choices with an optional value on the right.
+    fn list(
+        &self,
+        parent: Parent,
+        (left, top, width): (f32, f32, f32),
+        lines: &[(String, String)],
+        cursor: usize,
+        size: f32,
+    ) {
+        let step = size * 1.42;
+        let plain = lines.iter().all(|(_, value)| value.is_empty());
+        for (index, (name, value)) in lines.iter().enumerate() {
+            let y = top + step * index as f32;
+            let chosen = index == cursor;
+            if chosen {
+                let mut band = self.picture("band", false);
+                band.color = Color::srgb(1.6, 0.35, 0.2).with_alpha(0.75);
+                parent.spawn((Pulse, at(left - 40.0, y - 4.0, width + 80.0, step), band));
+            }
+            let color = if chosen { BONE } else { BONE.with_alpha(0.55) };
+            let align = if plain { 0 } else { -1 };
+            self.line(parent, (left, y, width), align, name, size, color, true);
+            if !value.is_empty() {
+                let color = if chosen { GOLD } else { GOLD.with_alpha(0.6) };
+                let place = (left, y + size * 0.12, width);
+                self.line(parent, place, 1, value, size * 0.78, color, false);
+            }
+        }
+    }
+
+    /// Directions as arrows, then the button.
+    fn command(&self, parent: Parent, (x, y): (f32, f32), trigger: &Trigger, size: f32) {
+        let mut left = x;
+        let arrow = |parent: Parent, left: f32, dir: Dir| {
+            parent.spawn((
+                at(left, y + size * 0.12, size, size),
+                self.picture("arrow", false),
+                UiTransform::from_rotation(Rot2::radians(match dir {
+                    Dir::Forward => 0.0,
+                    Dir::Down => std::f32::consts::FRAC_PI_2,
+                    Dir::Back => std::f32::consts::PI,
+                    Dir::Up => -std::f32::consts::FRAC_PI_2,
+                })),
+            ));
+        };
+        for dir in trigger.motion.iter().chain(&trigger.hold) {
+            arrow(parent, left, *dir);
+            left += size * 1.12;
+        }
+        let plus = if left > x { "+ " } else { "" };
+        let text = format!("{plus}{}", button(trigger.button));
+        let place = (left + 6.0, y, 400.0);
+        self.line(parent, place, -1, &text, size * 0.95, GOLD, false);
+    }
+}
+
+fn button(button: Key) -> &'static str {
+    match button {
+        Key::LP => "Light punch",
+        Key::HP => "Heavy punch",
+        Key::LK => "Light kick",
+        Key::HK => "Heavy kick",
+        Key::Block => "Block",
+        Key::Throw => "Throw",
+    }
+}
+
+fn points(value: u32) -> String {
+    let digits = value.to_string();
+    let mut text = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            text.push(' ');
+        }
+        text.push(digit);
+    }
+    text
+}
+
+fn draw(
+    mut commands: Commands,
+    mut flow: ResMut<Flow>,
+    save: Res<Save>,
+    fight: Res<Match>,
+    cast: Res<Cast>,
+    assets: Res<AssetServer>,
+    fonts: Res<Fonts>,
+    old: Query<Entity, With<Page>>,
+) {
+    if !flow.dirty {
+        return;
+    }
+    flow.bypass_change_detection().dirty = false;
+    for page in &old {
+        commands.entity(page).despawn();
+    }
+    let flow = &*flow;
+    let shade = match flow.screen {
+        Screen::Fight if flow.mode != Mode::Demo => return,
+        Screen::Fight => 0.0,
+        Screen::Title => 0.28,
+        Screen::Card => 1.0,
+        Screen::Pause | Screen::Dummy | Screen::Moves => 0.66,
+        Screen::Result | Screen::Continue => 0.45,
+        Screen::Ending(_) | Screen::Freed => 0.93,
+        _ => 0.72,
+    };
+    let pen = Pen {
+        assets: &assets,
+        fonts: &fonts,
+    };
+    let root = Node {
+        position_type: PositionType::Absolute,
+        width: percent(100),
+        height: percent(100),
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::Center,
+        ..default()
+    };
+    let mut canvas = at(0.0, 0.0, 1920.0, 1080.0);
+    canvas.position_type = PositionType::Relative;
+    canvas.flex_shrink = 0.0;
+    commands
+        .spawn((
+            Page,
+            root,
+            BackgroundColor(IRON.with_alpha(shade)),
+            GlobalZIndex(110),
+        ))
+        .with_children(|root| {
+            root.spawn(canvas).with_children(|page| match flow.screen {
+                Screen::Fight => demo(&pen, page),
+                Screen::Title => title(&pen, page),
+                Screen::Menu => menu(&pen, page, flow),
+                Screen::Level => level(&pen, page, flow),
+                Screen::Select => select(&pen, page, flow, &save, &cast),
+                Screen::Card => card(&pen, page, flow, &cast),
+                Screen::Pause => pause(&pen, page, flow),
+                Screen::Moves => moves(&pen, page, &fight),
+                Screen::Dummy => {
+                    pen.heading(page, "Training");
+                    let lines = flow
+                        .drill_lines()
+                        .map(|(name, value)| (name.to_string(), value.to_string()));
+                    pen.frame(page, (500.0, 250.0, 920.0, 700.0));
+                    pen.list(page, (570.0, 290.0, 780.0), &lines, flow.cursor, 48.0);
+                }
+                Screen::Result => result(&pen, page, flow, &cast),
+                Screen::Continue => proceed(&pen, page, flow),
+                Screen::Ending(part) => ending(&pen, page, flow, &cast, part),
+                Screen::Freed => freed(&pen, page),
+                Screen::Initials => initials(&pen, page, flow, &save),
+                Screen::Scores => scores(&pen, page, flow, &save, &cast),
+                Screen::Options => options(&pen, page, flow, &save),
+            });
+        });
+}
+
+fn title(pen: &Pen, page: Parent) {
+    page.spawn((at(810.0, 96.0, 300.0, 300.0), pen.picture("sigil", false)));
+    pen.line(page, (0.0, 370.0, 1920.0), 0, "Devilish", 300.0, BONE, true);
+    let motto = "Seven keys. Seven fools. One door.";
+    pen.line(page, (0.0, 730.0, 1920.0), 0, motto, 44.0, GOLD, false);
+    let mut node = at(0.0, 880.0, 1920.0, 80.0);
+    node.justify_content = JustifyContent::Center;
+    page.spawn(node)
+        .with_child((Pulse, pen.text("Press any button", 52.0, EMBER, false)));
+}
+
+fn demo(pen: &Pen, page: Parent) {
+    let mut node = at(0.0, 900.0, 1920.0, 80.0);
+    node.justify_content = JustifyContent::Center;
+    page.spawn(node)
+        .with_child((Pulse, pen.text("Press any button", 46.0, EMBER, false)));
+}
+
+fn menu(pen: &Pen, page: Parent, flow: &Flow) {
+    page.spawn((at(250.0, 250.0, 250.0, 250.0), pen.picture("sigil", false)));
+    let name = (125.0, 480.0, 500.0);
+    pen.line(page, name, 0, "Devilish", 130.0, BONE, true);
+    pen.frame(page, (720.0, 110.0, 760.0, 800.0));
+    let lines = MENU.map(|(name, _)| (name.to_string(), String::new()));
+    pen.list(page, (790.0, 150.0, 620.0), &lines, flow.cursor, 62.0);
+    let place = (720.0, 936.0, 760.0);
+    pen.line(page, place, 0, MENU[flow.cursor].1, 38.0, GOLD, false);
+    pen.hint(
+        page,
+        "Choose: light kick or Enter    Back: heavy kick or Esc",
+    );
+}
+
+fn level(pen: &Pen, page: Parent, flow: &Flow) {
+    pen.heading(page, "Difficulty");
+    pen.frame(page, (580.0, 270.0, 760.0, 560.0));
+    let lines = Difficulty::ALL.map(|level| {
+        let bonus = format!(
+            "score x{}.{}",
+            level.bonus() / 100,
+            level.bonus() % 100 / 10
+        );
+        (level.name().to_string(), bonus)
+    });
+    pen.list(page, (650.0, 325.0, 620.0), &lines, flow.cursor, 64.0);
+    let words = [
+        "They will let you live for a while.",
+        "Mistakes hurt. Both yours and theirs.",
+        "They know what you are about to do.",
+        "You will learn all their names.",
+        "Nobody expects you back.",
+    ];
+    let place = (0.0, 870.0, 1920.0);
+    pen.line(page, place, 0, words[flow.cursor.min(4)], 40.0, GOLD, false);
+}
+
+/// Large portrait with name and title on one side of the screen.
+fn bust(pen: &Pen, page: Parent, def: &FighterDef, who: usize, top: f32, faded: bool) {
+    let left = if who == 0 { 10.0 } else { 1250.0 };
+    let mut image = pen.picture(&format!("busts/{}", def.id), who == 0);
+    if faded {
+        image.color = Color::WHITE.with_alpha(0.45);
+    }
+    let from = if who == 0 { -120.0 } else { 120.0 };
+    page.spawn((Slide(from), at(left, top, 660.0, 660.0), image));
+    let name = (left, top + 560.0, 660.0);
+    pen.line(page, name, 0, &def.name, 104.0, BONE, true);
+    let title = (left, top + 690.0, 660.0);
+    pen.line(page, title, 0, &def.title, 38.0, GOLD, false);
+}
+
+fn select(pen: &Pen, page: Parent, flow: &Flow, save: &Save, cast: &Cast) {
+    let heading = match (flow.picks_two(), flow.picks[0].done) {
+        (true, true) if flow.mode != Mode::Versus => "Choose a victim",
+        _ => "Choose your sin",
+    };
+    let free = save.progress.devil_free();
+    let show_second = flow.picks_two() && (flow.mode == Mode::Versus || flow.picks[0].done);
+    for who in 0..=usize::from(show_second) {
+        let id = ROSTER[flow.picks[who].at];
+        if id == DEVIL && !free {
+            let left = if who == 0 { 10.0 } else { 1250.0 };
+            let mut image = pen.picture("busts/devil", who == 0);
+            image.color = Color::srgb(0.2, 0.05, 0.05);
+            page.spawn((at(left, 130.0, 660.0, 660.0), image));
+            let place = (left, 690.0, 660.0);
+            pen.line(page, place, 0, "In chains", 104.0, BONE, true);
+            let text = "Beat the Devil with all seven others";
+            let place = (left, 820.0, 660.0);
+            pen.line(page, place, 0, text, 38.0, GOLD, false);
+        } else {
+            bust(pen, page, &cast.0[id].0, who, 130.0, !flow.picks[who].done);
+        }
+    }
+    pen.heading(page, heading);
+    let (size, gap) = (138.0, 16.0);
+    let left = 960.0 - (COLUMNS as f32 * (size + gap) - gap) / 2.0;
+    for (index, id) in ROSTER.iter().enumerate() {
+        let x = left + (index % COLUMNS) as f32 * (size + gap);
+        let y = 330.0 + (index / COLUMNS) as f32 * (size + gap + 26.0);
+        let mut image = pen.picture(&format!("portraits/{id}"), false);
+        let locked = *id == DEVIL && !free;
+        if locked {
+            image.color = Color::srgb(0.3, 0.1, 0.1);
+        }
+        page.spawn((at(x + 10.0, y + 10.0, size - 20.0, size - 20.0), image));
+        page.spawn((at(x, y, size, size), pen.picture("portrait", false)));
+        for (who, color) in [(1, Color::srgb(0.35, 0.55, 1.0)), (0, EMBER)] {
+            if flow.picks[who].at != index || who == 1 && !show_second {
+                continue;
+            }
+            // Both cursors stay visible on the same fighter.
+            let out = 5.0 + 6.0 * who as f32;
+            let mut node = at(x - out, y - out, size + 2.0 * out, size + 2.0 * out);
+            node.border = UiRect::all(px(5));
+            let mut cursor = page.spawn((node, BorderColor::all(color)));
+            if !flow.picks[who].done {
+                cursor.insert(Pulse);
+            }
+        }
+    }
+    candles(pen, page, &save.progress, 758.0);
+    let hint = match flow.mode {
+        Mode::Versus => "Both players choose with their own controls",
+        _ => "Choose: light kick or Enter    Back: heavy kick or Esc",
+    };
+    pen.hint(page, hint);
+}
+
+/// One candle for every fighter who beat the Devil.
+fn candles(pen: &Pen, page: Parent, progress: &Progress, top: f32) {
+    for (index, id) in Progress::keepers().enumerate() {
+        let lit = progress.arcade_clears.contains(id);
+        let name = if lit { "candle_lit" } else { "candle_cold" };
+        let x = 960.0 - 7.0 * 25.0 + index as f32 * 50.0 + 4.0;
+        page.spawn((at(x, top, 42.0, 77.0), pen.picture(name, false)));
+    }
+    let count = progress
+        .arcade_clears
+        .iter()
+        .filter(|id| *id != DEVIL)
+        .count();
+    let text = match count {
+        7 => "The Devil is free".to_string(),
+        _ => format!("{count} of 7 chains broken"),
+    };
+    let place = (0.0, top + 88.0, 1920.0);
+    pen.line(page, place, 0, &text, 32.0, BONE.with_alpha(0.7), false);
+}
+
+fn card(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast) {
+    for who in 0..2 {
+        bust(pen, page, &cast.0[&flow.fighters[who]].0, who, 150.0, false);
+    }
+    let against = (660.0, 400.0, 600.0);
+    pen.line(page, against, 0, "against", 120.0, EMBER, true);
+    let (heading, words) = match &flow.ladder {
+        Some(ladder) if flow.mode == Mode::Arcade && ladder.at_boss() => (
+            "The ninth circle".to_string(),
+            "You broke a chain to get in here. How kind.".to_string(),
+        ),
+        Some(ladder) if flow.mode == Mode::Arcade => {
+            let count = ladder.opponents.len();
+            let wish = &cast.0[&ladder.fighter].1.wish;
+            let taunt = &cast.0[ladder.opponent()].1.wish;
+            let words = if ladder.stage == 0 { wish } else { taunt };
+            (
+                format!("Circle {} of {count}", ladder.stage + 1),
+                words.clone(),
+            )
+        }
+        _ if flow.mode == Mode::Survival => (
+            format!("Enemy {}", flow.streak + 1),
+            "No rest, only a little breath.".to_string(),
+        ),
+        _ if flow.mode == Mode::Training => {
+            ("Training".to_string(), "Nobody is watching.".to_string())
+        }
+        _ => ("Duel".to_string(), String::new()),
+    };
+    pen.heading(page, &heading);
+    pen.line(page, (310.0, 930.0, 1300.0), 0, &words, 42.0, BONE, false);
+    if let Some(ladder) = flow.ladder.as_ref().filter(|_| flow.mode == Mode::Arcade) {
+        let size = 74.0;
+        let left = 960.0 - ladder.opponents.len() as f32 * (size + 8.0) / 2.0;
+        for (index, id) in ladder.opponents.iter().enumerate() {
+            let x = left + index as f32 * (size + 8.0);
+            let mut image = pen.picture(&format!("portraits/{id}"), false);
+            if index != ladder.stage {
+                image.color = Color::srgb(0.22, 0.2, 0.2);
+            }
+            page.spawn((at(x, 250.0, size, size), image));
+            if index < ladder.stage {
+                // Beaten: crossed out in blood.
+                for angle in [0.785, -0.785] {
+                    page.spawn((
+                        at(x - 8.0, 250.0 + size / 2.0 - 3.0, size + 16.0, 6.0),
+                        BackgroundColor(Color::srgb(0.55, 0.04, 0.05)),
+                        UiTransform::from_rotation(Rot2::radians(angle)),
+                    ));
+                }
+            }
+        }
+    }
+}
+
+fn pause(pen: &Pen, page: Parent, flow: &Flow) {
+    pen.heading(page, "Paused");
+    let lines: Vec<_> = flow
+        .pause_items()
+        .into_iter()
+        .map(|item| {
+            let name = match item {
+                PauseItem::Resume => "Fight on",
+                PauseItem::Moves => "Move list",
+                PauseItem::Dummy => "Training settings",
+                PauseItem::Again => "Start over",
+                PauseItem::Leave if flow.mode == Mode::Direct => "Leave the game",
+                PauseItem::Leave if matches!(flow.mode, Mode::Arcade | Mode::Survival) => "Give up",
+                PauseItem::Leave => "Main menu",
+            };
+            (name.to_string(), String::new())
+        })
+        .collect();
+    let height = lines.len() as f32 * 90.0 + 90.0;
+    pen.frame(page, (610.0, 290.0, 700.0, height));
+    pen.list(page, (680.0, 335.0, 560.0), &lines, flow.cursor, 62.0);
+}
+
+fn moves(pen: &Pen, page: Parent, fight: &Match) {
+    for who in 0..2 {
+        let def = &fight.sim.defs[who];
+        let left = 70.0 + 900.0 * who as f32;
+        pen.frame(page, (left, 40.0, 880.0, 960.0));
+        let name = (left + 50.0, 66.0, 780.0);
+        pen.line(page, name, -1, &def.name, 76.0, BONE, true);
+        let title = (left + 50.0, 98.0, 780.0);
+        pen.line(page, title, 1, &def.title, 34.0, GOLD, false);
+        let special = |kind: Kind| def.moves.iter().filter(move |mv| mv.kind == kind);
+        let mut y = 186.0;
+        let mut row = |page: Parent, name: &str, trigger: &Trigger, note: &str| {
+            let size = 33.0;
+            let place = (left + 50.0, y, 420.0);
+            pen.line(page, place, -1, name, size, BONE, false);
+            if !note.is_empty() {
+                let color = BONE.with_alpha(0.5);
+                let place = (left + 50.0, y + 36.0, 420.0);
+                pen.line(page, place, -1, note, 23.0, color, false);
+            }
+            pen.command(page, (left + 470.0, y), trigger, size);
+            y += if note.is_empty() { 50.0 } else { 70.0 };
+        };
+        for mv in special(Kind::Special) {
+            let Some(trigger) = &mv.trigger else { continue };
+            let note = match (mv.stance, mv.follows.first(), &mv.enhanced) {
+                (devilish_sim::Stance::Air, ..) => "in the air. Block afterwards: enhanced",
+                (_, Some(_), _) => "during the move above",
+                (.., Some(_)) => "Block afterwards: enhanced, costs one seal",
+                _ => "",
+            };
+            row(page, &mv.name, trigger, note);
+        }
+        for mv in special(Kind::Super) {
+            if let Some(trigger) = &mv.trigger {
+                let name = mv.name.split(": ").nth(1).unwrap_or(&mv.name);
+                row(page, name, trigger, "Infernal Wrath, costs three seals");
+            }
+        }
+        // Strings: the first attack and everything that follows it.
+        let normal = |mv: &&devilish_sim::MoveDef| mv.kind == Kind::Normal;
+        for mv in def.moves.iter().filter(normal) {
+            if let (Some(before), Some(trigger)) = (mv.follows.first(), &mv.trigger) {
+                let first = def.find(before).map_or("", |i| &def.moves[i].name);
+                row(page, &mv.name, trigger, &format!("after {first}"));
+            }
+        }
+        for scene in &def.damnations {
+            let note = format!(
+                "Damnation, {}.{} to {}.{} m away",
+                scene.range.0 / 1000,
+                scene.range.0 % 1000 / 100,
+                scene.range.1 / 1000,
+                scene.range.1 % 1000 / 100
+            );
+            row(page, &scene.name, &scene.trigger, &note);
+        }
+    }
+    pen.hint(page, "Arrows show directions when facing right");
+}
+
+fn result(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast) {
+    let winner = flow.outcome.winner;
+    let heading = match winner {
+        Some(who) => format!("{} wins", cast.name(&flow.fighters[who])),
+        None => "Draw".to_string(),
+    };
+    pen.heading(page, &heading);
+    if let Some(who) = winner {
+        let words = format!("\"{}\"", cast.0[&flow.fighters[who]].1.taunt);
+        pen.line(page, (310.0, 228.0, 1300.0), 0, &words, 42.0, GOLD, false);
+    }
+    if matches!(flow.mode, Mode::Versus | Mode::Computer) {
+        pen.frame(page, (610.0, 330.0, 700.0, 470.0));
+        let count = format!("{} : {}", flow.wins[0], flow.wins[1]);
+        pen.line(page, (610.0, 360.0, 700.0), 0, &count, 92.0, EMBER, true);
+        let lines = Flow::AGAIN.map(|name| (name.to_string(), String::new()));
+        pen.list(page, (680.0, 510.0, 560.0), &lines, flow.cursor, 56.0);
+        return;
+    }
+    pen.frame(page, (560.0, 320.0, 800.0, 620.0));
+    let mut y = 360.0;
+    let mut row = |page: Parent, name: &str, value: String, color: Color| {
+        pen.line(page, (630.0, y, 660.0), -1, name, 42.0, color, false);
+        pen.line(page, (630.0, y, 660.0), 1, &value, 42.0, color, false);
+        y += 56.0;
+    };
+    let won = winner == Some(0);
+    if won {
+        for (name, value) in flow.outcome.tally.lines() {
+            row(page, name, points(value), BONE);
+        }
+        let bonus = match &flow.ladder {
+            Some(ladder) if flow.mode == Mode::Arcade => ladder.level.bonus(),
+            _ => 100 + 10 * flow.streak,
+        };
+        let factor = format!("x {}.{}", bonus / 100, bonus % 100 / 10);
+        row(page, "Bonus", factor, GOLD);
+        row(page, "This match", points(flow.gained), GOLD);
+    }
+    if flow.mode == Mode::Survival {
+        row(page, "Enemies beaten", flow.streak.to_string(), BONE);
+    }
+    row(page, "Score", points(flow.points), EMBER);
+    let next = if won {
+        "Go on: Enter"
+    } else {
+        "The end: Enter"
+    };
+    pen.hint(page, next);
+}
+
+fn proceed(pen: &Pen, page: Parent, flow: &Flow) {
+    pen.heading(page, "Not yet?");
+    let number = flow.countdown.to_string();
+    pen.line(page, (0.0, 330.0, 1920.0), 0, &number, 330.0, EMBER, true);
+    let words = "Go on against the same opponent. The score starts again at zero.";
+    pen.line(page, (0.0, 770.0, 1920.0), 0, words, 42.0, BONE, false);
+    pen.hint(
+        page,
+        "Go on: light kick or Enter    Give up: heavy kick or Esc",
+    );
+}
+
+fn ending(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast, part: usize) {
+    let Some(ladder) = &flow.ladder else { return };
+    let (def, story) = &cast.0[&ladder.fighter];
+    let image = pen.picture(&format!("busts/{}", def.id), false);
+    page.spawn((at(90.0, 170.0, 760.0, 760.0), image));
+    pen.line(
+        page,
+        (860.0, 190.0, 900.0),
+        -1,
+        &def.name,
+        130.0,
+        BONE,
+        true,
+    );
+    pen.line(
+        page,
+        (865.0, 350.0, 900.0),
+        -1,
+        &def.title,
+        42.0,
+        GOLD,
+        false,
+    );
+    let mut y = 450.0;
+    for (index, text) in story.ending.iter().take(part + 1).enumerate() {
+        let color = if index == part {
+            BONE
+        } else {
+            BONE.with_alpha(0.5)
+        };
+        pen.line(page, (865.0, y, 880.0), -1, text, 44.0, color, false);
+        y += 150.0;
+    }
+    pen.hint(page, "Enter");
+}
+
+fn freed(pen: &Pen, page: Parent) {
+    let image = pen.picture("busts/devil", false);
+    page.spawn((Slide(160.0), at(540.0, 130.0, 840.0, 840.0), image));
+    pen.heading(page, "The last chain breaks");
+    let words = "All seven have been here, and nobody locked the door.";
+    pen.line(page, (0.0, 850.0, 1920.0), 0, words, 44.0, BONE, false);
+    let news = "The Devil can be played from now on";
+    pen.line(page, (0.0, 915.0, 1920.0), 0, news, 48.0, EMBER, false);
+    pen.hint(page, "Enter");
+}
+
+fn initials(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
+    pen.heading(page, "Sign in blood");
+    let place = save
+        .progress
+        .place(&tables()[flow.table], flow.points)
+        .unwrap_or(0);
+    let text = format!("Place {} with {} points", place + 1, points(flow.points));
+    pen.line(page, (0.0, 250.0, 1920.0), 0, &text, 46.0, GOLD, false);
+    pen.frame(page, (560.0, 370.0, 800.0, 370.0));
+    for (index, letter) in flow.initials.iter().enumerate() {
+        let x = 620.0 + 227.0 * index as f32;
+        let chosen = index == flow.cursor;
+        let color = if chosen { EMBER } else { BONE };
+        let letter = char::from(*letter).to_string();
+        // The plain font: letters must be easy to tell apart.
+        pen.line(page, (x, 400.0, 227.0), 0, &letter, 220.0, color, false);
+        if chosen {
+            let line = at(x + 40.0, 682.0, 147.0, 8.0);
+            page.spawn((Pulse, line, BackgroundColor(EMBER)));
+        }
+    }
+    pen.hint(
+        page,
+        "Up and down: letter    Left and right: position    Enter: next",
+    );
+}
+
+fn scores(pen: &Pen, page: Parent, flow: &Flow, save: &Save, cast: &Cast) {
+    let name = &tables()[flow.table];
+    pen.heading(page, name);
+    pen.frame(page, (360.0, 250.0, 1200.0, 730.0));
+    let entries = save
+        .progress
+        .tables
+        .get(name)
+        .map_or(&[][..], Vec::as_slice);
+    for index in 0..TABLE {
+        let y = 290.0 + 65.0 * index as f32;
+        let new = flow.place == Some(index);
+        let color = if new { EMBER } else { BONE };
+        let mut cell = |left: f32, width: f32, align: i32, text: &str, color: Color| {
+            pen.line(page, (left, y, width), align, text, 44.0, color, false);
+        };
+        cell(420.0, 70.0, 1, &(index + 1).to_string(), GOLD);
+        match entries.get(index) {
+            Some(entry) => {
+                cell(540.0, 160.0, -1, &entry.initials, color);
+                let fighter = if ROSTER.contains(&entry.fighter.as_str()) {
+                    cast.name(&entry.fighter)
+                } else {
+                    "?"
+                };
+                cell(730.0, 260.0, -1, fighter, color);
+                let beaten = format!("{} beaten", entry.wins);
+                cell(980.0, 240.0, -1, &beaten, color.with_alpha(0.6));
+                cell(1200.0, 300.0, 1, &points(entry.points), color);
+            }
+            None => cell(540.0, 200.0, -1, "---", BONE.with_alpha(0.25)),
+        }
+    }
+    pen.hint(
+        page,
+        "Left and right: other tables    Back: heavy kick or Esc",
+    );
+}
+
+fn options(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
+    let set = &save.settings;
+    pen.heading(page, "Options");
+    pen.frame(page, (480.0, 290.0, 960.0, 520.0));
+    let volume = |value: u32| match value {
+        0 => "silent".to_string(),
+        LOUDEST => "full".to_string(),
+        _ => format!("{value} of {LOUDEST}"),
+    };
+    let values = [
+        volume(set.music),
+        volume(set.effects),
+        match set.gore {
+            crate::cli::Gore::Full => "full",
+            crate::cli::Gore::Reduced => "reduced",
+            crate::cli::Gore::Off => "off",
+        }
+        .to_string(),
+        match set.seconds {
+            0 => "no limit".to_string(),
+            seconds => format!("{seconds} seconds"),
+        },
+        String::new(),
+    ];
+    let lines: Vec<_> = Flow::OPTIONS
+        .iter()
+        .map(ToString::to_string)
+        .zip(values)
+        .collect();
+    pen.list(page, (560.0, 340.0, 800.0), &lines, flow.cursor, 60.0);
+    let words = match flow.cursor {
+        2 => "How Damnations end: severed, with little blood, or burnt to ashes.",
+        3 => "Duels and Versus only. Arcade and Survival always use 99 seconds.",
+        _ => "",
+    };
+    pen.line(page, (0.0, 850.0, 1920.0), 0, words, 38.0, GOLD, false);
+    pen.hint(page, "Left and right: change");
+}
+
+fn pulse(
+    time: Res<Time<Real>>,
+    mut images: Query<&mut ImageNode, With<Pulse>>,
+    mut texts: Query<&mut TextColor, With<Pulse>>,
+    mut borders: Query<&mut BorderColor, With<Pulse>>,
+) {
+    let wave = 0.5 + 0.5 * (time.elapsed_secs() * 4.5).sin();
+    for mut image in &mut images {
+        image.color.set_alpha(0.55 + 0.3 * wave);
+    }
+    for mut color in &mut texts {
+        color.0.set_alpha(0.45 + 0.55 * wave);
+    }
+    for mut border in &mut borders {
+        let mut color = border.top;
+        color.set_alpha(0.4 + 0.6 * wave);
+        *border = BorderColor::all(color);
+    }
+}
+
+fn slide(flow: Res<Flow>, mut parts: Query<(&Slide, &mut UiTransform)>) {
+    // Only when a page has just opened: redrawing it must not start over.
+    let left = (1.0 - flow.age / 0.35).clamp(0.0, 1.0).powi(3);
+    for (slide, mut transform) in &mut parts {
+        transform.translation = Val2::px(slide.0 * left, 0.0);
+    }
+}
+
+/// Inputs, frame data and the recorder.
+fn training_board(
+    mut commands: Commands,
+    flow: Res<Flow>,
+    fight: Res<Match>,
+    training: Res<Training>,
+    assets: Res<AssetServer>,
+    fonts: Res<Fonts>,
+    old: Query<Entity, With<Board>>,
+) {
+    for board in &old {
+        commands.entity(board).despawn();
+    }
+    if flow.mode != Mode::Training || flow.screen != Screen::Fight || !flow.drill.info {
+        return;
+    }
+    let pen = Pen {
+        assets: &assets,
+        fonts: &fonts,
+    };
+    let mut lines = Vec::new();
+    match training.state {
+        Tape::Off => {}
+        Tape::Recording => lines.push(("You control the dummy. F5 ends it".to_string(), EMBER)),
+        Tape::Playing(_) => lines.push(("The dummy repeats. F6 ends it".to_string(), EMBER)),
+    }
+    if let Some(index) = training.last_move {
+        let mv = &fight.sim.defs[0].moves[index];
+        lines.push((mv.name.clone(), BONE));
+        let startup = mv.startup().map_or("-".into(), |frame| frame.to_string());
+        lines.push((format!("Startup {startup}, total {}", mv.total), GOLD));
+    }
+    if let Some(lead) = training.advantage {
+        let text = match lead {
+            0 => "Both act at the same time".to_string(),
+            1.. => format!("You act {lead} frames earlier"),
+            _ => format!("You act {} frames later", -lead),
+        };
+        let color = if lead < 0 { EMBER } else { GOLD };
+        lines.push((text, color));
+    }
+    let victim = &fight.sim.state.fighters[1];
+    if victim.combo_damage > 0 {
+        lines.push((format!("Damage {}", victim.combo_damage), GOLD));
+    }
+    commands
+        .spawn((
+            Board,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0),
+                top: px(0),
+                width: percent(100),
+                height: percent(100),
+                ..default()
+            },
+        ))
+        .with_children(|board| {
+            for (index, (text, color)) in lines.iter().enumerate() {
+                let y = 540.0 + 42.0 * index as f32;
+                pen.line(board, (64.0, y, 700.0), -1, text, 32.0, *color, false);
+            }
+            for (index, (input, frames)) in training.history.iter().rev().enumerate() {
+                let y = 250.0 + 38.0 * index as f32;
+                let mut node = at(0.0, y, 40.0, 34.0);
+                node.left = auto();
+                node.right = px(290);
+                let text = frames.to_string();
+                let color = BONE.with_alpha(0.4);
+                board
+                    .spawn(node)
+                    .with_child(pen.text(&text, 26.0, color, false));
+                let x = input.x() as f32;
+                let y_bits = (i32::from(input.has(InputFrame::DOWN))
+                    - i32::from(input.has(InputFrame::UP))) as f32;
+                if x != 0.0 || y_bits != 0.0 {
+                    let mut node = at(0.0, y + 2.0, 30.0, 30.0);
+                    node.left = auto();
+                    node.right = px(246);
+                    board.spawn((
+                        node,
+                        pen.picture("arrow", false),
+                        UiTransform::from_rotation(Rot2::radians(y_bits.atan2(x))),
+                    ));
+                }
+                let pressed: Vec<_> = Key::ALL
+                    .iter()
+                    .filter(|key| input.button(**key))
+                    .map(|key| match key {
+                        Key::Block => "Block".to_string(),
+                        Key::Throw => "Throw".to_string(),
+                        key => format!("{key:?}"),
+                    })
+                    .collect();
+                let mut node = at(0.0, y, 200.0, 34.0);
+                node.left = auto();
+                node.right = px(34);
+                board
+                    .spawn(node)
+                    .with_child(pen.text(&pressed.join(" "), 26.0, GOLD, false));
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everyone_has_a_story_and_pictures() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let cast = Cast::load(&assets).unwrap();
+        assert_eq!(cast.0.len(), ROSTER.len());
+        for id in ROSTER {
+            assert_eq!(cast.0[id].1.ending.len(), 3);
+            for folder in ["busts", "portraits"] {
+                let path = assets.join(format!("ui/{folder}/{id}.png"));
+                assert!(path.exists(), "{}", path.display());
+            }
+        }
+    }
+
+    #[test]
+    fn points_are_grouped() {
+        assert_eq!(points(0), "0");
+        assert_eq!(points(1234), "1 234");
+        assert_eq!(points(1_234_567), "1 234 567");
+    }
+}

@@ -112,3 +112,10 @@ save("sigil", 512, 512, sigil(250, 300, 290, "url(#gold)", 'stroke="#1a1206" str
 # Dark band behind announcements.
 save("band", 1024, 256, '<defs><linearGradient id="fade"><stop offset="0" stop-opacity="0"/><stop offset=".3" stop-opacity=".8"/><stop offset=".7" stop-opacity=".8"/><stop offset="1" stop-opacity="0"/></linearGradient><linearGradient id="line"><stop offset="0" stop-color="#b08a3e" stop-opacity="0"/><stop offset=".5" stop-color="#f0d08a"/><stop offset="1" stop-color="#b08a3e" stop-opacity="0"/></linearGradient></defs><rect y="30" width="1024" height="196" fill="url(#fade)"/><rect y="28" width="1024" height="4" fill="url(#line)"/><rect y="224" width="1024" height="4" fill="url(#line)"/>')
 print("\n".join(sorted(p.name for p in OUT.glob("*.png"))))
+
+# Direction in a move list, pointing right.
+save("arrow", 64, 64, '<path d="M8,24 L34,24 L34,10 L58,32 L34,54 L34,40 L8,40 Z" fill="#d9cdb4" stroke="#0b0a0c" stroke-width="3" stroke-linejoin="round"/>')
+# Edge of a page: black iron with a thin golden line, meant to be stretched as nine slices.
+save("frame", 192, 192, '<rect x="3" y="3" width="186" height="186" rx="6" fill="#0d0b0e" fill-opacity=".9" stroke="#050405" stroke-width="6"/>'
+     '<rect x="11" y="11" width="170" height="170" fill="none" stroke="url(#gold)" stroke-width="3"/>'
+     + "".join(f'<path transform="translate({x} {y}) rotate({r})" d="M0,0 L34,0 L24,10 L10,10 L10,24 L0,34 Z" fill="url(#gold)" stroke="#1a1206" stroke-width="2"/>' for x, y, r in [(5, 5, 0), (187, 5, 90), (187, 187, 180), (5, 187, 270)]))

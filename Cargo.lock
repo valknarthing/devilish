@@ -2542,6 +2542,7 @@ dependencies = [
  "devilish_sim",
  "ron",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

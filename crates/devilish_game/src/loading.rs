@@ -30,7 +30,12 @@ pub fn plugin(app: &mut App) {
     let waiting = Waiting::default();
     app.init_resource::<Ready>()
         .insert_resource(waiting.clone())
-        .add_systems(Startup, spawn)
+        .add_systems(
+            PreUpdate,
+            spawn
+                .after(crate::bridge::begin)
+                .run_if(resource_exists_and_changed::<crate::model::Looks>),
+        )
         .add_systems(Update, (watch, lift).chain());
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
         render.insert_resource(waiting).add_systems(
@@ -43,7 +48,10 @@ pub fn plugin(app: &mut App) {
     }
 }
 
-fn spawn(mut commands: Commands) {
+fn spawn(mut commands: Commands, old: Query<Entity, With<Curtain>>) {
+    for curtain in &old {
+        commands.entity(curtain).despawn();
+    }
     commands.spawn((
         Curtain,
         Node {
@@ -65,6 +73,7 @@ fn watch(
     mut calm: Local<u32>,
 ) {
     if ready.0 {
+        *calm = 0;
         return;
     }
     let loaded = fighters.count() == 2 && !fires.is_empty();
@@ -79,7 +88,7 @@ fn watch(
 fn lift(
     mut commands: Commands,
     ready: Res<Ready>,
-    time: Res<Time>,
+    time: Res<Time<Real>>,
     mut curtains: Query<(Entity, &mut BackgroundColor), With<Curtain>>,
 ) {
     for (entity, mut color) in &mut curtains {

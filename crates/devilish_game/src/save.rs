@@ -1,0 +1,213 @@
+//! Progress, highscores and settings on disk.
+//!
+//! One JSON file. It is written to a temporary file first and the previous version is kept, so a
+//! crash never costs more than the last change. A damaged file is put aside, not overwritten.
+
+use std::path::{Path, PathBuf};
+
+use bevy::prelude::*;
+use devilish_sim::{Difficulty, Progress};
+use serde::{Deserialize, Serialize};
+
+use crate::cli::Gore;
+
+/// Format of the file.
+const VERSION: u32 = 1;
+/// Loudest setting.
+pub const LOUDEST: u32 = 10;
+
+/// What the player chose on the options screen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Music volume, 0 to [`LOUDEST`].
+    pub music: u32,
+    /// Volume of effects.
+    pub effects: u32,
+    /// How Damnations end.
+    pub gore: Gore,
+    /// Last difficulty.
+    pub level: Difficulty,
+    /// Length of a round in Versus matches, 0 for no limit.
+    pub seconds: u32,
+    /// Last initials.
+    pub initials: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            music: 8,
+            effects: 8,
+            gore: Gore::Full,
+            level: Difficulty::default(),
+            seconds: 99,
+            initials: "AAA".into(),
+        }
+    }
+}
+
+/// Everything that is stored.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Save {
+    version: u32,
+    /// Finished runs and highscores.
+    #[serde(default)]
+    pub progress: Progress,
+    /// Options.
+    #[serde(default)]
+    pub settings: Settings,
+}
+
+/// Where the save is kept.
+#[derive(Resource, Clone, Debug)]
+pub struct Place(PathBuf);
+
+/// Folder for this user's data.
+fn folder() -> Option<PathBuf> {
+    let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    if let Some(path) = var("DEVILISH_DATA") {
+        return Some(path.into());
+    }
+    if cfg!(windows) {
+        return Some(PathBuf::from(var("APPDATA")?).join("Devilish"));
+    }
+    let base = var("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(var("HOME")?).join(".local/share")))?;
+    Some(base.join("devilish"))
+}
+
+impl Place {
+    /// The usual place, or the current folder if the system does not name one.
+    pub fn find() -> Self {
+        Self(folder().unwrap_or_default().join("save.json"))
+    }
+
+    fn with(&self, ending: &str) -> PathBuf {
+        self.0.with_extension(ending)
+    }
+}
+
+fn read(path: &Path) -> Result<Save, String> {
+    let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+    let save: Save = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+    if save.version > VERSION {
+        return Err("written by a newer version of the game".into());
+    }
+    Ok(save)
+}
+
+impl Save {
+    /// Reads the save, or starts a new one. Unreadable files are kept under another name.
+    pub fn load(place: &Place) -> Self {
+        for path in [place.0.clone(), place.with("backup.json")] {
+            if !path.exists() {
+                continue;
+            }
+            match read(&path) {
+                Ok(save) => return save,
+                Err(problem) => {
+                    let kept = (1..)
+                        .map(|n| place.with(&format!("damaged-{n}.json")))
+                        .find(|path| !path.exists())
+                        .unwrap_or_else(|| place.with("damaged.json"));
+                    eprintln!(
+                        "devilish: cannot use {}: {problem}. It is kept as {}",
+                        path.display(),
+                        kept.display()
+                    );
+                    if let Err(error) = std::fs::rename(&path, &kept) {
+                        eprintln!("devilish: {error}");
+                    }
+                }
+            }
+        }
+        Self::default()
+    }
+
+    /// Writes the save.
+    pub fn store(&self, place: &Place) -> std::io::Result<()> {
+        if let Some(folder) = place.0.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        let save = Self {
+            version: VERSION,
+            ..self.clone()
+        };
+        let new = place.with("new.json");
+        std::fs::write(&new, serde_json::to_string_pretty(&save)?)?;
+        if place.0.exists() {
+            std::fs::copy(&place.0, place.with("backup.json"))?;
+        }
+        std::fs::rename(new, &place.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A folder of its own for each test, removed afterwards.
+    struct Folder(PathBuf);
+    impl Folder {
+        fn new(name: &str) -> (Self, Place) {
+            let path = std::env::temp_dir().join(format!("devilish-{}-{name}", std::process::id()));
+            let place = Place(path.join("inner/save.json"));
+            (Self(path), place)
+        }
+    }
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn sample() -> Save {
+        let mut save = Save::default();
+        save.progress.clear("hel");
+        save.settings.music = 3;
+        save
+    }
+
+    #[test]
+    fn keeps_progress_between_runs() {
+        let (_folder, place) = Folder::new("keeps");
+        assert_eq!(Save::load(&place), Save::default());
+        sample().store(&place).unwrap();
+        let loaded = Save::load(&place);
+        assert_eq!(loaded.progress, sample().progress);
+        assert_eq!(loaded.settings.music, 3);
+    }
+
+    #[test]
+    fn damaged_files_are_put_aside_and_the_backup_is_used() {
+        let (_folder, place) = Folder::new("damaged");
+        sample().store(&place).unwrap();
+        sample().store(&place).unwrap();
+        std::fs::write(&place.0, "{ half a fi").unwrap();
+        assert_eq!(Save::load(&place).progress, sample().progress);
+        let kept = std::fs::read_to_string(place.with("damaged-1.json")).unwrap();
+        assert_eq!(kept, "{ half a fi");
+    }
+
+    #[test]
+    fn old_files_without_new_fields_still_load() {
+        let (_folder, place) = Folder::new("old");
+        sample().store(&place).unwrap();
+        let text = r#"{"version":1,"progress":{"arcade_clears":["lord"]}}"#;
+        std::fs::write(&place.0, text).unwrap();
+        let loaded = Save::load(&place);
+        assert!(loaded.progress.arcade_clears.contains("lord"));
+        assert_eq!(loaded.settings, Settings::default());
+    }
+
+    #[test]
+    fn files_of_newer_versions_are_not_overwritten() {
+        let (_folder, place) = Folder::new("newer");
+        sample().store(&place).unwrap();
+        std::fs::write(&place.0, r#"{"version":99}"#).unwrap();
+        Save::load(&place);
+        assert!(place.with("damaged-1.json").exists());
+    }
+}

@@ -1,0 +1,75 @@
+// Fighter by fighter: what they want, what they say after a victory, and how their story ends.
+{
+    "lucifer": (
+        wish: "I was cast down once. This time I choose where I land.",
+        taunt: "You pray very well from down there.",
+        ending: [
+            "The throne is empty, and it fits.",
+            "Lucifer sits down, waits for triumph, and hears only the wind in the broken firmament.",
+            "Above the wound in the sky a single star goes out. Somewhere, someone has begun to miss him.",
+        ],
+    ),
+    "hel": (
+        wish: "The dead keep arriving early. I want a word with whoever sends them.",
+        taunt: "There is a bed ready for you. It is cold.",
+        ending: [
+            "Hel reads the Devil's ledger to the last page and closes it.",
+            "Every name in it was promised to her long ago. She takes them home, one by one.",
+            "For the first time in an age, the gates of Helheim are shut because it is full of peace.",
+        ],
+    ),
+    "lord": (
+        wish: "Eternity is expensive. Someone has to pay for it.",
+        taunt: "A thin vintage. I have had better from statues.",
+        ending: [
+            "The Devil's blood is older than the world, and the Lord drinks until the cup is dry.",
+            "At dawn he walks onto his balcony and the sun no longer burns.",
+            "It does not warm him either. He had forgotten that he would miss it.",
+        ],
+    ),
+    "queen": (
+        wish: "There is one crown below that is not mine yet.",
+        taunt: "Kneel. Oh, you already are.",
+        ending: [
+            "She has the horns cut off and set with rubies.",
+            "The damned cheer, because they were ordered to. It is the loudest silence she has ever owned.",
+            "Nobody will ever refuse her again. She begins to wait for someone who does.",
+        ],
+    ),
+    "marquis": (
+        wish: "I was promised a dance at the end of the world.",
+        taunt: "You led badly, but you fell beautifully.",
+        ending: [
+            "The Marquis bows to the fallen Devil and puts on the dead thing's smile.",
+            "The masquerade goes on in the ninth circle now, and every guest wears the same face.",
+            "When the music stops, the mask does not come off.",
+        ],
+    ),
+    "harpy": (
+        wish: "They called me a saint while I carried their dead. Then the dead ran out.",
+        taunt: "Lie still. I only take what is left.",
+        ending: [
+            "She carries the Devil out of the pit, up through all nine circles, in her claws.",
+            "In the light there is hardly anything left of him: a little ash, a little shame.",
+            "The flock circles once and turns for home. The storm over the aerie is quiet.",
+        ],
+    ),
+    "reaper": (
+        wish: "One name on my list has been overdue since the beginning.",
+        taunt: "Not early. Not late. Now.",
+        ending: [
+            "The last grain falls, and the Devil is crossed off.",
+            "The hourglass is empty. Nobody is left to turn it, so the Reaper sits down beside it.",
+            "After a while there is the sound of a first, small grain. It was only one of many.",
+        ],
+    ),
+    "devil": (
+        wish: "Seven keys, seven fools. Thank you for opening the door.",
+        taunt: "Welcome home.",
+        ending: [
+            "The chains lie in seven pieces, and the Devil climbs the stairs they were guarding.",
+            "The world above is loud, bright and very busy being cruel. No help is needed.",
+            "So the Devil goes back down, locks the door from the inside, and keeps the key.",
+        ],
+    ),
+}

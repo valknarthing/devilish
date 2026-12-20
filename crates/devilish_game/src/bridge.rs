@@ -8,12 +8,16 @@ use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
 use devilish_sim::data::{Dir, MAX_METER, Trigger};
 use devilish_sim::rng::Rng;
 use devilish_sim::{
-    Event, FPS, FighterDef, InputFrame, MoveDef, Phase, Replay, Rules, Stance, World as Sim,
+    Ai, Event, FPS, FighterDef, InputFrame, MoveDef, Phase, Replay, Rules, Stance, Tally,
+    World as Sim,
 };
 
 use crate::cli::Options;
+use crate::flow::{Drill, Flow, Mode, Setup, Side};
 use crate::input::Players;
 use crate::loading::Ready;
+use crate::model::{Body, Looks};
+use crate::training::Training;
 
 /// Millimetres per metre.
 const MM: f32 = 1000.0;
@@ -24,8 +28,20 @@ pub fn to_scene(x: i32, y: i32) -> Vec3 {
 }
 
 /// The simulation is frozen.
-#[derive(Resource, Default)]
+#[derive(Resource, Default, PartialEq, Eq)]
 pub struct Pause(pub bool);
+
+/// Folder with all assets.
+#[derive(Resource, Clone)]
+pub struct AssetFolder(pub std::path::PathBuf);
+
+/// A match that replaces the current one at the beginning of the next frame.
+#[derive(Resource, Default)]
+pub struct Upcoming(pub Option<Match>);
+
+/// Short-lived parts of a match, removed together with it.
+#[derive(Component)]
+pub struct Fleeting;
 
 /// An event of the simulation, forwarded to effects and sounds.
 #[derive(Message, Clone, Copy, Debug)]
@@ -33,7 +49,8 @@ pub struct FightEvent(pub Event);
 
 /// Where the inputs come from.
 enum Source {
-    Players,
+    /// Both sides, and the computer players behind them.
+    Sides([Side; 2], Box<[Ai; 2]>),
     Mash([(Rng, InputFrame); 2]),
     Replay(std::vec::IntoIter<[InputFrame; 2]>),
 }
@@ -58,34 +75,73 @@ pub struct Match {
     pub previous: [(i32, i32); 2],
     source: Source,
     recording: Replay,
+    /// Points of player one.
+    pub tally: Tally,
     /// Step at which this match began: shown moves skip the opening.
     first: u32,
 }
 
+/// Reads a fighter file.
+fn load(assets: &Path, id: &str) -> Result<Arc<FighterDef>, String> {
+    let path = assets.join("fighters").join(format!("{id}.ron"));
+    let text = std::fs::read_to_string(&path)
+        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    let def =
+        FighterDef::from_ron(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+    Ok(Arc::new(def))
+}
+
+impl Source {
+    fn sides(sides: [Side; 2], seed: u64) -> Self {
+        let skill = |side| match side {
+            Side::Computer(skill) => skill,
+            Side::Player | Side::Dummy => 60,
+        };
+        let [a, b] = sides.map(skill);
+        Self::Sides(
+            sides,
+            Box::new([Ai::new(a, 2 * seed), Ai::new(b, 2 * seed + 1)]),
+        )
+    }
+}
+
 impl Match {
+    /// Prepares a match chosen in the menus.
+    pub fn prepare(setup: &Setup, assets: &Path) -> Result<Self, String> {
+        let [a, b] = &setup.fighters;
+        let defs = [load(assets, a)?, load(assets, b)?];
+        let source = Source::sides(setup.sides, setup.rules.seed);
+        Ok(Self::new(Sim::new(defs, setup.rules), source))
+    }
+
+    /// The scene behind the menus: two fighters who face each other and wait.
+    pub fn backdrop(assets: &Path) -> Result<Self, String> {
+        let rules = Rules {
+            round_seconds: 0,
+            ..Rules::default()
+        };
+        let defs = [load(assets, "lucifer")?, load(assets, "devil")?];
+        let sim = close_fight(defs, rules, 2300);
+        Ok(Self::new(sim, Source::Replay(Vec::new().into_iter())))
+    }
+
     /// Loads fighters and prepares the match described by the command line.
     pub fn start(options: &Options, assets: &Path) -> Result<Self, String> {
-        let load = |id: &String| {
-            let path = assets.join("fighters").join(format!("{id}.ron"));
-            let text = std::fs::read_to_string(&path)
-                .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-            let def = FighterDef::from_ron(&text)
-                .map_err(|error| format!("{}: {error}", path.display()))?;
-            Ok::<_, String>(Arc::new(def))
-        };
         let (sim, source) = if let Some(path) = &options.replay {
             let text = std::fs::read_to_string(path)
                 .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
             let replay: Replay =
                 ron::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-            let defs = [load(&replay.fighters[0])?, load(&replay.fighters[1])?];
+            let [a, b] = &replay.fighters;
+            let defs = [load(assets, a)?, load(assets, b)?];
             let sim = replay.world(defs).map_err(|error| error.to_string())?;
             (
                 sim,
                 Source::Replay(replay.frames().collect::<Vec<_>>().into_iter()),
             )
         } else {
-            let defs = [load(&options.fighters[0])?, load(&options.fighters[1])?];
+            let [a, b] = &options.fighters;
+            let defs = [load(assets, a)?, load(assets, b)?];
             let source = match options.mash {
                 _ if options.judgment => {
                     let script = damnation_inputs(&defs[0])
@@ -104,15 +160,20 @@ impl Match {
                         Some(_) => 2400,
                         None => 1100,
                     };
-                    let mut sim = close_fight(defs);
-                    sim.state.fighters[0].x = -gap / 2;
-                    sim.state.fighters[1].x = gap / 2;
+                    let sim = close_fight(defs, Rules::default(), gap);
                     return Ok(Self::new(sim, Source::Replay(script.into_iter())));
                 }
                 Some(seed) => {
                     Source::Mash([seed, seed + 1].map(|s| (Rng::new(s), InputFrame::NONE)))
                 }
-                None => Source::Players,
+                None => {
+                    let first = if options.autoplay {
+                        Side::Computer(90)
+                    } else {
+                        Side::Player
+                    };
+                    Source::sides([first, Side::Player], 1)
+                }
             };
             (Sim::new(defs, Rules::default()), source)
         };
@@ -123,6 +184,7 @@ impl Match {
         Self {
             recording: Replay::new(&sim),
             previous: positions(&sim),
+            tally: Tally::default(),
             first: sim.state.tick,
             sim,
             source,
@@ -130,8 +192,25 @@ impl Match {
     }
 
     /// Starts over with the same fighters.
-    fn restart(&mut self) {
+    pub fn restart(&mut self) {
         self.sim = Sim::new(self.sim.defs.clone(), self.sim.rules);
+        self.begin_again();
+    }
+
+    /// Training: the fight has begun already.
+    pub fn reset(&mut self) {
+        self.sim = close_fight(self.sim.defs.clone(), self.sim.rules, 1800);
+        self.begin_again();
+    }
+
+    /// Training: the opponent is beaten already.
+    pub fn judge(&mut self) {
+        self.sim = Sim::judgment(self.sim.defs.clone(), self.sim.rules, 0);
+        self.begin_again();
+    }
+
+    fn begin_again(&mut self) {
+        self.tally = Tally::default();
         self.previous = positions(&self.sim);
         self.recording = Replay::new(&self.sim);
         self.first = 0;
@@ -143,9 +222,24 @@ impl Match {
     }
 
     /// Inputs for the next step from the source of this match.
-    fn next_inputs(&mut self, live: [InputFrame; 2]) -> [InputFrame; 2] {
+    fn next_inputs(
+        &mut self,
+        live: [InputFrame; 2],
+        training: &mut Training,
+        drill: &Drill,
+    ) -> [InputFrame; 2] {
         match &mut self.source {
-            Source::Players => live,
+            Source::Sides([first, Side::Dummy], ais) => {
+                let live = match first {
+                    Side::Computer(_) => ais[0].next(&self.sim, 0),
+                    _ => live[0],
+                };
+                training.inputs(&self.sim, drill, live, &mut ais[1])
+            }
+            Source::Sides(sides, ais) => [0, 1].map(|who| match sides[who] {
+                Side::Computer(_) => ais[who].next(&self.sim, who),
+                _ => live[who],
+            }),
             Source::Mash(mashers) => mashers.each_mut().map(|(rng, input)| {
                 if rng.chance(20) {
                     let direction = 1 << rng.below(4);
@@ -259,13 +353,13 @@ fn show_inputs(def: &FighterDef, id: &str) -> Option<Vec<[InputFrame; 2]>> {
     Some(pairs)
 }
 
-/// A fight that has begun, with both fighters close together and a full Sin meter.
-fn close_fight(defs: [Arc<FighterDef>; 2]) -> Sim {
-    let mut sim = Sim::new(defs, Rules::default());
+/// A fight that has begun, with both fighters `gap` apart and a full Sin meter.
+fn close_fight(defs: [Arc<FighterDef>; 2], rules: Rules, gap: i32) -> Sim {
+    let mut sim = Sim::new(defs, rules);
     while sim.state.phase != Phase::Fight {
         sim.step([InputFrame::NONE; 2]);
     }
-    for (fighter, x) in sim.state.fighters.iter_mut().zip([-550, 550]) {
+    for (fighter, x) in sim.state.fighters.iter_mut().zip([-gap / 2, gap / 2]) {
         fighter.x = x;
         fighter.meter = MAX_METER;
     }
@@ -280,30 +374,49 @@ fn positions(sim: &Sim) -> [(i32, i32); 2] {
 pub fn plugin(app: &mut App) {
     app.insert_resource(Time::<Fixed>::from_hz(f64::from(FPS)))
         .init_resource::<Pause>()
+        .init_resource::<Upcoming>()
+        .init_resource::<Training>()
         .add_message::<FightEvent>()
-        .add_systems(Update, controls)
+        .add_systems(PreUpdate, begin)
+        .add_systems(Update, single_step)
         .add_systems(FixedUpdate, step)
         .add_systems(Last, (save_recording, screenshot));
 }
 
-fn controls(
-    keys: Res<ButtonInput<KeyCode>>,
-    pads: Query<&Gamepad>,
-    mut pause: ResMut<Pause>,
-    mut fight: ResMut<Match>,
+/// Replaces the match. Everything that belongs to the old one disappears.
+pub fn begin(
+    mut commands: Commands,
+    mut upcoming: ResMut<Upcoming>,
+    assets: Res<AssetFolder>,
+    old: Query<Entity, Or<(With<Body>, With<Fleeting>)>>,
+    mut ready: ResMut<Ready>,
+    mut exit: MessageWriter<AppExit>,
 ) {
-    let start = pads
-        .iter()
-        .any(|pad| pad.just_pressed(GamepadButton::Start));
-    let over = matches!(fight.sim.state.phase, Phase::MatchOver(_));
-    if over && (start || keys.just_pressed(KeyCode::Enter)) {
-        if matches!(fight.source, Source::Players) {
-            fight.restart();
-        }
-    } else if start || keys.just_pressed(KeyCode::Escape) {
-        pause.0 = !pause.0;
+    if upcoming.0.is_none() {
+        return;
     }
-    // Single step for inspecting frames.
+    let Some(fight) = upcoming.0.take() else {
+        return;
+    };
+    match Looks::load(&assets.0, &fight.sim.defs) {
+        Ok(looks) => {
+            for entity in &old {
+                commands.entity(entity).despawn();
+            }
+            ready.0 = false;
+            commands.insert_resource(fight);
+            commands.insert_resource(looks);
+            commands.insert_resource(Training::default());
+        }
+        Err(message) => {
+            error!("{message}");
+            exit.write(AppExit::error());
+        }
+    }
+}
+
+/// F3 advances a paused fight by one frame.
+fn single_step(keys: Res<ButtonInput<KeyCode>>, pause: Res<Pause>, mut fight: ResMut<Match>) {
     if pause.0 && keys.just_pressed(KeyCode::F3) {
         advance(&mut fight, [InputFrame::NONE; 2]);
     }
@@ -315,6 +428,8 @@ fn step(
     options: Res<Options>,
     mut players: ResMut<Players>,
     mut fight: ResMut<Match>,
+    mut training: ResMut<Training>,
+    flow: Res<Flow>,
     mut messages: MessageWriter<FightEvent>,
 ) {
     if pause.0 || !ready.0 {
@@ -325,11 +440,16 @@ fn step(
         .screenshot_at
         .is_some_and(|tick| fight.age() + FPS < tick)
     {
-        let inputs = fight.next_inputs([InputFrame::NONE; 2]);
+        let inputs = fight.next_inputs([InputFrame::NONE; 2], &mut training, &flow.drill);
         advance(&mut fight, inputs);
     }
-    let inputs = fight.next_inputs(players.take());
-    for event in advance(&mut fight, inputs) {
+    let live = players.take();
+    let inputs = fight.next_inputs(live, &mut training, &flow.drill);
+    let events = advance(&mut fight, inputs);
+    if flow.mode == Mode::Training && fight.sim.state.phase == Phase::Fight {
+        training.after_step(&mut fight.sim, &flow.drill, live[0], &events);
+    }
+    for event in events {
         messages.write(FightEvent(event));
     }
 }
@@ -337,7 +457,9 @@ fn step(
 fn advance(fight: &mut Match, inputs: [InputFrame; 2]) -> Vec<Event> {
     fight.previous = positions(&fight.sim);
     fight.recording.push(inputs);
-    fight.sim.step(inputs)
+    let events = fight.sim.step(inputs);
+    fight.tally.observe(0, &fight.sim, &events);
+    events
 }
 
 /// Writes the replay when the program ends.
@@ -368,7 +490,7 @@ fn screenshot(
     mut pause: ResMut<Pause>,
     mut taken: Local<bool>,
 ) {
-    let Some(tick) = options.screenshot_at else {
+    let Some(tick) = options.screenshot_at.filter(|_| options.script.is_none()) else {
         return;
     };
     if *taken || !ready.0 || fight.age() < tick {
@@ -398,7 +520,7 @@ mod tests {
             let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
             let def = Arc::new(FighterDef::from_ron(&text).unwrap());
             for (index, mv) in def.moves.iter().enumerate() {
-                let mut sim = close_fight([def.clone(), def.clone()]);
+                let mut sim = close_fight([def.clone(), def.clone()], Rules::default(), 1100);
                 let mut script = show_inputs(&def, &mv.id).unwrap();
                 script.extend([[InputFrame::NONE; 2]; 12]);
                 let performed = script.into_iter().any(|inputs| {

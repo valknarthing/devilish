@@ -5,6 +5,7 @@ use devilish_sim::{Action, Rect as SimRect};
 
 use crate::bridge::{Match, to_scene};
 use crate::cli::Options;
+use crate::flow::{Flow, Mode};
 
 #[derive(Resource)]
 struct ShowBoxes(bool);
@@ -21,7 +22,12 @@ pub fn plugin(app: &mut App) {
             Update,
             frame_rate.run_if(|options: Res<Options>| options.fps),
         )
-        .add_systems(Update, (toggle, draw.run_if(|show: Res<ShowBoxes>| show.0)));
+        .add_systems(Update, (toggle, draw.run_if(wanted)));
+}
+
+fn wanted(show: Res<ShowBoxes>, flow: Res<Flow>) -> bool {
+    let visible = flow.fighting() || flow.paused();
+    visible && (show.0 || flow.mode == Mode::Training && flow.drill.boxes)
 }
 
 /// Reports average and worst frame every two seconds.

@@ -26,3 +26,8 @@
   swings too
 - Keyboard for two players, gamepads with press-to-join, pause when a gamepad disconnects
 - Replays, hit box view, frame stepping
+- Computer opponents with five difficulties and a personality for every fighter
+- Arcade, Versus, Duel, Survival, Training and Demo, with menus for keyboard and gamepad
+- The Devil as endboss with a second life, playable after Arcade runs with all seven others
+- Scores, highscore tables, endings, options and saved progress
+- Balance of all fighters measured with thousands of computer matches

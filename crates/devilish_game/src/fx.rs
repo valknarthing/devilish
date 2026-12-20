@@ -14,8 +14,9 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use devilish_sim::data::Kind;
 use devilish_sim::{Action, Event, Phase};
 
-use crate::bridge::{FightEvent, Match, to_scene};
+use crate::bridge::{FightEvent, Fleeting, Match, to_scene};
 use crate::cli::{Gore, Options};
+use crate::flow::Flow;
 use crate::model::{Body, Looks, Magic, Part, PartKind, current_scene, current_strike};
 
 /// Upper limit, old particles go first.
@@ -714,6 +715,7 @@ fn grow_rubies(
             particles.sparks(place, Vec3::Y, 3, 2.6, Magic::Crystal.color());
             let height = particles.range(0.5, 1.0) * size - 0.3;
             commands.spawn((
+                Fleeting,
                 Riser {
                     height,
                     age: 0.0,
@@ -771,6 +773,7 @@ fn raise_hands(
             particles.sparks(place, Vec3::Y, 5, 2.4, Magic::Grave.color());
             let height = particles.range(0.42, 0.78);
             commands.spawn((
+                Fleeting,
                 Riser {
                     height,
                     age,
@@ -878,6 +881,7 @@ fn projectiles(
             .projectile_def(projectile)
             .map_or(0.4, |def| def.hit.area.3 as f32 / 1000.0);
         commands.spawn((
+            Fleeting,
             ProjectileLight,
             PointLight {
                 color: Color::linear_rgb(color[0] / 9.0, color[1] / 9.0, color[2] / 9.0),
@@ -919,6 +923,7 @@ fn projectiles(
                 let long = size * if i % 2 == 0 { 0.75 } else { 0.95 };
                 let place = at + along * size * 0.25 + Vec3::Z * (i % 3 - 1) as f32 * 0.08;
                 commands.spawn((
+                    Fleeting,
                     ProjectileLight,
                     Mesh3d(rubies.0.clone()),
                     MeshMaterial3d(rubies.1.clone()),
@@ -1006,6 +1011,8 @@ fn burn(
     mut pyres: Query<(Entity, &mut Pyre, &Transform)>,
     mut particles: ResMut<Particles>,
     mut last: Local<[f32; 2]>,
+    flow: Res<Flow>,
+    mut anger: Local<f32>,
 ) {
     let sim = &fight.sim;
     let fire = |who: usize, index: usize| {
@@ -1023,6 +1030,23 @@ fn burn(
                 let at = place + particles.any() * 0.35 + Vec3::Y * particles.range(0.2, 1.5);
                 particles.flame(at, 1.3);
             }
+        }
+    }
+    // The second life of the endboss burns all the time, most of all while it begins.
+    for (who, fighter) in sim.state.fighters.iter().enumerate() {
+        if !fighter.enraged || flow.in_menus() {
+            continue;
+        }
+        let rising = fighter.action == Action::Rise;
+        *anger += time.delta_secs() * if rising { 260.0 } else { 42.0 };
+        let place = fight.position(who, 1.0);
+        let reach = if rising { 0.75 } else { 0.34 };
+        while *anger >= 1.0 {
+            *anger -= 1.0;
+            let around = particles.any() * reach;
+            let height = particles.range(0.1, 2.1);
+            let size = if rising { 1.2 } else { 0.5 };
+            particles.flame(place + Vec3::new(around.x, height, around.z), size);
         }
     }
     for shot in &sim.state.projectiles {
@@ -1043,7 +1067,7 @@ fn burn(
     for (who, x) in spots {
         if (x - last[who]).abs() > 0.14 {
             last[who] = x;
-            commands.spawn((Pyre(0.75), Transform::from_xyz(x, 0.0, 0.0)));
+            commands.spawn((Fleeting, Pyre(0.75), Transform::from_xyz(x, 0.0, 0.0)));
         }
     }
     for (entity, mut pyre, place) in &mut pyres {
@@ -1167,6 +1191,7 @@ fn heads(
         let facing = fight.sim.state.fighters[winner].facing as f32;
         commands
             .spawn((
+                Fleeting,
                 FlyingHead {
                     velocity: Vec3::new(facing * 2.3, 3.4, 0.9),
                     spin: Vec3::new(2.0, 4.0, -facing * 9.0),

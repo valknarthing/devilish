@@ -1,0 +1,262 @@
+//! Connects [`Flow`] with the rest: buttons go in, orders come out.
+
+use std::collections::VecDeque;
+
+use bevy::prelude::*;
+use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
+use devilish_sim::Phase;
+
+use crate::audio::Jingles;
+use crate::bridge::{AssetFolder, Match, Pause, Upcoming};
+use crate::cli::Options;
+use crate::flow::{Flow, Mode, Nav, Order, Outcome, Screen};
+use crate::input::Players;
+use crate::loading::Ready;
+use crate::save::{Place, Save};
+use crate::training::Training;
+
+/// Steps between the end of a match and the next screen.
+const LAST_WORDS: u32 = 190;
+/// Frames between two steps of a script.
+const SCRIPT_PACE: u32 = 14;
+
+/// Everything that moves the game from screen to screen.
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Drive;
+
+/// Automated button presses, see `--script`.
+#[derive(Resource, Default)]
+struct Script {
+    steps: VecDeque<String>,
+    pause: u32,
+    running: bool,
+}
+
+/// Runs the session.
+pub fn plugin(app: &mut App) {
+    let steps = app
+        .world()
+        .resource::<Options>()
+        .script
+        .iter()
+        .flat_map(|text| text.split(','))
+        .map(|step| step.trim().to_string())
+        .collect::<VecDeque<_>>();
+    app.insert_resource(Script {
+        running: !steps.is_empty(),
+        steps,
+        pause: 60,
+    })
+    .add_systems(
+        Update,
+        (script, drive, obey, apply_settings).chain().in_set(Drive),
+    );
+}
+
+fn drive(
+    time: Res<Time<Real>>,
+    ready: Res<Ready>,
+    fight: Res<Match>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut flow: ResMut<Flow>,
+    mut save: ResMut<Save>,
+    mut players: ResMut<Players>,
+    mut pause: ResMut<Pause>,
+    mut training: ResMut<Training>,
+) {
+    let flow = flow.bypass_change_detection();
+    let before = flow.screen;
+    // A long frame while something loads must not eat the countdown.
+    flow.tick(time.delta_secs().min(0.1), ready.0);
+    let mut navs = std::mem::take(&mut players.nav);
+    if players.escape {
+        navs[0].back = true;
+        navs[0].start = flow.fighting();
+        // Only for going back: it must never confirm anything.
+        navs[0].ok = false;
+    }
+    if std::mem::take(&mut players.lost) && flow.fighting() && flow.mode != Mode::Demo {
+        // Nobody loses a round to an empty battery.
+        navs[0].start = true;
+    }
+    if flow.fighting() && flow.mode != Mode::Demo {
+        // Kicks are kicks here, not choices.
+        for nav in &mut navs {
+            *nav = Nav {
+                start: nav.start,
+                ..default()
+            };
+        }
+    }
+    let mut changed = save.bypass_change_detection().clone();
+    flow.press(navs, &mut changed);
+    if let Phase::MatchOver(winner) = fight.sim.state.phase
+        && fight.sim.state.phase_frame > LAST_WORDS
+        && ready.0
+    {
+        let fighter = &fight.sim.state.fighters[0];
+        let outcome = Outcome {
+            winner,
+            tally: fight.tally.clone(),
+            health: fighter.health * 100 / fight.sim.defs[0].health,
+        };
+        flow.finished(outcome, &mut changed);
+    }
+    save.set_if_neq(changed);
+    if flow.mode == Mode::Training && flow.fighting() {
+        if keys.just_pressed(KeyCode::F5) {
+            training.record();
+        }
+        if keys.just_pressed(KeyCode::F6) {
+            training.play();
+        }
+    }
+    if flow.screen != before {
+        // The kick that chose a line must not become a kick in the fight.
+        players.mute();
+    }
+    pause.set_if_neq(Pause(flow.paused()));
+}
+
+fn obey(
+    mut flow: ResMut<Flow>,
+    keys: Res<ButtonInput<KeyCode>>,
+    assets: Res<AssetFolder>,
+    save: Res<Save>,
+    place: Res<Place>,
+    mut upcoming: ResMut<Upcoming>,
+    mut fight: ResMut<Match>,
+    mut training: ResMut<Training>,
+    mut jingles: ResMut<Jingles>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let mut orders = flow.bypass_change_detection().take_orders();
+    if flow.mode == Mode::Training && flow.fighting() && keys.just_pressed(KeyCode::F7) {
+        orders.push(Order::Reset);
+    }
+    for order in orders {
+        let next = match order {
+            Order::Fight(setup) => Match::prepare(&setup, &assets.0),
+            Order::Backdrop => Match::backdrop(&assets.0),
+            Order::Rematch => {
+                fight.restart();
+                continue;
+            }
+            Order::Reset => {
+                fight.reset();
+                continue;
+            }
+            Order::Judgment => {
+                fight.judge();
+                continue;
+            }
+            Order::Record => {
+                training.record();
+                continue;
+            }
+            Order::Play => {
+                training.play();
+                continue;
+            }
+            Order::Store => {
+                if let Err(problem) = save.store(&place) {
+                    error!("cannot save: {problem}");
+                }
+                continue;
+            }
+            Order::Quit => {
+                exit.write(AppExit::Success);
+                continue;
+            }
+            Order::Sound(name) => {
+                jingles.0.push(name);
+                continue;
+            }
+        };
+        match next {
+            Ok(next) => upcoming.0 = Some(next),
+            Err(problem) => {
+                error!("{problem}");
+                exit.write(AppExit::error());
+            }
+        }
+    }
+}
+
+fn apply_settings(save: Res<Save>, mut options: ResMut<Options>) {
+    if save.is_changed() && !options.gore_given && options.gore != save.settings.gore {
+        options.gore = save.settings.gore;
+    }
+}
+
+/// Presses buttons for automated checks. Steps: ok, back, up, down, left, right, start (with a 2
+/// at the end for player two, for example `ok2`),
+/// `wait:SECONDS`, `fight` (until a match runs), `win`, `lose`, `low` (health of player two) and
+/// `shot:FILE`.
+fn script(
+    mut commands: Commands,
+    mut script: ResMut<Script>,
+    ready: Res<Ready>,
+    mut players: ResMut<Players>,
+    mut fight: ResMut<Match>,
+    flow: Res<Flow>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    if !script.running || !ready.0 && flow.screen != Screen::Card {
+        return;
+    }
+    if script.pause > 0 {
+        script.pause -= 1;
+        return;
+    }
+    let Some(step) = script.steps.front().cloned() else {
+        script.running = false;
+        exit.write(AppExit::Success);
+        return;
+    };
+    script.pause = SCRIPT_PACE;
+    let (name, value) = step.split_once(':').unwrap_or((&step, ""));
+    let fighting = flow.fighting() && ready.0;
+    let begun = fighting && fight.sim.state.phase != Phase::Intro;
+    // A trailing 2 means player two.
+    let (name, who) = match name.strip_suffix('2') {
+        Some(name) => (name, 1),
+        None => (name, 0),
+    };
+    let nav = &mut players.nav[who];
+    match name {
+        "ok" => nav.ok = true,
+        "back" => nav.back = true,
+        "up" => nav.up = true,
+        "down" => nav.down = true,
+        "left" => nav.left = true,
+        "right" => nav.right = true,
+        "start" => nav.start = true,
+        "wait" => script.pause = (value.parse().unwrap_or(1.0) * 60.0) as u32,
+        "fight" | "win" | "lose" | "low" if !begun => {
+            script.pause = 2;
+            return;
+        }
+        "fight" => {}
+        "low" => fight.sim.state.fighters[1].health = 1,
+        "win" | "lose" => {
+            fight.sim.state.phase = Phase::MatchOver(Some(usize::from(name == "lose")));
+            fight.sim.state.phase_frame = LAST_WORDS;
+        }
+        "shot" => {
+            // The program must not end before the picture is written.
+            script.pause = 100_000;
+            commands
+                .spawn(Screenshot::primary_window())
+                .observe(save_to_disk(std::path::PathBuf::from(value)))
+                .observe(|_: On<Remove<Captured>>, mut script: ResMut<Script>| {
+                    script.pause = 5;
+                });
+        }
+        other => {
+            error!("unknown step {other}");
+            exit.write(AppExit::error());
+        }
+    }
+    script.steps.pop_front();
+}

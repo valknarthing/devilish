@@ -9,12 +9,17 @@ mod audio;
 mod bridge;
 mod cli;
 mod debug;
+mod flow;
 mod fx;
+mod game;
 mod hud;
 mod input;
 mod loading;
 mod model;
+mod pages;
+mod save;
 mod stage;
+mod training;
 
 use bevy::prelude::*;
 use bevy::window::{PresentMode, WindowResolution};
@@ -28,22 +33,45 @@ fn main() -> AppExit {
         }
     };
     let assets = cli::asset_root();
-    let fight = match bridge::Match::start(&options, &assets) {
+    let place = save::Place::find();
+    let save = save::Save::load(&place);
+    let mut options = options;
+    if !options.gore_given {
+        options.gore = save.settings.gore;
+    }
+    let first = if options.direct {
+        bridge::Match::start(&options, &assets)
+    } else {
+        bridge::Match::backdrop(&assets)
+    };
+    let fight = match first {
         Ok(fight) => fight,
         Err(message) => {
             eprintln!("devilish: {message}");
             return AppExit::error();
         }
     };
-
-    let looks = fight.sim.defs.each_ref();
-    let looks = match looks.map(|def| model::Look::load(&assets, def)) {
-        [Ok(a), Ok(b)] => model::Looks([a, b]),
-        [Err(message), _] | [_, Err(message)] => {
+    let looks = match model::Looks::load(&assets, &fight.sim.defs) {
+        Ok(looks) => looks,
+        Err(message) => {
             eprintln!("devilish: {message}");
             return AppExit::error();
         }
     };
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(1, |time| time.as_secs());
+    let mut flow = if options.direct {
+        flow::Flow::direct(options.fighters.clone())
+    } else {
+        flow::Flow::new(seed)
+    };
+    flow.autoplay = options.autoplay;
+    if let Some(mode) = options.mode {
+        flow.mode = mode;
+        let [a, b] = options.fighters.clone();
+        flow.begin(a, b, &save);
+    }
 
     App::new()
         .add_plugins(
@@ -59,7 +87,7 @@ fn main() -> AppExit {
                         } else {
                             PresentMode::AutoVsync
                         },
-                        resizable: options.screenshot_at.is_none(),
+                        resizable: options.screenshot_at.is_none() && options.script.is_none(),
                         ..default()
                     }),
                     ..default()
@@ -72,6 +100,10 @@ fn main() -> AppExit {
         .insert_resource(options)
         .insert_resource(fight)
         .insert_resource(looks)
+        .insert_resource(flow)
+        .insert_resource(save)
+        .insert_resource(place)
+        .insert_resource(bridge::AssetFolder(assets))
         .add_plugins((
             input::plugin,
             bridge::plugin,
@@ -83,6 +115,8 @@ fn main() -> AppExit {
             audio::plugin,
             hud::plugin,
             debug::plugin,
+            game::plugin,
+            pages::plugin,
         ))
         .run()
 }

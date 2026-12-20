@@ -8,7 +8,7 @@ use bevy::input::gamepad::GamepadConnectionEvent;
 use bevy::prelude::*;
 use devilish_sim::InputFrame as I;
 
-use crate::bridge::Pause;
+use crate::flow::Nav;
 
 /// Stick deflection that counts as a direction.
 const DEAD_ZONE: f32 = 0.45;
@@ -21,6 +21,16 @@ pub struct Players {
     pressed: [I; 2],
     /// Assigned gamepads.
     pub pads: [Option<Entity>; 2],
+    /// Menu buttons pressed in this frame.
+    pub nav: [Nav; 2],
+    /// Escape was pressed: back in menus, pause in a fight.
+    pub escape: bool,
+    /// A gamepad in use was unplugged.
+    pub lost: bool,
+    /// Buttons that chose something in a menu and must be released before they count again.
+    muted: [u16; 2],
+    /// Held direction and the seconds until it repeats.
+    repeat: [(u16, f32); 2],
 }
 
 impl Players {
@@ -29,6 +39,13 @@ impl Players {
         let frames = [0, 1].map(|who| self.held[who].with(self.pressed[who].0));
         self.pressed = [I::NONE; 2];
         frames
+    }
+
+    /// Ignores everything that is held right now until it is released.
+    pub fn mute(&mut self) {
+        self.muted = self.held.map(|held| held.0);
+        self.held = [I::NONE; 2];
+        self.pressed = [I::NONE; 2];
     }
 }
 
@@ -85,16 +102,12 @@ pub fn plugin(app: &mut App) {
 }
 
 /// Frees the player of an unplugged gamepad and pauses, so nobody loses a round to a dead battery.
-fn disconnect(
-    mut events: MessageReader<GamepadConnectionEvent>,
-    mut players: ResMut<Players>,
-    mut pause: ResMut<Pause>,
-) {
+fn disconnect(mut events: MessageReader<GamepadConnectionEvent>, mut players: ResMut<Players>) {
     for event in events.read().filter(|event| event.disconnected()) {
-        for pad in &mut players.pads {
-            if *pad == Some(event.gamepad) {
-                *pad = None;
-                pause.0 = true;
+        for who in 0..2 {
+            if players.pads[who] == Some(event.gamepad) {
+                players.pads[who] = None;
+                players.lost = true;
             }
         }
     }
@@ -112,22 +125,57 @@ fn join(mut players: ResMut<Players>, pads: Query<(Entity, &Gamepad)>) {
     }
 }
 
-fn read(mut players: ResMut<Players>, keys: Res<ButtonInput<KeyCode>>, pads: Query<&Gamepad>) {
+fn read(
+    mut players: ResMut<Players>,
+    keys: Res<ButtonInput<KeyCode>>,
+    pads: Query<&Gamepad>,
+    time: Res<Time<Real>>,
+) {
+    players.escape = keys.just_pressed(KeyCode::Escape);
     for who in 0..2 {
         let (mut held, mut pressed) = (0, 0);
         for (key, bits) in KEYS[who] {
             held |= if keys.pressed(key) { bits } else { 0 };
             pressed |= if keys.just_pressed(key) { bits } else { 0 };
         }
+        let mut start = false;
         if let Some(pad) = players.pads[who].and_then(|pad| pads.get(pad).ok()) {
+            start = pad.just_pressed(GamepadButton::Start);
             held |= stick(pad.left_stick());
             for (button, bits) in PAD {
                 held |= if pad.pressed(button) { bits } else { 0 };
                 pressed |= if pad.just_pressed(button) { bits } else { 0 };
             }
         }
+        let (direction, step) = repeat(players.repeat[who], held & 15, time.delta_secs());
+        players.repeat[who] = direction;
+        let enter = who == 0 && keys.any_just_pressed([KeyCode::Enter, KeyCode::Space]);
+        players.nav[who] = Nav {
+            up: step & I::UP != 0,
+            down: step & I::DOWN != 0,
+            left: step & I::LEFT != 0,
+            right: step & I::RIGHT != 0,
+            ok: pressed & I::LK != 0 || enter,
+            back: pressed & I::HK != 0,
+            start,
+        };
+        players.muted[who] &= held;
+        held &= !players.muted[who];
+        pressed &= !players.muted[who];
         players.held[who] = I(held);
         players.pressed[who] = players.pressed[who].with(pressed);
+    }
+}
+
+/// Directions that count in a menu now: at once when they change, then again and again.
+fn repeat((last, left): (u16, f32), held: u16, seconds: f32) -> ((u16, f32), u16) {
+    if held != last {
+        // Only what is new: rolling from down to down-left is not another step down.
+        ((held, 0.42), held & !last)
+    } else if held != 0 && left <= seconds {
+        ((held, 0.11), held)
+    } else {
+        ((held, left - seconds), 0)
     }
 }
 
@@ -155,6 +203,17 @@ mod tests {
     fn stick_has_a_dead_zone_and_diagonals() {
         assert_eq!(stick(Vec2::new(0.2, -0.3)), 0);
         assert_eq!(stick(Vec2::new(0.7, -0.7)), I::RIGHT | I::DOWN);
+    }
+
+    #[test]
+    fn held_directions_repeat_after_a_pause() {
+        let (mut state, mut steps) = ((0, 0.0), 0);
+        for _ in 0..60 {
+            let (next, step) = repeat(state, I::DOWN, 1.0 / 60.0);
+            state = next;
+            steps += i32::from(step == I::DOWN);
+        }
+        assert!((5..=7).contains(&steps), "{steps} steps in a second");
     }
 
     #[test]

@@ -10,7 +10,7 @@
 
 ```
 keyboard, gamepads ──> input::Players ──┐
-random inputs, replay ──────────────────┤
+computer, dummy, random inputs, replay ─┤
                                         v
                          bridge::step, 60 times per second
                                         │ [InputFrame; 2]
@@ -31,6 +31,11 @@ random inputs, replay ──────────────────┤
 | Module | Task |
 |---|---|
 | `bridge` | Runs the simulation and passes on its events |
+| `flow` | Which screen comes next. A state machine without graphics: buttons in, orders out |
+| `game` | Feeds buttons to `flow` and carries out its orders. Runs `--script` |
+| `pages` | Draws all screens outside of a fight, and the training display |
+| `save` | Progress, settings, highscores as JSON, with a backup. Damaged files are kept, not overwritten |
+| `training` | Dummy, recorder, measured frame advantage |
 | `loading` | Black curtain until models, arena and shaders are ready. The match waits for it |
 | `model` | Fighters: clips, limb placement, weapons, wings, severed heads |
 | `stage` | Camera, shake, slow motion, image effects |
@@ -45,9 +50,29 @@ The simulation knows only range, length and beats of a Damnation (`damnations` i
 `assets/fighters/*.ron`). What it looks like is in `assets/looks/*.ron`: clips for both fighters, the
 grip, the moment of the cut and the camera shots. A beat triggers blood, sound and shake.
 
+## From match to match
+
+`flow` never touches the running match. It returns an `Order::Fight` with fighters, rules and who
+controls them; `game` builds the match and puts it into `Upcoming`. At the beginning of the next
+frame `bridge::begin` removes everything that belongs to the old match (`Body`, `Fleeting`) and
+inserts the new `Match` and `Looks`. Models, bars and curtain are built whenever `Looks` changes.
+
+Menus show a match too, the backdrop, in which nobody presses anything.
+
+## Computer players
+
+`devilish_sim::Ai` sees the world as it was some frames ago and returns an `InputFrame` like a human.
+It makes plans from the frame data of its fighter (`moves`) and their personality (`style`).
+Its skill from 0 to 100 sets reaction time, mistakes, guard and combos. It never reads the inputs
+of the opponent. After changing numbers of a fighter, run `cargo xtask balance`.
+
+`campaign` holds ladder, unlocking and highscore tables, `score` counts points. Both are part of the
+simulation crate, so tests play complete Arcade runs without graphics.
+
 ## Rules worth keeping
 
-1. **Only the simulation decides.** Graphics read its state and never write to it.
+1. **Only the simulation decides.** Graphics read its state and never write to it. The one exception
+   is `training`, which refills health and meter.
 2. **Same inputs, same match.** Integers only, a seeded random generator, no clock, no hash maps
    with random order. This gives us replays, tests without graphics, and the option of online play.
    `tests/reference_hash.txt` pins the result of one match for Linux and Windows.

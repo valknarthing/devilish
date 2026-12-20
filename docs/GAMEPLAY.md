@@ -2,6 +2,48 @@
 
 Best of three rounds, 99 seconds each. All times are frames: 60 frames are one second.
 
+## Modes
+
+- **Arcade:** the six other fighters in random order, then the Devil. The Devil's own run has eight
+  circles. Losing offers nine seconds to go on against the same opponent, but the score starts again at zero.
+- **Versus, Duel:** single matches with a win counter. The round length is an option.
+- **Survival:** one round per enemy. Each victory gives back 20% of full health, and enemies get better.
+- **Training:** F5 records the dummy, F6 plays it, F7 goes back to the middle, F1 shows hit boxes.
+  The pause menu offers the same and more, for example practising Damnations.
+
+### Difficulty
+
+| Level | Bonus |
+|---|---|
+| Mercy | x 1.0 |
+| Penance | x 1.5 |
+| Torment | x 2.0 |
+| Perdition | x 2.5 |
+| Oblivion | x 3.0 |
+
+Opponents get a little better with every circle. They react later than you may fear: even on Oblivion
+they see what you do with a delay, and never which buttons you press.
+
+### The endboss
+
+When the Devil would lose the match, they stand up once more with 70% health, hit 15% harder, move
+35% faster and gain Sin by themselves. The clock starts again. A freed, playable Devil has none of this.
+
+### Score
+
+| For | Points |
+|---|---|
+| Damage | 10 per point |
+| Combos from three hits on | 60 x number of hits, for every further hit |
+| First blood, per round | 500 |
+| Round won untouched | 5,000 |
+| Time left in won rounds | 50 per second |
+| Damnation | 5,000 |
+| Victory | 2,000 |
+
+The sum is multiplied by the bonus of the difficulty. In Survival the bonus grows by 10% per enemy.
+There is a table of ten for every difficulty and one for Survival.
+
 ## Basics
 
 - **Block** is a button. Standing block stops high, mid and overhead attacks, crouching block stops

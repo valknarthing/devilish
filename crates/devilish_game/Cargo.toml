@@ -21,6 +21,7 @@ bevy_kira_audio.workspace = true
 devilish_sim.workspace = true
 ron.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

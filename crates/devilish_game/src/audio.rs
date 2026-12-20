@@ -12,12 +12,18 @@ use devilish_sim::{Action, Event, Phase};
 
 use crate::bridge::{FightEvent, Match, Pause};
 use crate::cli::{Gore, Options};
+use crate::flow::{Flow, Screen};
 use crate::loading::Ready;
 use crate::model::{Looks, Magic, current_strike};
+use crate::save::{LOUDEST, Save};
 
 /// Channel of the music.
 #[derive(Resource)]
 struct Music;
+
+/// Sounds of menus, waiting to be played.
+#[derive(Resource, Default)]
+pub struct Jingles(pub Vec<&'static str>);
 
 /// Loudness in decibels.
 const MUSIC: f32 = -15.0;
@@ -60,6 +66,8 @@ const SINGLES: [&str; 22] = [
 
 #[derive(Resource)]
 struct Sounds {
+    /// Chosen volume of effects in decibels, on top of [`EFFECTS`].
+    volume: f32,
     files: HashMap<&'static str, Vec<Handle<AudioSource>>>,
     next: usize,
 }
@@ -76,10 +84,12 @@ impl Sounds {
 pub fn plugin(app: &mut App) {
     app.add_plugins(AudioPlugin)
         .add_audio_channel::<Music>()
+        .init_resource::<Jingles>()
         .add_systems(Startup, load)
         .add_systems(
             Update,
-            (effects, movement, music)
+            (volume, jingles, effects, movement, music)
+                .chain()
                 .run_if(|options: Res<Options>| !options.mute && options.screenshot_at.is_none()),
         );
 }
@@ -94,7 +104,11 @@ fn load(mut commands: Commands, assets: Res<AssetServer>) {
         })
         .collect();
     files.extend(SINGLES.map(|name| (name, vec![file(name.into())])));
-    commands.insert_resource(Sounds { files, next: 0 });
+    commands.insert_resource(Sounds {
+        files,
+        next: 0,
+        volume: 0.0,
+    });
 }
 
 /// Plays a sound at a place between left (-1) and right (1).
@@ -106,9 +120,27 @@ fn play(audio: &Audio, sounds: &mut Sounds, name: &str, volume: f32, side: f32) 
     let rate = 0.95 + 0.02 * (sounds.next * 7 % 6) as f64;
     audio
         .play(sound)
-        .with_volume(EFFECTS + volume)
+        .with_volume(EFFECTS + sounds.volume + volume)
         .with_panning(side * 0.6)
         .with_playback_rate(rate);
+}
+
+/// Decibels for a setting: each step is clearly audible, zero is silence.
+fn decibels(setting: u32) -> f32 {
+    match setting {
+        0 => -100.0,
+        _ => -2.6 * LOUDEST.saturating_sub(setting) as f32,
+    }
+}
+
+fn volume(save: Res<Save>, mut sounds: ResMut<Sounds>) {
+    sounds.volume = decibels(save.settings.effects);
+}
+
+fn jingles(audio: Res<Audio>, mut sounds: ResMut<Sounds>, mut jingles: ResMut<Jingles>) {
+    for name in std::mem::take(&mut jingles.0) {
+        play(&audio, &mut sounds, name, -6.0, 0.0);
+    }
 }
 
 fn effects(
@@ -140,6 +172,10 @@ fn effects(
             Event::Jump { who } | Event::Land { who } => say("step", 0.0, of(who)),
             Event::ThrowStart { attacker } => say("grab", 0.0, of(attacker)),
             Event::ThrowTech => say("block", -4.0, of(0)),
+            Event::Rise { .. } => {
+                say("damnation", 0.0, 0.0);
+                say("fire", 4.0, 0.0);
+            }
             Event::Breaker { who } | Event::Enhanced { who, .. } => say("burst", -1.0, of(who)),
             Event::ProjectileSpawn {
                 owner,
@@ -221,13 +257,16 @@ fn music(
     fight: Res<Match>,
     ready: Res<Ready>,
     pause: Res<Pause>,
+    flow: Res<Flow>,
+    save: Res<Save>,
     mut playing: Local<Option<&'static str>>,
-    mut quiet: Local<bool>,
+    mut last: Local<Option<f32>>,
 ) {
     if !ready.0 {
         return;
     }
     let track = match fight.sim.state.phase {
+        _ if flow.in_menus() => "music_judgment",
         Phase::Judgment(_) | Phase::MatchOver(_) => "music_judgment",
         _ => "music_fight",
     };
@@ -241,9 +280,14 @@ fn music(
             .with_volume(MUSIC)
             .fade_in(fade(400));
     }
-    if pause.0 != *quiet {
-        *quiet = pause.0;
-        let volume = if pause.0 { -12.0 } else { 0.0 };
+    let hush = if pause.0 && flow.screen != Screen::Card {
+        -12.0
+    } else {
+        0.0
+    };
+    let volume = decibels(save.settings.music) + hush;
+    if *last != Some(volume) {
+        *last = Some(volume);
         channel.set_volume(volume).fade_in(fade(250));
     }
 }
