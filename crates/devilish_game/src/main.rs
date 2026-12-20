@@ -4,6 +4,9 @@
 //! at 60 steps per second ([`bridge`]) and shows the result ([`stage`], [`arena`],
 //! [`model`], [`fx`], [`hud`], [`debug`]).
 
+// Windows: no console window beside the game.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod arena;
 mod audio;
 mod bridge;
@@ -32,12 +35,18 @@ fn main() -> AppExit {
     let options = match cli::Options::parse(std::env::args().skip(1)) {
         Ok(options) => options,
         Err(message) => {
-            eprintln!("{message}");
-            return AppExit::from_code(u8::from(message != cli::HELP) * 2);
+            let asked = message == cli::HELP || message == cli::VERSION;
+            if asked {
+                println!("{message}");
+            } else {
+                eprintln!("{message}");
+            }
+            return AppExit::from_code(u8::from(!asked) * 2);
         }
     };
     let assets = cli::asset_root();
     let place = save::Place::find();
+    place.report_crashes();
     let save = save::Save::load(&place);
     let mut options = options;
     if !options.gore_given {

@@ -112,6 +112,23 @@ impl Place {
         Self(folder().unwrap_or_default().join("save.json"))
     }
 
+    /// Writes the reason of a crash beside the save: players rarely see the console.
+    pub fn report_crashes(&self) {
+        let file = self.0.with_file_name("crash.txt");
+        let usual = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let trace = std::backtrace::Backtrace::force_capture();
+            let version = env!("CARGO_PKG_VERSION");
+            let system = std::env::consts::OS;
+            let text = format!("Devilish {version} on {system}\n{info}\n\n{trace}\n");
+            if let Some(folder) = file.parent() {
+                let _ = std::fs::create_dir_all(folder);
+            }
+            let _ = std::fs::write(&file, text);
+            usual(info);
+        }));
+    }
+
     fn with(&self, ending: &str) -> PathBuf {
         self.0.with_extension(ending)
     }

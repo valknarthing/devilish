@@ -353,6 +353,17 @@ fn draw(
 }
 
 fn title(pen: &Pen, page: Parent) {
+    let version = concat!("Version ", env!("CARGO_PKG_VERSION"));
+    let faint = BONE.with_alpha(0.45);
+    pen.line(
+        page,
+        (1500.0, 1020.0, 390.0),
+        1,
+        version,
+        28.0,
+        faint,
+        false,
+    );
     page.spawn((at(810.0, 96.0, 300.0, 300.0), pen.picture("sigil", false)));
     pen.line(page, (0.0, 370.0, 1920.0), 0, "Devilish", 300.0, BONE, true);
     let motto = "Seven keys. Seven fools. One door.";

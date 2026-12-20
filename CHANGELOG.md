@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-12-20)
+
+A trial version: complete, but not yet tested with real gamepads and on real Windows systems.
 
 - Fight simulation: movement, blocking, throws, combos, projectiles, Sin meter, breakers, rounds
   and judgment
@@ -47,3 +49,6 @@
 - Evenly loud sounds, and music that steps back during finishers
 - Round weapon trails
 - Credits page
+- Packages for Linux and Windows, built with `tools/package.sh`
+- Move lists with frame data for every fighter in `docs/fighters/`, made from the game's own files
+- `crash.txt` beside the save explains a crash

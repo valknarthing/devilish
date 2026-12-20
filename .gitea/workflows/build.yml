@@ -1,10 +1,8 @@
-# Full builds for both platforms, on version tags or by hand. Limited to two jobs, because the
-# runner shares its machine with production services.
+# Full builds for both platforms, only by hand. Releases are built with tools/package.sh on a
+# developer's machine, because the runner shares its machine with production services.
 name: Build
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 env:

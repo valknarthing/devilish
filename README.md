@@ -3,9 +3,9 @@
 A dark 1v1 fighting game for Linux and Windows, written in Rust with
 [Bevy](https://bevyengine.org). Seven cursed fighters climb a ladder that ends at the Devil.
 
-> **Status: in development.** All eight fighters, all modes, eight arenas
-> and all finishers are playable. Still missing: packages to
-> download, and tests with real gamepads and on Windows. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: trial version.** All eight fighters, all modes, eight arenas and all finishers are
+> playable. Still missing: tests with real
+> gamepads and on Windows. See [CHANGELOG.md](CHANGELOG.md).
 
 ![The Lord throws Hel into the air with their greatsword in front of the gates of Helheim](docs/images/fight.png)
 
@@ -27,6 +27,10 @@ Everyone has two Damnations to end a match with, and every arena has a stage kil
 ![All eight arenas](docs/images/arenas.jpg)
 
 ![Choosing a fighter](docs/images/select.png)
+
+Packages for Linux and Windows are on the
+[release page](https://dev.pivoine.art/valknar/devilish/releases). Unpack and start `devilish`. It needs a
+graphics card with Vulkan. From the source, with Rust and Git LFS:
 
 ```bash
 cargo run                                # the game, starting at the title screen
@@ -78,6 +82,8 @@ shaking, and four levels of picture quality. The rules are explained in
 | `cargo xtask balance` | Win rates of all pairings, from thousands of computer matches |
 | `cargo xtask levels` | Compare the difficulties |
 | `cargo xtask moves hel` | Frame data of a fighter |
+| `cargo xtask docs` | Write `docs/fighters/` from the fighter files |
+| `tools/package.sh` | Build the packages of a release in a container |
 | `cargo xtask check-assets` | Find missing clips, sounds, pictures |
 | `cargo run -- --record a.ron` | Save a replay, play it with `--replay a.ron` |
 
@@ -86,6 +92,8 @@ Progress, settings and highscores are in `~/.local/share/devilish` on Linux and
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is organised and why
 - [docs/GAMEPLAY.md](docs/GAMEPLAY.md): rules and numbers
+- [docs/fighters/](docs/fighters/): moves and frame data of every fighter
+- [docs/ADDING_A_FIGHTER.md](docs/ADDING_A_FIGHTER.md): step by step
 - [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md): how models, arena, interface and sound are made
 - [docs/BRAND.md](docs/BRAND.md): colours, type, words
 - [docs/CREDITS.md](docs/CREDITS.md): sources and licences

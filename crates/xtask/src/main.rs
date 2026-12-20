@@ -2,6 +2,7 @@
 
 mod balance;
 mod check;
+mod docs;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -15,7 +16,8 @@ Usage: cargo xtask <task>
   balance [MATCHES] [SKILL]  computer against computer, every pairing (default: 60 matches, skill 70)
   levels [MATCHES]           each difficulty against the next one
   moves ID [MATCHES] [SKILL] how often each move is used, and what it achieves
-  check-assets               fighters, looks, models, sounds and pictures fit together";
+  check-assets               fighters, looks, models, sounds and pictures fit together
+  docs                       write docs/fighters from the fighter files";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -34,6 +36,7 @@ fn main() -> ExitCode {
             number(2, 400).and_then(|matches| balance::moves(id, matches, number(3, 70)?))
         }
         Some("check-assets") => check::run(),
+        Some("docs") => docs::run(false),
         _ => Err(HELP.into()),
     };
     match result {

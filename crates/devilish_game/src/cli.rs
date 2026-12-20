@@ -35,7 +35,11 @@ Usage: devilish [options]
   --boxes                 show hit boxes from the start
   --screenshot-at TICK    save a picture this many steps after the start, then quit
   --screenshot FILE       where to save it (default: screenshot.png)
+  --version               show the version
   --help                  show this text";
+
+/// Shown by `--version`.
+pub const VERSION: &str = concat!("Devilish ", env!("CARGO_PKG_VERSION"));
 
 /// How much of a Damnation is shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -198,6 +202,7 @@ impl Options {
                 "--screenshot-at" => options.screenshot_at = Some(number(value()?)?),
                 "--screenshot" => options.screenshot = value()?.into(),
                 "--help" | "-h" => return Err(HELP.into()),
+                "--version" | "-V" => return Err(VERSION.into()),
                 _ => return Err(format!("unknown option {arg}\n\n{HELP}")),
             }
         }

@@ -4,7 +4,7 @@
 (
     model: "models/reaper.glb",
     weapon: ("Scythe", 1.05),
-    // The scythe only exists while he needs it.
+    // The scythe only exists while it is needed.
     spectral: true,
     magic: Soul,
     // Colours of player two against the same fighter.

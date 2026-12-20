@@ -123,6 +123,16 @@ simulation crate, so tests play complete Arcade runs without graphics.
 6. Strikes: collect all contacts, then apply them, so simultaneous hits trade.
 7. Rounds, time and judgment.
 
+## Releases
+
+1. Set the version in `Cargo.toml` and the heading in `CHANGELOG.md`.
+2. Run all checks from `AGENTS.md`, then `tools/package.sh`. It builds both systems in a container
+   with an old C library, adds the licences of all libraries, and writes `target/package/`.
+3. Commit, push, and create the release with the packages and `SHA256SUMS`.
+
+The server can do the same build (`build.yml`), but only by hand, because it shares its machine with
+production services.
+
 ## Changing the simulation
 
 If old replays no longer fit, increase `replay::VERSION`. If `all_platforms_compute_the_same_match`

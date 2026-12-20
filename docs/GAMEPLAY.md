@@ -126,7 +126,9 @@ Every arena has a **stage kill** that anyone can use: Down, Down + Light kick, u
 `--gore` sets what is shown: `full`, `reduced` (little blood, nothing is severed) or `off` (no blood,
 the loser burns away).
 
-## Specials so far
+## Specials
+
+All moves with damage and frame data are in [fighters/](fighters/).
 
 Directions are relative to the opponent.
 
