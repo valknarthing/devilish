@@ -1,0 +1,34 @@
+{
+ "music_helheim-9aa704971c.wav": {
+  "cue": "music_helheim",
+  "model": "facebook/musicgen-medium",
+  "prompt": "cold black metal, tremolo picked guitars, blast beats, icy atmospheric synth pads, 170 bpm, E minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 11,
+  "seconds": 40.1,
+  "loop": true
+ },
+ "music_helheim-775ec5e17e.wav": {
+  "cue": "music_helheim",
+  "model": "facebook/musicgen-medium",
+  "prompt": "cold black metal, tremolo picked guitars, blast beats, icy atmospheric synth pads, 170 bpm, E minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 111,
+  "seconds": 39.83,
+  "loop": true
+ },
+ "music_helheim-3b6c0beb87.wav": {
+  "cue": "music_helheim",
+  "model": "facebook/musicgen-large",
+  "prompt": "cold black metal, tremolo picked guitars, blast beats, icy atmospheric synth pads, 170 bpm, E minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 11,
+  "seconds": 33.83,
+  "loop": true
+ },
+ "music_helheim-07652423b1.wav": {
+  "cue": "music_helheim",
+  "model": "facebook/musicgen-large",
+  "prompt": "cold black metal, tremolo picked guitars, blast beats, icy atmospheric synth pads, 170 bpm, E minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 111,
+  "seconds": 37.89,
+  "loop": true
+ }
+}

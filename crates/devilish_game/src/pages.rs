@@ -364,8 +364,15 @@ fn title(pen: &Pen, page: Parent) {
         faint,
         false,
     );
-    page.spawn((at(810.0, 96.0, 300.0, 300.0), pen.picture("sigil", false)));
-    pen.line(page, (0.0, 370.0, 1920.0), 0, "Devilish", 300.0, BONE, true);
+    let logo = (385.0, 120.0, 1150.0, 528.0);
+    page.spawn((
+        at(logo.0, logo.1, logo.2, logo.3),
+        pen.picture("logo_shadow", false),
+    ));
+    page.spawn((
+        at(logo.0, logo.1, logo.2, logo.3),
+        pen.picture("logo", false),
+    ));
     let motto = "Seven keys. Seven fools. One door.";
     pen.line(page, (0.0, 730.0, 1920.0), 0, motto, 44.0, GOLD, false);
     let mut node = at(0.0, 880.0, 1920.0, 80.0);
@@ -382,9 +389,15 @@ fn demo(pen: &Pen, page: Parent) {
 }
 
 fn menu(pen: &Pen, page: Parent, flow: &Flow) {
-    page.spawn((at(250.0, 250.0, 250.0, 250.0), pen.picture("sigil", false)));
-    let name = (125.0, 480.0, 500.0);
-    pen.line(page, name, 0, "Devilish", 130.0, BONE, true);
+    let logo = (95.0, 330.0, 580.0, 266.0);
+    page.spawn((
+        at(logo.0, logo.1, logo.2, logo.3),
+        pen.picture("logo_shadow", false),
+    ));
+    page.spawn((
+        at(logo.0, logo.1, logo.2, logo.3),
+        pen.picture("logo", false),
+    ));
     pen.frame(page, (720.0, 110.0, 760.0, 800.0));
     let lines = MENU.map(|(name, _)| (name.to_string(), String::new()));
     pen.list(page, (790.0, 150.0, 620.0), &lines, flow.cursor, 62.0);

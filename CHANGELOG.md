@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- New logo: the horned D as first letter, rendered in forged steel and gold
+- Vibrant fighters: signature colours on armour and cloth, coloured outline lights, a front light
+- Upstyled effects: star flares, shock rings, light streaks, embers and smoke on every hit; cold
+  sparks on blocks; ember trails and white-hot edges on weapons; a burst for Infernal Wrath
+- Tools for generated music (MusicGen) and sound effects (Stable Audio Open) in `tools/audio/`
+
 ## 0.9.0 (2026-12-20)
 
 A trial version: complete, but not yet tested with real gamepads and on real Windows systems.

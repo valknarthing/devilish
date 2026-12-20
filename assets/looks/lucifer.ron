@@ -6,6 +6,8 @@
     weapon: ("Mace", 0.85),
     // Colours of player two against the same fighter.
     second: (hue: 210.0, lift: 2.6, tint: (1.25, 1.12, 0.85)),
+    // Own colours on the textures, and the light behind the fighter.
+    grade: (tint: (1.27, 1.09, 0.79), vibrance: 1.2, rim: (1.0, 0.82, 0.45)),
     intro: ("descend", 1.5, 3.6),
     victory: ("victory", 1.2, 7.2),
     strikes: {

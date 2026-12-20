@@ -9,6 +9,8 @@
     idle: ("sky_cast", 0.0, 0.22),
     // Colours of player two against the same fighter.
     second: (hue: 150.0, lift: 1.9, tint: (0.75, 0.95, 1.35)),
+    // Own colours on the textures, and the light behind the fighter.
+    grade: (tint: (0.73, 0.97, 1.45), vibrance: 1.2, rim: (0.45, 0.8, 1.0)),
     intro: ("rise", 2.4, 5.4),
     victory: ("sky_cast", 0.5, 1.2),
     strikes: {

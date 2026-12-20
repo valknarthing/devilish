@@ -15,6 +15,24 @@ How Devilish looks and sounds. The code keeps the same values in `stage::palette
 Every fighter has a colour of magic for trails and projectiles, and every arena has one main light.
 Ember and bone stay readable on all of them.
 
+## Logo
+
+![Logo](images/logo.png)
+
+The horned D is the first letter of the word: gold sigil, forged steel letters with gold edges, and
+a blade beneath that grows out of the D's spike. `tools/build_logo.sh` renders it with Blender
+(`tools/blender/logo.py`) and adds a dark halo for bright backgrounds.
+
+- Keep free space around it of at least the height of the "l".
+- Not smaller than 360 pixels wide; below that, use the sigil alone.
+- Never recolour, stretch or set it on a busy background without the halo.
+
+## Fighter colours
+
+Every fighter has a signature colour, set as `grade` in `assets/looks/<id>.ron`: a tint for armour
+and cloth, stronger colours, and the light that outlines them. Lucifer gold, Hel ice blue, Lord
+crimson, Queen ruby, Marquis violet, Harpy bronze, Reaper teal, the Devil fire red.
+
 ## Type
 
 - **New Rocker** for the logo, names and headings. Never for long texts or numbers that change fast,

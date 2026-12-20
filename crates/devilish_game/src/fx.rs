@@ -4,6 +4,7 @@
 //! covers. A fight needs a few hundred at most, so this stays cheap and easy to follow.
 
 use std::collections::VecDeque;
+use std::f32::consts::FRAC_1_SQRT_2;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::NoFrustumCulling;
@@ -59,6 +60,116 @@ pub struct Particle {
     pub stains: bool,
     /// Lies flat on the floor.
     pub flat: bool,
+    /// Shape of the particle.
+    pub sprite: Sprite,
+    /// Turn at the start and per second, in radians.
+    pub turn: (f32, f32),
+}
+
+/// Shapes in the particle atlas, from left to right.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sprite {
+    /// Soft round light or smoke.
+    #[default]
+    Dot,
+    /// A hard drop.
+    Drop,
+    /// A bright star with rays.
+    Flare,
+    /// A ring of light, for shock waves.
+    Ring,
+    /// A ragged cloud.
+    Smoke,
+    /// A tongue of fire.
+    Flame,
+    /// A thin line, stretched along the movement.
+    Streak,
+    /// A curling ribbon of mist.
+    Wisp,
+}
+
+impl Sprite {
+    const ALL: [Self; 8] = [
+        Self::Dot,
+        Self::Drop,
+        Self::Flare,
+        Self::Ring,
+        Self::Smoke,
+        Self::Flame,
+        Self::Streak,
+        Self::Wisp,
+    ];
+
+    /// Texture corners of the shape.
+    fn corners(self) -> [[f32; 2]; 4] {
+        let index = Self::ALL.iter().position(|&s| s == self).unwrap_or(0) as f32;
+        let (left, right) = (index / 8.0, (index + 1.0) / 8.0);
+        [[left, 1.0], [right, 1.0], [right, 0.0], [left, 0.0]]
+    }
+
+    /// Opacity of the shape at a point from -1 to 1; `x` across, `y` up.
+    fn alpha(self, x: f32, y: f32) -> f32 {
+        let far = x.hypot(y);
+        let soft = (1.0 - far.min(1.0) * far.min(1.0)).powi(2);
+        match self {
+            Self::Dot => soft,
+            Self::Drop => ((1.0 - far) * 5.0).clamp(0.0, 1.0),
+            Self::Flare => {
+                let core = (-far * 7.0).exp();
+                let ray =
+                    |a: f32, b: f32| (-a.abs() * 38.0).exp() * (1.0 - b.abs()).max(0.0).powi(2);
+                let (u, v) = ((x + y) * FRAC_1_SQRT_2, (x - y) * FRAC_1_SQRT_2);
+                (core + ray(x, y) + ray(y, x) + 0.45 * (ray(u, v) + ray(v, u))).min(1.0)
+                    * soft.sqrt()
+            }
+            Self::Ring => {
+                let band = (-((far - 0.78) / 0.09).powi(2)).exp();
+                (band + 0.18 * soft).min(1.0)
+            }
+            Self::Smoke => {
+                let cloud = fractal(x * 2.2 + 3.1, y * 2.2 - 1.7);
+                (soft * (0.35 + 1.1 * cloud) - 0.12).clamp(0.0, 1.0)
+            }
+            Self::Flame => {
+                // A teardrop, round at the bottom and pointed at the top, eaten by noise.
+                let width = (1.0 - (y + 1.0) * 0.5).max(0.0).powf(0.6) * 0.75 + 0.08;
+                let shape =
+                    (1.0 - (x / width).powi(2)).max(0.0) * (1.0 - y.max(-1.0).abs().powi(3));
+                let lick = fractal(x * 3.0, y * 1.6 + 5.0);
+                (shape * (0.55 + lick) - 0.15).clamp(0.0, 1.0)
+            }
+            Self::Streak => (-x.abs() * 9.0).exp() * (1.0 - y * y).max(0.0),
+            Self::Wisp => {
+                let bend = x - 0.35 * (y * 2.4).sin();
+                let band = (-(bend / 0.22).powi(2)).exp() * (1.0 - y * y).max(0.0);
+                band * (0.5 + fractal(x * 2.0 + 9.0, y * 3.0))
+            }
+        }
+    }
+}
+
+/// Smooth random values around 0.5 for clouds and flames, the same on every start.
+fn fractal(x: f32, y: f32) -> f32 {
+    fn hash(x: i32, y: i32) -> f32 {
+        let mut h = (x.wrapping_mul(374_761_393) ^ y.wrapping_mul(668_265_263)) as u32;
+        h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
+        (h ^ (h >> 16)) as f32 / u32::MAX as f32
+    }
+    fn noise(x: f32, y: f32) -> f32 {
+        let (ix, iy) = (x.floor() as i32, y.floor() as i32);
+        let (fx, fy) = (x - x.floor(), y - y.floor());
+        let (sx, sy) = (fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy));
+        let top = hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * sx;
+        let bottom = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * sx;
+        top + (bottom - top) * sy
+    }
+    (0..4)
+        .map(|octave| {
+            let scale = (1 << octave) as f32;
+            noise(x * scale, y * scale) / scale
+        })
+        .sum::<f32>()
+        / 1.875
 }
 
 impl Default for Particle {
@@ -77,6 +188,8 @@ impl Default for Particle {
             layer: Layer::Glow,
             stains: false,
             flat: false,
+            sprite: Sprite::Dot,
+            turn: (0.0, 0.0),
         }
     }
 }
@@ -209,6 +322,131 @@ impl Particles {
         });
     }
 
+    /// A star of light that turns while it fades.
+    pub fn flare(&mut self, at: Vec3, size: f32, color: [f32; 4], life: f32) {
+        let (turn, spin) = (self.range(0.0, 1.6), self.range(-2.5, 2.5));
+        self.add(Particle {
+            position: at,
+            life,
+            size: (size, size * 1.35),
+            color,
+            sprite: Sprite::Flare,
+            turn: (turn, spin),
+            ..default()
+        });
+    }
+
+    /// A ring that races outwards: the shock of a blow.
+    pub fn ring(&mut self, at: Vec3, size: f32, color: [f32; 4], life: f32) {
+        self.add(Particle {
+            position: at,
+            life,
+            size: (size * 0.2, size),
+            color,
+            sprite: Sprite::Ring,
+            ..default()
+        });
+    }
+
+    /// Dark clouds that swell and turn.
+    pub fn smoke(&mut self, at: Vec3, count: usize, color: [f32; 4], speed: f32) {
+        for _ in 0..count {
+            let out = self.any();
+            let (turn, spin) = (self.range(0.0, 6.3), self.range(-0.9, 0.9));
+            let life = self.range(0.5, 1.0);
+            let size = self.range(0.12, 0.2);
+            self.add(Particle {
+                position: at + out * 0.08,
+                velocity: out * speed + Vec3::Y * 0.4,
+                life,
+                size: (size, size * 3.2),
+                color,
+                drag: 3.0,
+                layer: Layer::Matter,
+                sprite: Sprite::Smoke,
+                turn: (turn, spin),
+                ..default()
+            });
+        }
+    }
+
+    /// Glowing embers that drift upwards and sway.
+    pub fn embers(&mut self, at: Vec3, count: usize, color: [f32; 4], speed: f32) {
+        for _ in 0..count {
+            let out = self.any();
+            let life = self.range(0.5, 1.2);
+            let size = self.range(0.008, 0.02);
+            self.add(Particle {
+                position: at + out * 0.05,
+                velocity: out * speed + Vec3::Y * 0.6,
+                life,
+                size: (size, size * 0.4),
+                color,
+                gravity: -1.2,
+                drag: 2.0,
+                drift: 4.0,
+                ..default()
+            });
+        }
+    }
+
+    /// Thin lines of light that burst out of an impact.
+    pub fn streaks(&mut self, at: Vec3, along: Vec3, count: usize, speed: f32, color: [f32; 4]) {
+        for _ in 0..count {
+            let velocity =
+                (self.any() + along * 0.6).normalize_or(Vec3::Y) * self.range(0.5, 1.0) * speed;
+            let life = self.range(0.07, 0.16);
+            self.add(Particle {
+                position: at,
+                velocity,
+                life,
+                size: (0.018, 0.004),
+                color,
+                drag: 6.0,
+                stretch: 0.05,
+                sprite: Sprite::Streak,
+                ..default()
+            });
+        }
+    }
+
+    /// Everything a blow leaves in the air, in the colour of the attacker's magic.
+    pub fn impact(&mut self, at: Vec3, along: Vec3, strength: f32, color: [f32; 4]) {
+        let s = strength;
+        let tint = |factor: f32| [color[0] * factor, color[1] * factor, color[2] * factor, 1.0];
+        // In front of the bodies, so that limbs do not hide the light.
+        let front = at + Vec3::Z * 0.45;
+        self.flare(front, 0.24 * s, [9.0, 7.0, 5.0, 1.0], 0.1);
+        self.flare(front, 0.6 * s, tint(0.5), 0.2);
+        self.ring(at, 0.7 * s, tint(0.35), 0.16);
+        if s > 0.8 {
+            self.ring(at, 1.15 * s, tint(0.14), 0.24);
+        }
+        self.streaks(at, along, (16.0 * s) as usize, 14.0 * s + 4.0, tint(1.0));
+        self.sparks(
+            at,
+            along,
+            (20.0 * s) as usize,
+            7.0 * s + 2.0,
+            [16.0, 6.0, 1.5, 1.0],
+        );
+        self.embers(at, (10.0 * s) as usize, tint(0.5), 1.6 * s);
+        self.smoke(
+            at,
+            (3.0 * s) as usize + 1,
+            [0.05, 0.04, 0.04, 0.28],
+            0.8 * s,
+        );
+    }
+
+    /// Steel meets steel: cold light and bright chips, no blood.
+    pub fn clash(&mut self, at: Vec3, along: Vec3) {
+        self.flare(at + Vec3::Z * 0.45, 0.3, [5.0, 6.5, 9.0, 1.0], 0.1);
+        self.ring(at, 0.55, [1.2, 1.7, 3.0, 0.6], 0.16);
+        self.streaks(at, along, 14, 10.0, [6.0, 8.0, 14.0, 1.0]);
+        self.sparks(at, along, 18, 6.0, [9.0, 9.0, 12.0, 1.0]);
+    }
+
     /// A short bright flash.
     pub fn flash(&mut self, at: Vec3, size: f32, color: [f32; 4]) {
         self.add(Particle {
@@ -330,25 +568,21 @@ fn spawn(
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    // Two round dots side by side: soft for light and smoke, hard for drops.
-    const SIDE: u32 = 64;
-    let mut pixels = Vec::new();
+    // All shapes side by side, white with their opacity.
+    const SIDE: u32 = 128;
+    let count = Sprite::ALL.len() as u32;
+    let mut pixels = Vec::with_capacity((SIDE * SIDE * count * 4) as usize);
     for y in 0..SIDE {
-        for x in 0..2 * SIDE {
-            let (x, hard) = (x % SIDE, x >= SIDE);
+        for x in 0..SIDE * count {
+            let sprite = Sprite::ALL[(x / SIDE) as usize];
             let at = |v: u32| (v as f32 + 0.5) / SIDE as f32 * 2.0 - 1.0;
-            let far = at(x).hypot(at(y)).min(1.0);
-            let alpha = if hard {
-                ((1.0 - far) * 5.0).min(1.0)
-            } else {
-                (1.0 - far * far).powi(2)
-            };
-            pixels.extend([255, 255, 255, (alpha * 255.0) as u8]);
+            let alpha = sprite.alpha(at(x % SIDE), -at(y));
+            pixels.extend([255, 255, 255, (alpha.clamp(0.0, 1.0) * 255.0) as u8]);
         }
     }
     let dot = images.add(Image::new(
         Extent3d {
-            width: 2 * SIDE,
+            width: SIDE * count,
             height: SIDE,
             depth_or_array_layers: 1,
         },
@@ -433,9 +667,8 @@ fn react(
                 let at = to_scene(at.0, at.1) + Vec3::Z * 0.2;
                 let along = Vec3::X * fighters[attacker].facing as f32;
                 let size = if heavy { 1.0 } else { 0.55 };
-                particles.flash(at, 0.24 * size, [4.0, 1.7, 0.6, 0.6]);
                 let count = (26.0 * size) as usize;
-                particles.sparks(at, along, count, 7.0 * size + 2.0, [16.0, 6.0, 1.5, 1.0]);
+                particles.impact(at, along, size, looks.0[attacker].magic.color());
                 if options.gore == Gore::Full {
                     particles.blood(at, along * 0.9 + Vec3::Y * 0.35, count, 4.6 * size + 0.8);
                 }
@@ -444,14 +677,12 @@ fn react(
             Event::Blocked { at, attacker } | Event::Armored { at, attacker } => {
                 let at = to_scene(at.0, at.1) + Vec3::Z * 0.2;
                 let along = Vec3::X * -fighters[attacker].facing as f32;
-                particles.flash(at, 0.3, [1.6, 2.2, 4.0, 0.8]);
-                particles.sparks(at, along, 16, 5.0, [4.0, 6.0, 12.0, 1.0]);
-                glow(at, 0.3);
+                particles.clash(at, along);
+                glow(at, 0.35);
             }
             Event::ProjectileClash { at } => {
                 let at = to_scene(at.0, at.1);
-                particles.flash(at, 1.1, [6.0, 4.0, 3.0, 1.0]);
-                particles.sparks(at, Vec3::ZERO, 50, 9.0, [12.0, 8.0, 5.0, 1.0]);
+                particles.impact(at, Vec3::ZERO, 1.5, [8.0, 5.0, 3.0, 1.0]);
                 glow(at, 1.5);
             }
             Event::Crash { who } => particles.dust(fight.position(who, 1.0), 12, 2.2),
@@ -462,6 +693,18 @@ fn react(
                 let at = fight.position(who, 1.0) + Vec3::Y;
                 let color = looks.0[who].magic.color();
                 particles.flash(at, 1.4, color.map(|c| c * 0.35));
+                particles.flare(at, 1.1, color.map(|c| c * 0.4), 0.3);
+                let feet = fight.position(who, 1.0) + Vec3::Y * 0.03;
+                particles.add(Particle {
+                    position: feet,
+                    life: 0.45,
+                    size: (0.2, 2.2),
+                    color: color.map(|c| c * 0.3),
+                    flat: true,
+                    sprite: Sprite::Ring,
+                    ..default()
+                });
+                particles.embers(at, 24, color.map(|c| c * 0.6), 2.5);
                 for _ in 0..36 {
                     let out = particles.any();
                     particles.add(Particle {
@@ -480,9 +723,33 @@ fn react(
             Event::Countered { who, at } => {
                 let at = to_scene(at.0, at.1) + Vec3::Z * 0.2;
                 let color = looks.0[who].magic.color();
-                particles.flash(at, 0.7, color.map(|c| c * 0.5));
-                particles.sparks(at, Vec3::ZERO, 40, 8.0, [14.0, 9.0, 7.0, 1.0]);
+                particles.impact(at, Vec3::ZERO, 1.2, color);
+                particles.ring(at, 2.2, color.map(|c| c * 0.2), 0.4);
                 glow(at, 1.2);
+            }
+            Event::MoveStart { who, index }
+                if fight.sim.defs[who].moves[index].kind == Kind::Super =>
+            {
+                // Infernal Wrath: the whole arena feels it.
+                let at = fight.position(who, 1.0) + Vec3::Y;
+                let color = looks.0[who].magic.color();
+                particles.flare(at, 2.4, color.map(|c| c * 0.5), 0.45);
+                particles.ring(at, 4.0, color.map(|c| c * 0.25), 0.55);
+                let feet = fight.position(who, 1.0) + Vec3::Y * 0.03;
+                for (size, life) in [(3.5, 0.6), (5.5, 0.9)] {
+                    particles.add(Particle {
+                        position: feet,
+                        life,
+                        size: (0.3, size),
+                        color: color.map(|c| c * 0.35),
+                        flat: true,
+                        sprite: Sprite::Ring,
+                        ..default()
+                    });
+                }
+                particles.embers(at, 60, color.map(|c| c * 0.7), 4.0);
+                particles.smoke(feet, 10, [0.04, 0.03, 0.03, 0.35], 2.5);
+                glow(at, 2.5);
             }
             Event::Warp { who, from } => {
                 let color = looks.0[who].magic.color();
@@ -944,6 +1211,18 @@ fn projectiles(
                 ..default()
             });
         }
+        particles.add(Particle {
+            position: at,
+            life: once,
+            size: (size * 1.1, size * 1.1),
+            color: color.map(|c| c * 0.5),
+            sprite: Sprite::Flare,
+            turn: (time.elapsed_secs() * 3.0, 0.0),
+            ..default()
+        });
+        if particles.chance(time.delta_secs() * 30.0) {
+            particles.embers(at, 2, color.map(|c| c * 0.6), 0.8);
+        }
         if magic == Magic::Ruby {
             // A fan of splinters in place of a glowing ball.
             for i in 0..7 {
@@ -1118,6 +1397,7 @@ fn record_trails(
     looks: Res<Looks>,
     parts: Query<(&Part, &GlobalTransform)>,
     mut trails: ResMut<Trails>,
+    mut particles: ResMut<Particles>,
 ) {
     let sim = &fight.sim;
     // Trails freeze with the fighters, but still catch up with the weapon.
@@ -1143,6 +1423,18 @@ fn record_trails(
             }
             trail.push_front((point(1.0), point(0.55)));
             trail.truncate(TRAIL);
+            // The edge sheds embers, and hellfire burns along it.
+            if let [new, old, ..] = trail.make_contiguous() {
+                let speed = (new.0 - old.0) * 20.0;
+                if speed.length() > 1.5 {
+                    let color = look.magic.color();
+                    let at = new.0.lerp(new.1, particles.range(0.0, 0.5));
+                    particles.embers(at, 2, color.map(|c| c * 0.55), 0.6);
+                    if look.magic == Magic::Hellfire {
+                        particles.flame(at, 0.6);
+                    }
+                }
+            }
         } else if !frozen {
             trail.pop_back();
         }
@@ -1228,11 +1520,6 @@ fn draw(
 ) {
     let eye = camera.translation();
     let mut layers = [Quads::default(), Quads::default()];
-    // Corners of the soft and the hard dot.
-    let dots = [0.0, 0.5].map(|left| {
-        let right = left + 0.5;
-        [[left, 0.0], [right, 0.0], [right, 1.0], [left, 1.0]]
-    });
     for particle in &particles.list {
         let part = (particle.age / particle.life).clamp(0.0, 1.0);
         let size = particle.size.0 + (particle.size.1 - particle.size.0) * part;
@@ -1251,7 +1538,14 @@ fn draw(
             let side = streak.cross(view).normalize_or(Vec3::X) * size;
             (side, streak)
         } else {
-            (camera.right() * size, camera.up() * size)
+            let angle = particle.turn.0 + particle.turn.1 * particle.age;
+            let (sin, cos) = angle.sin_cos();
+            let (right, up) = (camera.right() * size, camera.up() * size);
+            (right * cos + up * sin, up * cos - right * sin)
+        };
+        let sprite = match particle.sprite {
+            Sprite::Dot if particle.stains || particle.flat => Sprite::Drop,
+            other => other,
         };
         let p = particle.position;
         layers[usize::from(particle.layer == Layer::Glow)].quad(
@@ -1261,7 +1555,7 @@ fn draw(
                 p + right + up,
                 p - right + up,
             ],
-            dots[usize::from(particle.stains || particle.flat)],
+            sprite.corners(),
             [color; 4],
         );
     }
@@ -1276,20 +1570,37 @@ fn draw(
             };
             let (a, b) = (tone(i as f32), tone(i as f32 + 1.0));
             // Bright in the middle of the dot, dark at its rim.
-            let uvs = [[0.25, 0.45], [0.25, 1.0], [0.25, 1.0], [0.25, 0.45]];
+            let uvs = [[0.0625, 0.55], [0.0625, 0.0], [0.0625, 0.0], [0.0625, 0.55]];
             layers[1].quad([new.0, new.1, old.1, old.0], uvs, [a, a, b, b]);
             // A level swing is seen from its edge: a ribbon at the tip faces the camera.
             let view = (eye - new.0).normalize_or(Vec3::Z);
             let side = (new.0 - old.0).cross(view).normalize_or_zero() * 0.05;
             let wide = |step: usize| side * (1.0 - step as f32 / count);
             let (w, v) = (wide(i), wide(i + 1));
-            let uvs = [[0.25, 0.0], [0.25, 1.0], [0.25, 1.0], [0.25, 0.0]];
+            let uvs = [[0.0625, 1.0], [0.0625, 0.0], [0.0625, 0.0], [0.0625, 1.0]];
             let [a, b] = [a, b].map(|c| [c[0], c[1], c[2], c[3] * 1.1]);
             layers[1].quad(
                 [new.0 - w, new.0 + w, old.0 + v, old.0 - v],
                 uvs,
                 [a, a, b, b],
             );
+            // A white-hot core along the edge, short-lived.
+            let hot = |c: [f32; 4]| {
+                [
+                    c[0] * 0.3 + 3.0,
+                    c[1] * 0.3 + 2.6,
+                    c[2] * 0.3 + 2.2,
+                    c[3] * 1.6,
+                ]
+            };
+            let (w, v) = (w * 0.3, v * 0.3);
+            if (i as f32) < count * 0.5 {
+                layers[1].quad(
+                    [new.0 - w, new.0 + w, old.0 + v, old.0 - v],
+                    uvs,
+                    [hot(a), hot(a), hot(b), hot(b)],
+                );
+            }
         }
     }
     let [matter, glow] = layers;

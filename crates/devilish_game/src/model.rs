@@ -391,6 +391,9 @@ pub struct Look {
     guard: Option<(f32, f32)>,
     /// Colours of player two when both choose this fighter.
     second: Dye,
+    /// Own colours on top of the textures, and the light that outlines the fighter.
+    #[serde(default)]
+    pub grade: Grade,
     intro: (String, f32, f32),
     victory: (String, f32, f32),
     strikes: HashMap<String, Strike>,
@@ -423,13 +426,7 @@ impl Dye {
             let [r, g, b] = own;
             let (high, low) = (r.max(g).max(b), r.min(g).min(b));
             let colourful = if high > 0.0 { (high - low) / high } else { 0.0 };
-            // Warm, bright and not quite red: between red and yellow.
-            let warm = if r > g && g >= b && high > low {
-                smooth(0.16, 0.36, (g - b) / (high - low))
-            } else {
-                0.0
-            };
-            let keep = warm * smooth(0.28, 0.45, high);
+            let keep = skin_or_gold(own);
             let sum = r + g + b;
             let grey = sum / 3.0;
             // The less colour a part has, the more it takes the tint.
@@ -440,6 +437,75 @@ impl Dye {
                     own[i] * cos + sum * even + odd * (own[(i + 2) % 3] - own[(i + 1) % 3]);
                 let dyed = (turned + (grey * tint[i] - turned) * plain) * lift;
                 let value = dyed + (own[i] - dyed) * keep;
+                pixel[i] = (value.clamp(0.0, 1.0) * 255.0) as u8;
+            }
+        }
+    }
+}
+
+/// How much a colour is warm, bright and not quite red, between red and yellow: skin and gold.
+fn skin_or_gold([r, g, b]: [f32; 3]) -> f32 {
+    let (high, low) = (r.max(g).max(b), r.min(g).min(b));
+    let warm = if r > g && g >= b && high > low {
+        smooth(0.16, 0.36, (g - b) / (high - low))
+    } else {
+        0.0
+    };
+    warm * smooth(0.28, 0.45, high)
+}
+
+/// Makes a fighter stand out: tinted armour, stronger colours and a coloured outline.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Grade {
+    /// Colour of metal, leather and cloth that has almost none.
+    tint: (f32, f32, f32),
+    /// Strengthens weak colours more than strong ones; greys stay grey.
+    vibrance: f32,
+    /// Colour of the light behind the fighter.
+    pub rim: (f32, f32, f32),
+}
+
+impl Default for Grade {
+    fn default() -> Self {
+        Self {
+            tint: (1.0, 1.0, 1.0),
+            vibrance: 0.0,
+            rim: (1.0, 0.85, 0.7),
+        }
+    }
+}
+
+impl Grade {
+    /// Recolours RGBA pixels.
+    fn apply(&self, pixels: &mut [u8]) {
+        let dye = Dye {
+            hue: 0.0,
+            lift: 1.0,
+            tint: self.tint,
+        };
+        if self.tint != (1.0, 1.0, 1.0) {
+            dye.apply(pixels);
+        }
+        if self.vibrance == 0.0 {
+            return;
+        }
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            let own = [0, 1, 2].map(|i| f32::from(pixel[i]) / 255.0);
+            let (high, low) = (
+                own[0].max(own[1]).max(own[2]),
+                own[0].min(own[1]).min(own[2]),
+            );
+            if high <= 0.0 {
+                continue;
+            }
+            let colourful = (high - low) / high;
+            let spare = 1.0 - skin_or_gold(own);
+            let gain =
+                1.0 + self.vibrance * spare * (1.0 - colourful) * smooth(0.05, 0.2, colourful);
+            let grey = 0.299 * own[0] + 0.587 * own[1] + 0.114 * own[2];
+            for i in 0..3 {
+                let value = grey + (own[i] - grey) * gain;
                 pixel[i] = (value.clamp(0.0, 1.0) * 255.0) as u8;
             }
         }
@@ -622,6 +688,7 @@ pub fn plugin(app: &mut App) {
         (
             bind,
             place,
+            outline,
             animate,
             flash,
             change_skin,
@@ -641,8 +708,40 @@ pub fn plugin(app: &mut App) {
     );
 }
 
+/// Light that follows a fighter: a coloured outline from behind, or plain light from the front.
+#[derive(Component)]
+struct Outline {
+    who: usize,
+    /// Place relative to the feet: towards the camera is positive.
+    offset: Vec3,
+}
+
+/// Brightness of the outlines in lumens.
+const RIM: f32 = 1_000_000.0;
+const KEY: f32 = 170_000.0;
+
 fn spawn(mut commands: Commands, assets: Res<AssetServer>, looks: Res<Looks>) {
     for (who, look) in looks.0.iter().enumerate() {
+        let (r, g, b) = look.grade.rim;
+        let lights = [
+            (Color::srgb(r, g, b), RIM, Vec3::new(0.0, 2.3, -1.4)),
+            (Color::srgb(1.0, 0.96, 0.9), KEY, Vec3::new(0.0, 1.6, 2.4)),
+        ];
+        for (color, intensity, offset) in lights {
+            commands.spawn((
+                Outline { who, offset },
+                crate::bridge::Fleeting,
+                Transform::from_translation(offset),
+                PointLight {
+                    color,
+                    intensity,
+                    range: 6.0,
+                    radius: 0.3,
+                    shadow_maps_enabled: false,
+                    ..default()
+                },
+            ));
+        }
         let scene = assets.load(GltfAssetLabel::Scene(0).from_asset(look.model.clone()));
         commands.spawn((
             Body {
@@ -719,12 +818,14 @@ fn bind(
                 let copy = own.entry(surface.0.id()).or_insert_with(|| {
                     let mut material = material;
                     let picture = material.base_color_texture.as_ref();
-                    if twins
-                        && body.who == 1
-                        && let Some(mut image) = picture.and_then(|it| images.get(it)).cloned()
+                    let look = &looks.0[body.who];
+                    if let Some(mut image) = picture.and_then(|it| images.get(it)).cloned()
                         && let Some(pixels) = &mut image.data
                     {
-                        looks.0[1].second.apply(pixels);
+                        look.grade.apply(pixels);
+                        if twins && body.who == 1 {
+                            look.second.apply(pixels);
+                        }
                         material.base_color_texture = Some(images.add(image));
                     }
                     materials.add(material)
@@ -786,6 +887,18 @@ fn bind(
             neck: names["neck"],
             weapon: names.get(&look.weapon.0).copied(),
         });
+    }
+}
+
+/// Keeps the outlines with their fighters.
+fn outline(
+    bodies: Query<(&Body, &Transform), Without<Outline>>,
+    mut lights: Query<(&Outline, &mut Transform)>,
+) {
+    for (light, mut place) in &mut lights {
+        if let Some((_, body)) = bodies.iter().find(|(body, _)| body.who == light.who) {
+            place.translation = body.translation + light.offset;
+        }
     }
 }
 
@@ -1529,6 +1642,37 @@ mod tests {
         for i in 4..12 {
             assert!(after[i].abs_diff(before[i]) <= 12, "{after:?}");
         }
+    }
+
+    #[test]
+    fn vibrance_strengthens_colour_but_spares_grey_and_skin() {
+        let grade = Grade {
+            vibrance: 1.5,
+            ..Grade::default()
+        };
+        // Dull red cloth, pure grey, pale skin.
+        let before = [120, 80, 75, 255, 128, 128, 128, 255, 220, 170, 140, 255];
+        let mut after = before;
+        grade.apply(&mut after);
+        let colour = |p: &[u8]| i32::from(p[0]) - i32::from(p[2]);
+        assert!(
+            colour(&after[0..4]) > colour(&before[0..4]) + 10,
+            "{after:?}"
+        );
+        for i in 4..12 {
+            assert!(after[i].abs_diff(before[i]) <= 6, "{after:?}");
+        }
+    }
+
+    #[test]
+    fn a_tint_colours_dark_iron_but_keeps_it_dark() {
+        let grade = Grade {
+            tint: (1.5, 0.7, 0.7),
+            ..Grade::default()
+        };
+        let mut iron = [40, 40, 40, 255];
+        grade.apply(&mut iron);
+        assert!(iron[0] > iron[2] + 15 && iron[0] < 70, "{iron:?}");
     }
 
     #[test]

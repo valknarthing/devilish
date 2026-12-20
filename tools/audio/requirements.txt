@@ -1,0 +1,13 @@
+# Sound effects (Stable Audio Open, diffusers) and music (MusicGen, transformers), on the GPU:
+#   uv venv -p 3.11 tools/audio/.venv && uv pip install -p tools/audio/.venv -r tools/audio/requirements.txt
+torch==2.6.0
+torchaudio==2.6.0
+transformers==5.2.0
+diffusers==0.35.2
+accelerate==1.10.1
+torchsde==0.2.6
+einops==0.8.1
+sentencepiece==0.2.1
+numpy==1.26.4
+soundfile==0.13.1
+pyyaml==6.0.2

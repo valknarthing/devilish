@@ -8,6 +8,8 @@
     magic: Gale,
     // Colours of player two against the same fighter.
     second: (hue: 180.0, lift: 1.9, tint: (1.35, 1.1, 0.8)),
+    // Own colours on the textures, and the light behind the fighter.
+    grade: (tint: (1.21, 0.97, 0.79), vibrance: 1.2, rim: (1.0, 0.58, 0.28)),
     intro: ("descend", 1.5, 3.6),
     victory: ("claw_spin", 3.2, 5.5),
     strikes: {

@@ -1,0 +1,17 @@
+# Every generated sound: prompt, seed and length. tools/audio/music.py and sfx.py read this file;
+# `pick` is the take chosen by ear on the audition page (tools/audio/audition.py).
+music:
+  model: facebook/musicgen-medium
+  guidance: 3.0
+  temperature: 1.0
+  top_k: 250
+  chunk: 30
+  overlap: 10
+  # Shared by every prompt, so the tracks sound like one soundtrack.
+  style: "instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production"
+  cues:
+    music_helheim:
+      prompt: "cold black metal, tremolo picked guitars, blast beats, icy atmospheric synth pads, 170 bpm, E minor"
+      seconds: 120
+      loop: true
+      seed: 11
