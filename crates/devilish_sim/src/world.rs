@@ -31,6 +31,8 @@ const TECH_WINDOW: u16 = 10;
 const MAX_ROUNDS: u8 = 5;
 /// Hits after which a juggled victim can no longer be hit.
 const MAX_JUGGLE: u16 = 8;
+/// Largest difference in height at which an air throw grabs.
+const AIR_GRAB: i32 = 800;
 /// Distance both fighters are pushed apart by a breaker.
 const BREAKER_PUSH: i32 = 170;
 
@@ -611,6 +613,7 @@ impl World {
                 f[attacker].set(Action::Throwing(index));
                 f[1 - attacker].set(Action::Held);
                 f[1 - attacker].facing = -f[attacker].facing;
+                f[1 - attacker].y = f[attacker].y;
                 for fighter in f {
                     fighter.vx = 0;
                     fighter.push = 0;
@@ -634,7 +637,11 @@ impl World {
         let distance = (other.x - me.x) * me.facing;
         throw.active.contains(me.frame)
             && (0..=throw.range).contains(&distance)
-            && other.throwable(&self.defs[1 - who])
+            && if throw.air {
+                other.catchable(&self.defs[1 - who]) && (other.y - me.y).abs() <= AIR_GRAB
+            } else {
+                other.throwable(&self.defs[1 - who])
+            }
             && !matches!(self.state.phase, Phase::RoundOver(_) | Phase::MatchOver(_))
     }
 

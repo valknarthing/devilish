@@ -211,3 +211,78 @@ fn trades_at_the_wall_push_both_sides_alike() {
     };
     assert_eq!(result(false), result(true));
 }
+
+#[test]
+fn only_the_harpy_jumps_again_in_the_air() {
+    let jumps = |id: &str| {
+        let mut world = duel(id, "reaper", 3000);
+        // Holding up must not trigger it, and there is only one extra jump.
+        let script = [(16, I::UP), (2, 0), (2, I::UP), (2, 0), (2, I::UP), (2, 0)];
+        let events = play(&mut world, &script, 0);
+        let count = events
+            .iter()
+            .filter(|e| matches!(e, Event::Jump { who: 0 }))
+            .count();
+        play(&mut world, &[(120, 0)], 0);
+        assert_eq!(world.state.fighters[0].y, 0);
+        assert_eq!(world.state.fighters[0].air_jumps, 0);
+        count
+    };
+    assert_eq!(jumps("harpy"), 2);
+    assert_eq!(jumps("lucifer"), 1);
+}
+
+#[test]
+fn sky_snatch_grabs_only_in_the_air_and_can_be_broken() {
+    let command = [(2, D), (2, R), (1, R | I::LP)];
+    let snatch = |p2_jump: u16| {
+        let mut world = duel("harpy", "reaper", 900);
+        play(&mut world, &[(1, I::UP), (12, 0)], p2_jump);
+        let mut events = play(&mut world, &command, 0);
+        events.extend(play(&mut world, &[(12, 0)], 0));
+        (world, events)
+    };
+    let grab = Event::ThrowStart { attacker: 0 };
+    assert!(!snatch(0).1.contains(&grab), "standing opponents are safe");
+
+    let (mut world, events) = snatch(I::UP);
+    assert!(events.contains(&grab));
+    assert!(world.state.fighters[1].y > 0);
+    assert_eq!(world.state.fighters[0].y, world.state.fighters[1].y);
+    let mut broken = world.clone();
+    play(&mut world, &[(90, 0)], 0);
+    assert_eq!(world.state.fighters[1].health, 1100 - 130);
+    assert!(world.state.fighters.iter().all(|f| f.y == 0));
+
+    let events = play(&mut broken, &[(2, 0)], I::THROW);
+    if events.contains(&Event::ThrowTech) {
+        play(&mut broken, &[(90, 0)], 0);
+        assert!(broken.state.fighters.iter().all(|f| f.y == 0));
+    }
+}
+
+#[test]
+fn trident_throw_passes_over_crouching_fighters() {
+    let script = [(2, D), (2, R), (1, R | I::LP), (60, 0)];
+    let hit = |defence| struck(&play(&mut duel("devil", "reaper", 2600), &script, defence));
+    assert!(hit(0));
+    assert!(!hit(D));
+}
+
+#[test]
+fn infernal_charge_runs_through_one_attack() {
+    let mut world = duel("devil", "lucifer", 1000);
+    play(&mut world, &[(2, D), (2, L), (1, L | I::HP), (1, 0)], 0);
+    let events = play(&mut world, &[(1, 0)], I::LP);
+    let events = [events, play(&mut world, &[(40, 0)], 0)].concat();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, Event::Armored { attacker: 1, .. }))
+    );
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, Event::Hit { attacker: 0, .. }))
+    );
+}

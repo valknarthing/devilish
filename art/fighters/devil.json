@@ -1,0 +1,53 @@
+{
+  "body": "devil/rig/Character_output.glb",
+  "fists": {
+    "Left": 1.9,
+    "Right": 1.9
+  },
+  "clips": "clips.json",
+  "attachments": [
+    {
+      "file": "devil/trident.glb",
+      "height": 2.3,
+      "origin": [
+        0,
+        -0.08,
+        0
+      ],
+      "spots": [
+        {
+          "name": "Trident",
+          "bone": "RightHand",
+          "grip": "Right"
+        }
+      ]
+    },
+    {
+      "file": "devil/tail.glb",
+      "height": 1.3,
+      "origin": [
+        0,
+        0.44,
+        0
+      ],
+      "joints": 7,
+      "spots": [
+        {
+          "name": "Tail",
+          "bone": "Hips",
+          "offset": [
+            0,
+            4,
+            -13
+          ],
+          "turn": [
+            -0.1949,
+            0.6797,
+            0.1949,
+            -0.6797
+          ]
+        }
+      ]
+    }
+  ]
+}

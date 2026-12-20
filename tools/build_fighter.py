@@ -9,7 +9,8 @@ Needs numpy and ffmpeg. The recipe (JSON) names the rigged body, the clips and t
   turning the limbs of the rest pose into the rest pose of the source rig.
 - Horizontal drift is removed from clips, because the simulation moves the fighter.
 - Open hands are bent into fists, because the rig has no finger bones.
-- Attachments become children of bones. They can be mirrored.
+- Attachments become children of bones. They can be mirrored. With `joints` they get a chain of
+  bones of their own and can bend, like a tail.
 - Textures are scaled down and stored as JPEG.
 """
 
@@ -306,6 +307,39 @@ def add_mesh(out, source, material, points, normals, mirror=False, skin=None, in
     return len(out.json["meshes"]) - 1
 
 
+def add_chain(out, nodes, index_of, skeleton, armature, part, source, material, points, normals):
+    """Hangs a bendable part on a bone. It runs down from its origin through `joints` bones."""
+    count, spot = part["joints"], part["spots"][0]
+    length = -points[:, 1].min() / count
+    # Every vertex follows the two nearest bones.
+    along = np.clip(-points[:, 1] / length - 0.5, 0, count - 1)
+    first = np.minimum(along.astype(int), count - 2)
+    share = along - first
+    joints, weights = np.zeros((len(points), 4), "u1"), np.zeros((len(points), 4), "<f4")
+    joints[:, 0], joints[:, 1] = first, first + 1
+    weights[:, 0], weights[:, 1] = 1 - share, share
+    mesh = add_mesh(out, source, material, points, normals)
+    attributes = out.json["meshes"][mesh]["primitives"][0]["attributes"]
+    attributes["JOINTS_0"], attributes["WEIGHTS_0"] = out.array(joints), out.array(weights)
+    world = skeleton.world[spot["bone"]][0]
+    turn = matrices(np.array(spot.get("turn", [0, 0, 0, 1]), float))
+    parent, chain = nodes[index_of[spot["bone"]]], []
+    for i in range(count):
+        nodes.append({"name": f"{spot['name']}{i}", "translation": [0, -length, 0]})
+        if i == 0:
+            nodes[-1].update(translation=(world.T @ np.array(spot["offset"], float)).tolist(),
+                             rotation=quaternions((world.T @ turn)[None])[0].tolist())
+        parent.setdefault("children", []).append(len(nodes) - 1)
+        parent = nodes[-1]
+        chain.append(len(nodes) - 1)
+    binds = np.tile(np.eye(4), (count, 1, 1))
+    binds[:, 3, 1] = np.arange(count) * length  # glTF stores columns
+    out.json["skins"].append({"joints": chain,
+                              "inverseBindMatrices": out.array(binds.reshape(-1, 16).astype("<f4"))})
+    nodes.append({"name": spot["name"], "mesh": mesh, "skin": len(out.json["skins"]) - 1})
+    armature.setdefault("children", []).append(len(nodes) - 1)
+
+
 def build(recipe_path, target):
     recipe = json.loads(Path(recipe_path).read_text())
     size = recipe.get("texture_size", 2048)
@@ -385,6 +419,9 @@ def build(recipe_path, target):
         points -= part["origin"]
         points *= 100.0 * part["height"] / np.ptp(points[:, 1])
         material = out.material(source, 0, part.get("texture_size", 1024))
+        if "joints" in part:
+            add_chain(out, nodes, index_of, skeleton, armature, part, source, material, points, normals)
+            continue
         for spot in part["spots"]:
             mesh = add_mesh(out, source, material, points, normals, spot.get("mirror", False))
             bone = spot["bone"]

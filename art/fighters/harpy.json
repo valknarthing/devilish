@@ -1,0 +1,36 @@
+{
+  "body": "harpy/rig/Character_output.glb",
+  "clips": "clips.json",
+  "attachments": [
+    {
+      "file": "harpy/wing.glb",
+      "height": 1.45,
+      "origin": [
+        0.385,
+        0.2,
+        0
+      ],
+      "spots": [
+        {
+          "name": "WingR",
+          "bone": "Spine",
+          "offset": [
+            -4,
+            2,
+            -9
+          ]
+        },
+        {
+          "name": "WingL",
+          "bone": "Spine",
+          "offset": [
+            4,
+            2,
+            -9
+          ],
+          "mirror": true
+        }
+      ]
+    }
+  ]
+}

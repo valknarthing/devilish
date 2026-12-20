@@ -1,0 +1,173 @@
+// Harpy, at home in the air: a second jump, dives, and a throw for whoever jumps too.
+(
+    id: "harpy",
+    name: "Harpy",
+    title: "The Carrion Saint",
+    health: 920,
+    walk_forward: 36,
+    walk_back: 33,
+    dash_forward: (speed: 96, frames: 16),
+    dash_back: (speed: 94, frames: 18),
+    jump_speed: 108,
+    jump_drift: 50,
+    air_jumps: 1,
+    gravity: 5,
+    push_half: 250,
+    stand: [(0, 0, 520, 1250), (40, 1250, 380, 530)],
+    crouch: [(0, 0, 640, 1130)],
+    air: [(0, 250, 560, 1380)],
+    moves: [
+        (
+            id: "lp", name: "Peck", total: 19,
+            trigger: (button: LP),
+            hits: [(from: 6, to: 8, area: (600, 1250, 720, 260), damage: 25, level: High, hit_stun: 17, block_stun: 12, push: 35, hit_stop: 5)],
+            cancel: (7, 16),
+        ),
+        (
+            id: "lp2", name: "Pick Clean", total: 24, follows: ["lp"],
+            trigger: (button: LP),
+            motion: [(from: 1, to: 7, x: 32)],
+            hits: [(from: 7, to: 10, area: (640, 1150, 760, 360), damage: 36, hit_stun: 20, block_stun: 14, push: 40, hit_stop: 6)],
+            cancel: (8, 18),
+        ),
+        (
+            id: "lp3", name: "Open Wide", total: 40, follows: ["lp2"],
+            trigger: (button: HP),
+            motion: [(from: 2, to: 9, x: 42)],
+            hits: [(from: 12, to: 15, area: (720, 700, 920, 1000), damage: 64, hit_stun: 24, block_stun: 15, push: 90, hit_stop: 10, reaction: Launch(45, 70))],
+        ),
+        (
+            id: "hp", name: "Rake", total: 36,
+            trigger: (button: HP),
+            motion: [(from: 4, to: 10, x: 30)],
+            hits: [(from: 12, to: 15, area: (760, 900, 980, 500), damage: 70, hit_stun: 24, block_stun: 16, push: 90, hit_stop: 9)],
+            cancel: (13, 20),
+        ),
+        (
+            id: "lk", name: "Claw Tap", total: 23,
+            trigger: (button: LK),
+            hits: [(from: 7, to: 9, area: (660, 600, 820, 320), damage: 32, hit_stun: 18, block_stun: 13, push: 50, hit_stop: 6)],
+            cancel: (8, 15),
+        ),
+        (
+            id: "hk", name: "Weathercock", total: 42,
+            trigger: (button: HK),
+            motion: [(from: 5, to: 15, x: 34)],
+            hits: [(from: 18, to: 21, area: (780, 850, 980, 520), damage: 80, hit_stun: 27, block_stun: 19, push: 130, hit_stop: 11)],
+        ),
+        (
+            id: "overhead", name: "Death from the Roof", total: 46,
+            trigger: (hold: Forward, button: HP),
+            motion: [(from: 6, to: 20, x: 32)],
+            hits: [(from: 22, to: 25, area: (680, 0, 860, 1700), damage: 76, level: Overhead, hit_stun: 26, block_stun: 18, push: 50, hit_stop: 11)],
+        ),
+        (
+            id: "clp", name: "Nip", total: 18, stance: Crouch,
+            trigger: (button: LP),
+            hits: [(from: 5, to: 7, area: (580, 700, 640, 240), damage: 23, hit_stun: 15, block_stun: 11, push: 35, hit_stop: 5)],
+            cancel: (6, 12),
+        ),
+        (
+            id: "uppercut", name: "Updraft", total: 46, stance: Crouch,
+            trigger: (button: HP),
+            hits: [(from: 10, to: 14, area: (520, 650, 680, 1600), damage: 105, hit_stun: 30, block_stun: 18, push: 70, hit_stop: 13, reaction: Launch(28, 112))],
+        ),
+        (
+            id: "clk", name: "Hop Scratch", total: 21, stance: Crouch,
+            trigger: (button: LK),
+            hits: [(from: 6, to: 8, area: (620, 0, 780, 260), damage: 23, level: Low, hit_stun: 16, block_stun: 12, push: 45, hit_stop: 5)],
+            cancel: (7, 13),
+        ),
+        (
+            id: "sweep", name: "Clip the Wings", total: 42, stance: Crouch,
+            trigger: (hold: Back, button: HK),
+            hits: [(from: 12, to: 15, area: (720, 0, 1000, 300), damage: 62, level: Low, hit_stun: 20, block_stun: 14, push: 60, hit_stop: 8, reaction: Trip)],
+        ),
+        (
+            id: "chk", name: "Perch", total: 33, stance: Crouch,
+            trigger: (button: HK),
+            hits: [(from: 10, to: 13, area: (600, 500, 720, 700), damage: 54, hit_stun: 22, block_stun: 15, push: 70, hit_stop: 8)],
+        ),
+        (
+            id: "jp", name: "Swoop", total: 38, stance: Air,
+            trigger: (button: HP),
+            hits: [(from: 7, to: 15, area: (540, 0, 860, 950), damage: 62, level: Overhead, hit_stun: 26, block_stun: 16, push: 55, hit_stop: 9)],
+        ),
+        (
+            id: "jlp", name: "Wing Slap", total: 26, stance: Air,
+            trigger: (button: LP),
+            hits: [(from: 4, to: 13, area: (420, 450, 660, 520), damage: 36, level: Overhead, hit_stun: 20, block_stun: 13, push: 40, hit_stop: 6)],
+        ),
+        (
+            id: "jk", name: "Plunge", total: 36, stance: Air,
+            trigger: (button: HK),
+            hits: [(from: 6, to: 19, area: (560, 50, 840, 480), damage: 58, level: Overhead, hit_stun: 24, block_stun: 15, push: 70, hit_stop: 8)],
+        ),
+        (
+            id: "jlk", name: "Spur", total: 26, stance: Air,
+            trigger: (button: LK),
+            hits: [(from: 4, to: 15, area: (380, 150, 540, 550), damage: 36, level: Overhead, hit_stun: 20, block_stun: 13, push: 40, hit_stop: 6)],
+        ),
+        (
+            id: "throw", name: "Carried Off", total: 34,
+            trigger: (button: Throw),
+            throw: (active: (5, 7), range: 840, release: 30, total: 48, damage: 98, launch: (80, 90)),
+        ),
+        // Steep and fast. Blocked, it bounces off and leaves time to strike back.
+        (
+            id: "dive", name: "Talon Dive", total: 44, kind: Special, stance: Air, enhanced: "dive_ex",
+            trigger: (motion: [Down, Forward], button: HK),
+            motion: [(from: 1, to: 6, x: -10, y: 18), (from: 7, to: 44, x: 78, y: -120)],
+            hits: [(from: 8, to: 40, area: (260, -60, 640, 700), damage: 84, level: Overhead, hit_stun: 26, block_stun: 14, push: 70, hit_stop: 10)],
+        ),
+        (
+            id: "dive_ex", name: "Talon Dive, enhanced", total: 44, kind: Special, stance: Air, cost: 100,
+            clip: "dive",
+            invincible: (1, 12),
+            motion: [(from: 1, to: 5, x: -10, y: 18), (from: 6, to: 44, x: 100, y: -135)],
+            hits: [(from: 7, to: 40, area: (260, -60, 760, 820), damage: 122, level: Overhead, hit_stun: 32, block_stun: 18, push: 50, hit_stop: 12, reaction: Launch(30, 98))],
+        ),
+        // Hardly hurts, but carries the opponent away.
+        (
+            id: "gale", name: "Gale", total: 46, kind: Special, enhanced: "gale_ex",
+            trigger: (motion: [Down, Forward], button: LP),
+            projectile: (
+                spawn: 16, offset: (700, 0), speed: (62, 0), lifetime: 44,
+                hit: (area: (0, 0, 620, 1500), damage: 44, hit_stun: 26, block_stun: 20, push: 150, hit_stop: 6),
+            ),
+        ),
+        (
+            id: "gale_ex", name: "Gale, enhanced", total: 42, kind: Special, cost: 100,
+            clip: "gale",
+            projectile: (
+                spawn: 14, offset: (700, 0), speed: (80, 0), lifetime: 54,
+                hit: (area: (0, 0, 820, 1900), damage: 80, hit_stun: 30, block_stun: 22, push: 60, hit_stop: 9, reaction: Launch(25, 118)),
+            ),
+        ),
+        // Only grabs opponents in the air.
+        (
+            id: "snatch", name: "Sky Snatch", total: 30, kind: Special, stance: Air, enhanced: "snatch_ex",
+            trigger: (motion: [Down, Forward], button: LP),
+            motion: [(from: 1, to: 8, x: 60, y: 22)],
+            throw: (active: (5, 12), range: 950, release: 24, total: 38, damage: 130, launch: (40, -130), air: true),
+        ),
+        (
+            id: "snatch_ex", name: "Sky Snatch, enhanced", total: 30, kind: Special, stance: Air, cost: 100,
+            clip: "snatch",
+            invincible: (1, 8),
+            motion: [(from: 1, to: 9, x: 80, y: 26)],
+            throw: (active: (4, 14), range: 1100, release: 24, total: 38, damage: 175, launch: (40, -150), air: true),
+        ),
+        (
+            id: "wrath", name: "Infernal Wrath: The Flock Descends", total: 88, kind: Super, cost: 300,
+            trigger: (motion: [Down, Back, Forward], button: HP),
+            invincible: (1, 14),
+            motion: [(from: 6, to: 15, x: 128), (from: 28, to: 34, x: 36), (from: 42, to: 50, x: 44)],
+            hits: [
+                (from: 13, to: 17, area: (700, 300, 1100, 1400), damage: 78, hit_stun: 40, block_stun: 30, push: 10, hit_stop: 12),
+                (from: 30, to: 35, area: (800, 300, 1300, 1500), damage: 84, hit_stun: 40, block_stun: 26, push: 10, hit_stop: 12),
+                (from: 48, to: 54, area: (900, 0, 1500, 1900), damage: 178, hit_stun: 40, block_stun: 20, push: 90, hit_stop: 24, reaction: Launch(90, 105)),
+            ],
+        ),
+    ],
+)

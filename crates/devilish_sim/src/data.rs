@@ -38,6 +38,9 @@ pub struct FighterDef {
     pub jump_speed: i32,
     /// Horizontal speed of a diagonal jump.
     pub jump_drift: i32,
+    /// Extra jumps in the air.
+    #[serde(default)]
+    pub air_jumps: u8,
     /// Downward acceleration per frame.
     pub gravity: i32,
     /// Half the width that other fighters cannot enter.
@@ -266,6 +269,9 @@ pub struct ThrowDef {
     /// Share of the damage the attacker heals, in percent.
     #[serde(default)]
     pub heal: i32,
+    /// Grabs opponents in the air instead of on the ground.
+    #[serde(default)]
+    pub air: bool,
 }
 
 /// A stance that turns an opponent's strike against them. Projectiles and throws still work.
@@ -441,6 +447,9 @@ impl FighterDef {
                     || throw.release >= throw.total)
             {
                 return fail("throw timing is inconsistent");
+            }
+            if mv.throw.is_some_and(|throw| throw.air) && mv.stance != Stance::Air {
+                return fail("air throws need the air stance");
             }
             if mv
                 .projectile

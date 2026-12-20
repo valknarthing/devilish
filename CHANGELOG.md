@@ -19,6 +19,8 @@
   counters, stolen life and stepping behind the opponent
 - The Queen, who rules the middle distance with rubies, and the Marquis, who lunges, parries and
   bluffs. Weapons can be aimed for true thrusts
+- The Harpy, with folding wings, a second jump and an air throw, and the Devil, with a moving tail,
+  hellfire and a trident that really leaves the hand. All eight fighters are playable
 - Fixed: when both fighters hit each other at a wall in the same frame, one side was pushed further
 - Each fighter's magic has its own colour. Skeletal hands, bats, frost, and trails that show level
   swings too

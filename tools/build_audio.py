@@ -152,6 +152,11 @@ def effects():
     sounds["bats"] = room(mix((0, 1.0, noise(0.8, 260, 3600, 0.3) * flutter * np.exp(-seconds(0.8) * 3.2)), (0, 0.5, whoosh(0.5, 120, 1900))), 0.9, 0.3)
     chimes = mix(*((i * 0.035, 0.45, metal(0.7, f, 6, 6, 0.5)) for i, f in enumerate((1320, 1760, 2210, 2640, 3300))))
     sounds["crystal"] = room(mix((0, 1.0, chimes), (0, 0.7, crack(0.5, 20, 0.35))), 1.1, 0.35)
+    t = seconds(1.3)
+    howl = noise(1.3, 220, 900, 0.3) * np.sin(np.pi * t / 1.3) ** 1.5 * (1 + 0.4 * np.sin(2 * np.pi * 7 * t))
+    sounds["gale"] = room(mix((0, 0.8, howl), (0.1, 0.35, noise(1.0, 1500, 6000) * np.sin(np.pi * seconds(1.0)) ** 2)), 0.9, 0.25)
+    blaze = noise(1.2, 60, 1400, 0.6) * decay(1.2, 3.2, 0.04) * (1 + 0.5 * noise(1.2, 5, 30))
+    sounds["fire"] = room(mix((0, 1.0, blaze), (0, 0.6, thump(0.5, 130, 40, 8))), 0.9, 0.25)
     sounds["parry"] = room(mix((0, 1.0, metal(1.4, 1180, 3.6, 10)), (0, 0.6, metal(0.9, 1770, 5, 7)), (0, 0.7, noise(0.05, 1500, 9000) * decay(0.05, 90))), 1.0, 0.25)
     return sounds
 

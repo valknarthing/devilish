@@ -101,6 +101,11 @@ impl InputBuffer {
         true
     }
 
+    /// True if `dir` was pressed right now.
+    pub fn tapped(&self, dir: Dir, facing: i32) -> bool {
+        self.pressed_at(dir_bits(dir, facing), 0)
+    }
+
     /// True if `dir` was tapped twice, the second time right now.
     pub fn double_tap(&self, dir: Dir, facing: i32) -> bool {
         let bits = dir_bits(dir, facing);

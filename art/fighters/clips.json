@@ -371,5 +371,41 @@
     "file": "marquis/motion.glb",
     "index": 0,
     "rig": "marquis/rig/Character_output.glb"
+  },
+  "claw_spin": {
+    "file": "harpy/clips.glb",
+    "index": 0,
+    "rig": "harpy/rig/Character_output.glb",
+    "sway": 0.15
+  },
+  "claw_combo": {
+    "file": "harpy/clips.glb",
+    "index": 1,
+    "rig": "harpy/rig/Character_output.glb"
+  },
+  "roundhouse": {
+    "file": "harpy/clips.glb",
+    "index": 2,
+    "rig": "harpy/rig/Character_output.glb"
+  },
+  "gust": {
+    "file": "harpy/motion.glb",
+    "index": 0,
+    "rig": "harpy/rig/Character_output.glb"
+  },
+  "rise_armed": {
+    "file": "devil/clips.glb",
+    "index": 0,
+    "rig": "devil/rig/Character_output.glb"
+  },
+  "shoulder_push": {
+    "file": "devil/clips.glb",
+    "index": 1,
+    "rig": "devil/rig/Character_output.glb"
+  },
+  "hurl": {
+    "file": "devil/motion.glb",
+    "index": 0,
+    "rig": "devil/rig/Character_output.glb"
   }
 }

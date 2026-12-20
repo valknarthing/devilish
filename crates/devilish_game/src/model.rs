@@ -10,7 +10,7 @@ use bevy::prelude::*;
 use devilish_sim::{Action, FighterDef, MoveDef, Phase, World as Sim};
 use serde::Deserialize;
 
-use crate::bridge::Match;
+use crate::bridge::{Match, to_scene};
 use crate::cli::{Gore, Options};
 
 /// Seconds to blend from one clip to the next.
@@ -49,7 +49,10 @@ pub struct Strike {
 impl Strike {
     /// True if the weapon does the work, not a fist or a foot.
     pub fn swings(&self) -> bool {
-        const SWINGS: [&str; 16] = [
+        const SWINGS: [&str; 19] = [
+            "claw_spin",
+            "claw_combo",
+            "shoulder_push",
             "lunge",
             "fan_cast",
             "hammer",
@@ -142,6 +145,12 @@ pub enum Magic {
     Crystal,
     /// Violet.
     Rose,
+    /// A whirlwind.
+    Gale,
+    /// Flames.
+    Hellfire,
+    /// The weapon itself, thrown.
+    Thrown,
 }
 
 impl Magic {
@@ -155,6 +164,8 @@ impl Magic {
             Self::Blood => [7.0, 0.22, 0.3, 1.0],
             Self::Ruby | Self::Crystal => [8.0, 0.2, 0.55, 1.0],
             Self::Rose => [4.6, 1.2, 6.0, 1.0],
+            Self::Gale => [1.5, 1.9, 2.5, 1.0],
+            Self::Hellfire | Self::Thrown => [11.0, 2.5, 0.3, 1.0],
         }
     }
 }
@@ -309,6 +320,18 @@ struct Wing {
     spread: f32,
 }
 
+/// One joint of a tail, counted from the root.
+#[derive(Component)]
+struct Tail {
+    who: usize,
+    index: u8,
+    rest: Quat,
+}
+
+/// A weapon in flight.
+#[derive(Component)]
+struct Flying;
+
 /// A clip and the time in it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Pose<'a> {
@@ -324,7 +347,18 @@ pub fn plugin(app: &mut App) {
         .add_systems(PreUpdate, add_mipmaps)
         .add_systems(
             Update,
-            (bind, place, animate, flash, move_wings, show_parts, vanish).chain(),
+            (
+                bind,
+                place,
+                animate,
+                flash,
+                move_wings,
+                move_tail,
+                show_parts,
+                throw_weapon,
+                vanish,
+            )
+                .chain(),
         )
         .add_systems(
             PostUpdate,
@@ -411,6 +445,15 @@ fn bind(
                     .entry(surface.0.id())
                     .or_insert_with(|| materials.add(material));
                 commands.entity(part).insert(MeshMaterial3d(copy.clone()));
+            }
+            if let Ok((Some(name), transform, _)) = parts.get(part)
+                && let Some(Ok(index)) = name.strip_prefix("Tail").map(str::parse)
+            {
+                commands.entity(part).insert(Tail {
+                    who: body.who,
+                    index,
+                    rest: transform.rotation,
+                });
             }
             let side = match parts.get(part) {
                 Ok((Some(name), ..)) if name.as_str() == "WingL" => 1.0,
@@ -723,8 +766,9 @@ fn show_parts(
         let visible = match part.kind {
             PartKind::Weapon => {
                 let look = &looks.0[part.who];
-                !look.spectral
-                    || current_strike(&fight.sim, part.who, look).is_some_and(|s| s.weapon)
+                !thrown(&fight.sim, part.who, look) && !look.spectral
+                    || look.spectral
+                        && current_strike(&fight.sim, part.who, look).is_some_and(|s| s.weapon)
             }
             PartKind::Head => beheaded != Some(part.who),
             PartKind::Stump => beheaded == Some(part.who),
@@ -938,12 +982,97 @@ fn move_wings(fight: Res<Match>, time: Res<Time>, mut wings: Query<(&mut Wing, &
             | Action::Damning(_) => 1.0,
             Action::Attack(_) | Action::Throwing(_) | Action::Dash(_) => 0.55,
             Action::HitStun(_) | Action::Dazed => 0.35,
+            // Flat on the floor.
+            Action::Down | Action::Dead | Action::Damned(_) => 2.0,
             _ => 0.0,
         };
         wing.spread.smooth_nudge(&target, 9.0, time.delta_secs());
         let sway = (time.elapsed_secs() * 1.7).sin() * 0.05;
-        let fold = ramp(1.15, 0.15, wing.spread) + sway;
+        let flat = (wing.spread - 1.0).max(0.0) * 0.4;
+        let fold = ramp(1.15, 0.15, wing.spread) - flat + sway;
         transform.rotation = wing.rest * Quat::from_rotation_y(fold * wing.side);
+    }
+}
+
+/// The tail hangs with a raised tip and swings to and fro, faster in attacks.
+fn move_tail(
+    fight: Res<Match>,
+    time: Res<Time>,
+    mut tails: Query<(&Tail, &mut Transform)>,
+    mut clock: Local<[(f32, f32); 2]>,
+) {
+    for (who, (phase, wildness)) in clock.iter_mut().enumerate() {
+        let target = match fight.sim.state.fighters[who].action {
+            Action::Attack(_) | Action::Throwing(_) | Action::Victory => 1.0,
+            Action::Down | Action::Dead | Action::Damned(_) => -1.0,
+            Action::Idle | Action::Walk(_) => 0.0,
+            _ => 0.4,
+        };
+        wildness.smooth_nudge(&target, 7.0, time.delta_secs());
+        *phase += time.delta_secs() * (1.8 + wildness.max(0.0) * 5.0);
+    }
+    for (tail, mut transform) in &mut tails {
+        let (phase, wildness) = clock[tail.who];
+        let along = f32::from(tail.index);
+        // Limp on the floor: the root turns towards the legs and nothing moves.
+        let limp = (-wildness).max(0.0);
+        let root = if tail.index == 0 { 0.75 * limp } else { 0.0 };
+        let curl = -0.05 - 0.075 * along - 0.05 * wildness.max(0.0)
+            + (phase * 0.7 - along * 0.5).sin() * 0.05;
+        let curl = root + curl * (1.0 - limp);
+        let sway = (phase - along * 0.65).sin() * (0.11 + 0.05 * wildness) * (1.0 - limp);
+        transform.rotation = tail.rest * Quat::from_rotation_z(curl) * Quat::from_rotation_x(sway);
+    }
+}
+
+/// True while the weapon has left the hand.
+fn thrown(sim: &Sim, who: usize, look: &Look) -> bool {
+    let moves = &sim.defs[who].moves;
+    let throws = |i: usize| look.spell(&moves[i]) == Magic::Thrown;
+    let fighter = &sim.state.fighters[who];
+    let mut shots = sim.state.projectiles.iter();
+    shots.any(|shot| shot.owner == who && throws(shot.move_index))
+        || matches!(fighter.action, Action::Attack(i) if throws(i)
+            && moves[i].projectile.as_ref().is_some_and(|shot| fighter.frame >= shot.spawn))
+}
+
+/// Draws thrown weapons in flight.
+fn throw_weapon(
+    mut commands: Commands,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    old: Query<Entity, With<Flying>>,
+    parts: Query<(Entity, &Part)>,
+    children: Query<&Children>,
+    surfaces: Query<(&Mesh3d, &MeshMaterial3d<StandardMaterial>)>,
+) {
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
+    for shot in &fight.sim.state.projectiles {
+        let mv = &fight.sim.defs[shot.owner].moves[shot.move_index];
+        if looks.0[shot.owner].spell(mv) != Magic::Thrown {
+            continue;
+        }
+        let weapon = |part: &Part| part.who == shot.owner && matches!(part.kind, PartKind::Weapon);
+        let Some((weapon, _)) = parts.iter().find(|(_, part)| weapon(part)) else {
+            continue;
+        };
+        let along = Vec3::X * shot.facing as f32;
+        let turn = Quat::from_axis_angle(along, f32::from(shot.age) * 0.25)
+            * Quat::from_rotation_arc(Vec3::Y, along);
+        for part in children.iter_descendants(weapon).chain([weapon]) {
+            if let Ok((mesh, material)) = surfaces.get(part) {
+                commands.spawn((
+                    Flying,
+                    mesh.clone(),
+                    material.clone(),
+                    Transform::from_translation(to_scene(shot.x, shot.y) - along * 0.8)
+                        .with_rotation(turn)
+                        .with_scale(Vec3::splat(0.01)),
+                ));
+            }
+        }
     }
 }
 

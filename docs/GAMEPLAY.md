@@ -68,6 +68,12 @@ Directions are relative to the opponent.
 | Marquis | Masque (feint, steps back untouchable) | Down, Back + Light kick |
 | Marquis | Masque: The Truth (overhead) | Light punch during Masque |
 | Marquis | Masque: The Lie (low) | Light kick during Masque |
+| Harpy | Talon Dive (in the air, overhead) | Down, Forward + Heavy kick |
+| Harpy | Gale (whirlwind, pushes far) | Down, Forward + Light punch |
+| Harpy | Sky Snatch (in the air, air throw) | Down, Forward + Light punch |
+| Devil | Hellfire Line (along the floor, low) | Down, Forward + Light kick |
+| Devil | Trident Throw (high and fast) | Down, Forward + Light punch |
+| Devil | Infernal Charge (absorbs one hit) | Down, Back + Heavy punch |
 
 ### Special rules
 
@@ -78,6 +84,9 @@ Directions are relative to the opponent.
 - **Stolen life:** some hits give back a share of their damage, never above full health.
 - **Royal Decree:** does little damage but stuns long enough for a full combo. Crouching avoids the
   plain version. The enhanced one hits crouching fighters too and can be blocked.
+- **Second jump:** the Harpy can press Up again in the air, once per jump.
+- **Air throw:** Sky Snatch only grabs opponents who jump. It is broken like any other throw, and it
+  cannot follow a hit.
 - **Trades:** when both fighters hit in the same frame, both hits count, and neither side of the
   screen has an advantage.
 - **Stepping through space:** Bat Step lands in front of the opponent if a wall leaves no room

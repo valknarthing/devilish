@@ -1,6 +1,6 @@
 {
   "cap": 1200,
-  "spent": 555,
+  "spent": 703,
   "calls": [
     {"task": "01a29400-a59f-708e-9bf0-003074313a32", "tool": "image_to_image", "model": "nano-banana-pro", "credits": 9, "file": "edits/lucifer/tpose.png", "date": "2026-12-20", "sha256": "e67c204208e0e335b2cfbea1906b6b8945af19859698aa899d0dbc1cb0d955e3"},
     {"task": "01a29400-aeb9-75c8-a52d-bc0168b8d774", "tool": "image_to_image", "model": "nano-banana-pro", "credits": 9, "file": "edits/reaper/tpose.png", "date": "2026-12-20", "sha256": "4bb6a935697ddf820a5cec8dbf47ba481fe6ed702602e3c94e4a5f8299d30516"},
@@ -53,6 +53,24 @@
     {"task": "01a2944c-1024-73b6-8f98-ba96a01d8667", "tool": "animate", "model": "actions 126, 130", "credits": 6, "file": "raw/queen/clips.glb", "date": "2026-12-20", "sha256": "192f542536bfec851cea8342b0358d22982c76663c74852433f08cb4a2935f23"},
     {"task": "01a2944c-12a4-7532-9b2e-bed8cceb8bf6", "tool": "animate", "model": "royal gesture", "credits": 3, "file": "raw/queen/motion.glb", "date": "2026-12-20", "sha256": "7d051e8fb8e7beb5c9252065c5255c8faae791c8456af05c7ce47bd992a3875d"},
     {"task": "01a2944c-6106-724e-b703-54af36aaf816", "tool": "animate", "model": "actions 42, 156, 216", "credits": 9, "file": "raw/marquis/clips.glb", "date": "2026-12-20", "sha256": "076cb64242a293e13b500534694efa6d71bd8f4279cd43ab807c06a567552be5"},
-    {"task": "01a2944c-63b5-77e2-ad4b-526a72b0530f", "tool": "animate", "model": "fencing lunge", "credits": 3, "file": "raw/marquis/motion.glb", "date": "2026-12-20", "sha256": "e6268e856125f834b95468d54333204ef762ba9112e72b6ba474e803998de8a2"}
+    {"task": "01a2944c-63b5-77e2-ad4b-526a72b0530f", "tool": "animate", "model": "fencing lunge", "credits": 3, "file": "raw/marquis/motion.glb", "date": "2026-12-20", "sha256": "e6268e856125f834b95468d54333204ef762ba9112e72b6ba474e803998de8a2"},
+    {"task": "01a29457-44a1-71c8-87c7-0ecf7c5b9365", "tool": "image_to_image", "model": "nano-banana-pro", "credits": 9, "file": "edits/harpy/tpose.png", "date": "2026-12-20", "sha256": "a3684a443dbf03d86412513bab66046aa30e4bea2d4baa4fbe59800da6946a56"},
+    {"task": "01a29457-4c79-7379-98be-a2dc5a5cf440", "tool": "image_to_image", "model": "nano-banana-pro", "credits": 9, "file": "edits/devil/tpose.png", "date": "2026-12-20", "sha256": "6503b4b3f7f8cd744b5beed31f87cabd3d25e622fb55bf8870253b7aace0a903"},
+    {"task": "01a29457-54c4-7743-b5a5-0ae59b2c0495", "tool": "image_to_image", "model": "nano-banana-2", "credits": 6, "file": "edits/harpy/wing.png", "date": "2026-12-20", "sha256": "fd917f64fb65ca5af773b6163d53b44a3b01ad87c66347b1f6cf990e60d4036b"},
+    {"task": "01a29457-5b0c-7252-a3cd-b48cf354cb01", "tool": "image_to_image", "model": "nano-banana-2", "credits": 6, "file": "edits/devil/tail.png", "date": "2026-12-20", "sha256": "3dd4ae840574a93f2af51066780be06bce326000d9cdc13dee9f1663bfd7499f"},
+    {"task": "01a29457-610b-7098-9921-7e8af288fd19", "tool": "image_to_image", "model": "nano-banana-2", "credits": 6, "file": "edits/devil/trident.png", "date": "2026-12-20", "sha256": "38898902453f211c65c3f791b1c07e83b8b5c3a736fa8735a1f3c6ffb7fa6963"},
+    {"task": "01a29457-660f-77da-84d6-134f0c075760", "tool": "text_to_motion", "model": "swift, hurled spear", "credits": 3, "file": "raw/devil/motion.glb", "date": "2026-12-20", "sha256": "c3ca491cdbae7dba1a952d4c470ac9e4dda5c2b722f2780536d10eae1c9b6111"},
+    {"task": "01a29457-6a17-7440-bd28-3d7ab015090f", "tool": "text_to_motion", "model": "swift, gust of wings", "credits": 3, "file": "raw/harpy/motion.glb", "date": "2026-12-20", "sha256": "f2152c640184ab0cd6a5855fb9e8f27330ec34f9f08e080816c476027ee631cd"},
+    {"task": "01a29457-f8a4-77e0-be3e-9984258a3a11", "tool": "image_to_3d", "model": "meshy-t2.5 + meshy-7 pbr 4k, 30000 tris", "credits": 15, "file": "raw/harpy/body.glb", "date": "2026-12-20", "sha256": "8d68a2e8b19214251d67f99103682070b5987c2218ffd5f6c5392882623041a0"},
+    {"task": "01a29457-fda3-7079-a276-460e2494c4ec", "tool": "image_to_3d", "model": "meshy-t2.5 + meshy-7 pbr 4k, 30000 tris", "credits": 15, "file": "raw/devil/body.glb", "date": "2026-12-20", "sha256": "5fa5975cceba1c4771406df689b732b803a8d4fe5a194db21fd080ffcd00d79d"},
+    {"task": "01a29458-0455-707b-9640-94a1cf1f1269", "tool": "image_to_3d", "model": "meshy-t2.5 + meshy-7 pbr, 6000 tris", "credits": 15, "file": "raw/harpy/wing.glb", "date": "2026-12-20", "sha256": "7c6d9dd3208e7b4e12229cbe8567c4edcf0dd10e2ee1ea63ff6ddd7077ff1adf"},
+    {"task": "01a29458-0a42-7073-b31e-6a8cfd26301b", "tool": "image_to_3d", "model": "meshy-t2.5 + meshy-7 pbr, 5000 tris", "credits": 15, "file": "raw/devil/tail.glb", "date": "2026-12-20", "sha256": "448226dab6c4e52a7bc42114bcf61f86160259f11467299feb240c50bffaaca1"},
+    {"task": "01a29458-0e99-72d3-8e1f-183e97c093a7", "tool": "image_to_3d", "model": "meshy-t2.5 + meshy-7 pbr, 5000 tris", "credits": 15, "file": "raw/devil/trident.glb", "date": "2026-12-20", "sha256": "297d364a68567c727f1d9343adfbab04622c9bab13dd2392ab4eb76585244329"},
+    {"task": "01a2945a-cc62-70a9-9fc3-a7af05802dcf", "tool": "rig", "model": "height 1.88 m", "credits": 5, "file": "raw/harpy/rig/Character_output.glb", "date": "2026-12-20", "sha256": "0a1278d691f7e656b95070a28f6cb8ecd6a291581a7e86a0c7b843643e37c819"},
+    {"task": "01a2945a-e235-744a-8eab-d7934eb4057c", "tool": "rig", "model": "height 2.35 m", "credits": 5, "file": "raw/devil/rig/Character_output.glb", "date": "2026-12-20", "sha256": "3773631b026d1f67869d03465cccb9377fe0081cf8694301630eac50cf2d5986"},
+    {"task": "01a2945b-9628-7432-bb16-4adeef6a7c67", "tool": "animate", "model": "actions 91, 204, 208", "credits": 9, "file": "raw/harpy/clips.glb", "date": "2026-12-20", "sha256": "6043f142dae923a45825ea41e784d1797d7051aa1e7b36f3897b2df1ff55fe69"},
+    {"task": "01a2945b-985a-723e-80b9-1d1470a0b992", "tool": "animate", "model": "gust of wings", "credits": 3, "file": "raw/harpy/motion.glb", "date": "2026-12-20", "sha256": "f2152c640184ab0cd6a5855fb9e8f27330ec34f9f08e080816c476027ee631cd"},
+    {"task": "01a2945b-9b0c-74c1-aa4c-ef852db4d0e4", "tool": "animate", "model": "actions 85, 220", "credits": 6, "file": "raw/devil/clips.glb", "date": "2026-12-20", "sha256": "3b6cb2350ede4497a7c8f5b43aeacc79fde7d6913b4c665474f59b2e0f6b0891"},
+    {"task": "01a2945b-9d96-752d-8368-c5768603f6fd", "tool": "animate", "model": "hurled spear", "credits": 3, "file": "raw/devil/motion.glb", "date": "2026-12-20", "sha256": "c3ca491cdbae7dba1a952d4c470ac9e4dda5c2b722f2780536d10eae1c9b6111"}
   ]
 }

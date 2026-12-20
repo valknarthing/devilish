@@ -61,3 +61,7 @@ It runs any Python code in Blender, so start it only while it is needed.
 - Meshy invents details on the back that the picture does not show. The Lord got a hair bun:
   `smooth` in `art/fighters/lord.json` presses such a bump onto the skull.
 - Choose the `hit` time by the tip of the weapon, not by the hand.
+- A tail or another soft part gets `joints` in the recipe: it becomes a chain of bones that
+  `move_tail` swings. Have it drawn straight, then the bones fit.
+- A clip that jumps forward would carry the fighter through the opponent. `sway` in `clips.json`
+  reduces how far the hips leave the spot.

@@ -119,6 +119,8 @@ pub struct Fighter {
     pub combo_damage: i32,
     /// Hits taken in the air during the current combo.
     pub juggle: u16,
+    /// Extra jumps used since the last time on the ground.
+    pub air_jumps: u8,
     /// Remaining frames at half speed.
     pub slowed: u16,
     /// Input history.
@@ -145,6 +147,7 @@ impl Fighter {
             combo_hits: 0,
             combo_damage: 0,
             juggle: 0,
+            air_jumps: 0,
             slowed: 0,
             input: InputBuffer::default(),
         }
@@ -177,6 +180,15 @@ impl Fighter {
     /// True if feet are off the floor.
     pub fn airborne(&self) -> bool {
         self.y > 0 || matches!(self.action, Action::Jump | Action::Launched)
+    }
+
+    /// Ends an action: falls in the air, stands on the ground.
+    fn rest(&mut self) {
+        self.set(if self.airborne() {
+            Action::Jump
+        } else {
+            Action::Idle
+        });
     }
 
     /// True if the fighter can freely choose a new action.
@@ -257,6 +269,13 @@ impl Fighter {
             )
     }
 
+    /// True if an air throw can grab this fighter. Victims of a combo cannot be grabbed.
+    pub fn catchable(&self, def: &FighterDef) -> bool {
+        self.y > 0
+            && !self.invincible(def)
+            && matches!(self.action, Action::Jump | Action::Attack(_))
+    }
+
     /// True if an attack of `level` is blocked right now.
     pub fn blocks(&self, level: Level) -> bool {
         let low = match self.action {
@@ -323,18 +342,12 @@ impl Fighter {
                 events.push(Event::Jump { who });
             }
             Action::Land if frame >= LANDING => self.set(Action::Idle),
-            Action::Attack(i) if frame >= def.moves[i].total => {
-                self.set(if self.airborne() {
-                    Action::Jump
-                } else {
-                    Action::Idle
-                });
-            }
+            Action::Attack(i) if frame >= def.moves[i].total => self.rest(),
             Action::Throwing(i) if def.moves[i].throw.is_none_or(|t| frame >= t.total) => {
-                self.set(Action::Idle);
+                self.rest();
             }
-            Action::Tech if frame >= TECH_TIME => self.set(Action::Idle),
-            Action::Breaker if frame >= BREAKER_TIME => self.set(Action::Idle),
+            Action::Tech if frame >= TECH_TIME => self.rest(),
+            Action::Breaker if frame >= BREAKER_TIME => self.rest(),
             Action::HitStun(time) if frame >= time => self.set(Action::Idle),
             Action::BlockStun { time, low } if frame >= time => {
                 self.set(if self.input.now().button(Button::Block) {
@@ -394,6 +407,15 @@ impl Fighter {
         }
         if self.neutral() && self.y == 0 {
             self.move_freely();
+        } else if self.action == Action::Jump
+            && self.air_jumps < def.air_jumps
+            && self.input.tapped(Dir::Up, self.facing)
+        {
+            self.air_jumps += 1;
+            self.vy = def.jump_speed * 4 / 5;
+            self.vx = self.pace(def.jump_drift) * self.input.now().x();
+            self.set(Action::Jump);
+            events.push(Event::Jump { who });
         }
         false
     }
@@ -537,6 +559,16 @@ impl Fighter {
             // Every further juggle hit makes the victim heavier.
             Action::Launched => gravity += gravity * i32::from(self.juggle) / 6,
             Action::Held => return,
+            // Both hang in the air until the victim is released.
+            Action::Throwing(i)
+                if def.moves[i]
+                    .throw
+                    .is_some_and(|t| t.air && self.frame < t.release) =>
+            {
+                self.vx = 0;
+                self.vy = 0;
+                gravity = 0;
+            }
             _ => self.vx = 0,
         }
         self.x += self.vx + self.push;
@@ -557,6 +589,7 @@ impl Fighter {
 
     fn land(&mut self, events: &mut Vec<Event>, who: usize) {
         self.y = 0;
+        self.air_jumps = 0;
         self.vx = 0;
         self.vy = 0;
         match self.action {

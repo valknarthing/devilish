@@ -11,6 +11,7 @@ use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use devilish_sim::data::Kind;
 use devilish_sim::{Action, Event, Phase};
 
 use crate::bridge::{FightEvent, Match, to_scene};
@@ -182,6 +183,25 @@ impl Particles {
         }
     }
 
+    /// A tongue of flame or a spark above it.
+    fn flame(&mut self, at: Vec3, force: f32) {
+        let up = self.range(1.2, 3.4) * force;
+        let velocity = Vec3::new(self.range(-0.25, 0.25), up, self.range(-0.25, 0.25));
+        if self.chance(0.12) {
+            self.sparks(at, Vec3::Y, 1, 3.0 * force, [14.0, 4.0, 0.7, 1.0]);
+        }
+        let life = self.range(0.18, 0.42);
+        self.add(Particle {
+            position: at,
+            velocity,
+            life,
+            size: (0.16 * force, 0.03),
+            color: [5.0, 1.0, 0.12, 0.6],
+            stretch: 0.07,
+            ..default()
+        });
+    }
+
     fn flash(&mut self, at: Vec3, size: f32, color: [f32; 4]) {
         self.add(Particle {
             position: at,
@@ -285,6 +305,7 @@ pub fn plugin(app: &mut App) {
                 react,
                 raise_hands,
                 grow_rubies,
+                burn,
                 move_hands,
                 projectiles,
                 frost,
@@ -866,6 +887,18 @@ fn projectiles(
             },
             Transform::from_translation(at + Vec3::Z * 0.2),
         ));
+        if magic == Magic::Thrown || magic == Magic::Hellfire {
+            let back = Vec3::X * -projectile.facing as f32;
+            for _ in 0..(time.delta_secs() * 240.0).ceil() as usize {
+                let off = particles.any() * 0.1 + back * particles.range(0.0, 0.9);
+                particles.flame(at + off, 0.8);
+            }
+            continue;
+        }
+        if magic == Magic::Gale {
+            whirl(&mut particles, at, size, time.delta_secs());
+            continue;
+        }
         // The body is redrawn every frame.
         let once = 0.0001;
         let pulse = 1.0 + 0.12 * (time.elapsed_secs() * 40.0).sin();
@@ -926,6 +959,102 @@ fn projectiles(
                 drift: 2.0,
                 ..default()
             });
+        }
+    }
+}
+
+/// A whirlwind that stands on `foot` and is `height` metres tall.
+fn whirl(particles: &mut Particles, foot: Vec3, height: f32, delta: f32) {
+    for _ in 0..(delta * 1500.0).ceil() as usize {
+        let up = particles.range(0.0, 1.0);
+        let angle = particles.range(0.0, std::f32::consts::TAU);
+        let radius = (0.05 + 0.5 * up * up) * particles.range(0.85, 1.1);
+        let (sin, cos) = angle.sin_cos();
+        let dust = particles.chance(0.45);
+        particles.add(Particle {
+            position: foot + Vec3::new(cos * radius, up * height, sin * radius),
+            velocity: Vec3::new(-sin, 0.12, cos) * (4.0 + 3.0 * up),
+            life: 0.16,
+            size: if dust { (0.05, 0.12) } else { (0.013, 0.006) },
+            color: if dust {
+                [0.2, 0.2, 0.23, 0.4]
+            } else {
+                Magic::Gale.color()
+            },
+            layer: if dust {
+                Layer::Matter
+            } else {
+                Layer::default()
+            },
+            stretch: 0.028,
+            ..default()
+        });
+    }
+}
+
+/// A place on the floor that burns for a moment.
+#[derive(Component)]
+struct Pyre(f32);
+
+/// Hellfire burns along its path, around its victims and under whoever charges in it.
+fn burn(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut events: MessageReader<FightEvent>,
+    fight: Res<Match>,
+    looks: Res<Looks>,
+    mut pyres: Query<(Entity, &mut Pyre, &Transform)>,
+    mut particles: ResMut<Particles>,
+    mut last: Local<[f32; 2]>,
+) {
+    let sim = &fight.sim;
+    let fire = |who: usize, index: usize| {
+        looks.0[who].spell(&sim.defs[who].moves[index]) == Magic::Hellfire
+    };
+    let mut spots = Vec::new();
+    for FightEvent(event) in events.read() {
+        if let Event::Hit { attacker, .. } = *event
+            && let Action::Attack(i) = sim.state.fighters[attacker].action
+            && sim.defs[attacker].moves[i].kind != Kind::Normal
+            && fire(attacker, i)
+        {
+            let place = fight.position(1 - attacker, 1.0);
+            for _ in 0..70 {
+                let at = place + particles.any() * 0.35 + Vec3::Y * particles.range(0.2, 1.5);
+                particles.flame(at, 1.3);
+            }
+        }
+    }
+    for shot in &sim.state.projectiles {
+        if fire(shot.owner, shot.move_index) {
+            spots.push((shot.owner, to_scene(shot.x, 0).x));
+        }
+    }
+    for (who, fighter) in sim.state.fighters.iter().enumerate() {
+        if let Action::Attack(i) = fighter.action
+            && sim.defs[who].moves[i].projectile.is_none()
+            && sim.defs[who].moves[i].kind != Kind::Normal
+            && fire(who, i)
+            && fighter.vx != 0
+        {
+            spots.push((who, to_scene(fighter.x, 0).x));
+        }
+    }
+    for (who, x) in spots {
+        if (x - last[who]).abs() > 0.14 {
+            last[who] = x;
+            commands.spawn((Pyre(0.75), Transform::from_xyz(x, 0.0, 0.0)));
+        }
+    }
+    for (entity, mut pyre, place) in &mut pyres {
+        pyre.0 -= time.delta_secs();
+        if pyre.0 <= 0.0 {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        for _ in 0..(time.delta_secs() * 170.0).ceil() as usize {
+            let off = particles.flat(0.16);
+            particles.flame(place.translation + off, (pyre.0 * 2.2).min(1.2));
         }
     }
 }

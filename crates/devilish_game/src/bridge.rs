@@ -249,6 +249,13 @@ fn show_inputs(def: &FighterDef, id: &str) -> Option<Vec<[InputFrame; 2]>> {
     if stance.is_some() {
         pairs.push([InputFrame::NONE, InputFrame(InputFrame::LP)]);
     }
+    // An air throw needs an opponent who jumps too.
+    let air = |mv: &MoveDef| mv.throw.is_some_and(|throw| throw.air);
+    if def.find(id).is_some_and(|i| air(&def.moves[i])) {
+        for [p1, p2] in &mut pairs {
+            p2.0 = p1.0 & InputFrame::UP;
+        }
+    }
     Some(pairs)
 }
 
