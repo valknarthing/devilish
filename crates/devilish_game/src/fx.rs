@@ -201,6 +201,8 @@ pub struct Particles {
     seed: u32,
     /// Place and strength of a short light.
     pub glare: Option<(Vec3, f32)>,
+    /// The calm setting: flares and rings stay dim and small.
+    pub calm: bool,
 }
 
 impl Default for Particles {
@@ -209,6 +211,7 @@ impl Default for Particles {
             list: VecDeque::new(),
             seed: 0x9E37_79B9,
             glare: None,
+            calm: false,
         }
     }
 }
@@ -324,6 +327,7 @@ impl Particles {
 
     /// A star of light that turns while it fades.
     pub fn flare(&mut self, at: Vec3, size: f32, color: [f32; 4], life: f32) {
+        let (size, color) = self.soften(size, color);
         let (turn, spin) = (self.range(0.0, 1.6), self.range(-2.5, 2.5));
         self.add(Particle {
             position: at,
@@ -336,8 +340,19 @@ impl Particles {
         });
     }
 
+    /// Flashes for the calm setting: a fifth of the light, two thirds of the size.
+    fn soften(&self, size: f32, color: [f32; 4]) -> (f32, [f32; 4]) {
+        if !self.calm {
+            return (size, color);
+        }
+        let [r, g, b, a] = color;
+        let dim = |c: f32| (c * 0.2).min(1.0);
+        (size * 0.65, [dim(r), dim(g), dim(b), a * 0.6])
+    }
+
     /// A ring that races outwards: the shock of a blow.
     pub fn ring(&mut self, at: Vec3, size: f32, color: [f32; 4], life: f32) {
+        let (size, color) = self.soften(size, color);
         self.add(Particle {
             position: at,
             life,
@@ -1106,6 +1121,7 @@ fn fade(
 ) {
     let delta = time.delta_secs();
     let bright = if save.settings.calm { 0.15 } else { 1.0 };
+    particles.calm = save.settings.calm;
     for (mut impact, mut light, mut place) in &mut lights {
         if let Some((at, strength)) = particles.glare.take() {
             impact.0 = strength;
