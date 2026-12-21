@@ -21,6 +21,21 @@ use crate::save::{LOUDEST, Save};
 #[derive(Resource)]
 struct Music;
 
+/// Channel of the announcer.
+#[derive(Resource)]
+struct Voice;
+
+/// The announcer: the lines `say_*.ogg`, made by `tools/audio/voice.py`.
+#[derive(Resource, Default)]
+struct Announcer {
+    lines: HashMap<String, Handle<AudioSource>>,
+    /// What the current moment calls for.
+    moment: Vec<String>,
+    /// Lines still to come, the next one last.
+    queue: Vec<String>,
+    speaking: Option<Handle<AudioInstance>>,
+}
+
 /// Sounds of menus, waiting to be played.
 #[derive(Resource, Default)]
 pub struct Jingles(pub Vec<&'static str>);
@@ -38,6 +53,11 @@ pub struct Beat {
 /// Loudness in decibels.
 const MUSIC: f32 = -15.0;
 const EFFECTS: f32 = -7.0;
+const VOICE: f32 = -3.0;
+/// Music and stingers step back for the announcer.
+const RESPECT: f32 = -4.0;
+/// Seconds after which a second line follows the first, whose echo still rings.
+const BREATH: f64 = 1.8;
 /// A swing is heard this many frames before it can connect.
 const LEAD: u16 = 6;
 
@@ -132,6 +152,7 @@ impl Sounds {
 pub fn plugin(app: &mut App) {
     app.add_plugins(AudioPlugin)
         .add_audio_channel::<Music>()
+        .add_audio_channel::<Voice>()
         .init_resource::<Jingles>()
         .insert_resource(Beat {
             track: std::fs::read(crate::cli::asset_root().join("audio/music_title.beat"))
@@ -142,7 +163,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, follow_beat.after(music))
         .add_systems(
             Update,
-            (volume, jingles, effects, rites, movement, music)
+            (volume, jingles, effects, rites, movement, announcer, music)
                 .chain()
                 .run_if(|options: Res<Options>| !options.mute && options.screenshot_at.is_none()),
         );
@@ -168,6 +189,18 @@ fn load(mut commands: Commands, assets: Res<AssetServer>) {
             files.insert(name, vec![file(name.into())]);
         }
     }
+    let lines = std::fs::read_dir(&folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let name = name.strip_suffix(".ogg")?;
+            name.starts_with("say_")
+                .then(|| (name.to_string(), file(name.into())))
+        })
+        .collect();
+    commands.insert_resource(Announcer { lines, ..default() });
     commands.insert_resource(Sounds {
         files,
         next: 0,
@@ -230,8 +263,8 @@ fn effects(
     };
     for FightEvent(event) in events.read() {
         match *event {
-            Event::RoundStart { .. } => say("round", -3.0, 0.0),
-            Event::Fight => say("fight", -5.0, 0.0),
+            Event::RoundStart { .. } => say("round", -3.0 + RESPECT, 0.0),
+            Event::Fight => say("fight", -5.0 + RESPECT, 0.0),
             Event::RoundEnd { .. } => say("burst", 2.0, 0.0),
             Event::Hit { at, heavy, .. } if heavy => say("hit_heavy", 3.0, side(at.0)),
             Event::Hit { at, .. } => say("hit_light", 0.0, side(at.0)),
@@ -337,6 +370,85 @@ fn movement(
     }
 }
 
+/// What the announcer has to say about the current moment. Follows the announcements of the HUD.
+fn lines(fight: &Match) -> Vec<String> {
+    let state = &fight.sim.state;
+    let wins = |who: usize| format!("say_wins_{}", fight.sim.defs[who].id);
+    match state.phase {
+        Phase::Intro if state.phase_frame < 4 => vec![],
+        Phase::Intro => {
+            let decisive = state.wins == [fight.sim.rules.rounds_to_win - 1; 2];
+            vec![if decisive && state.round > 1 {
+                "say_round_last".into()
+            } else {
+                format!("say_round_{}", state.round)
+            }]
+        }
+        Phase::Fight if state.phase_frame < 42 => vec!["say_fight".into()],
+        Phase::Fight if state.fighters[1].action == Action::Rise => vec!["say_rise".into()],
+        Phase::Fight => vec![],
+        Phase::RoundOver(None) | Phase::MatchOver(None) => vec!["say_draw".into()],
+        Phase::RoundOver(Some(who)) => {
+            let perfect = state.fighters[who].health == fight.sim.defs[who].health;
+            let praise = perfect.then(|| "say_untouched".into());
+            std::iter::once(wins(who)).chain(praise).collect()
+        }
+        Phase::Judgment(_) => vec!["say_judgment".into()],
+        Phase::MatchOver(Some(who)) => match state.fighters[1 - who].action {
+            Action::Damned(index) if index >= fight.sim.defs[who].damnations.len() => {
+                vec!["say_stage".into()]
+            }
+            Action::Damned(_) => vec!["say_damnation".into()],
+            _ => vec![wins(who)],
+        },
+    }
+}
+
+/// Speaks the lines of a moment one after the other. A new moment interrupts the old one.
+fn announcer(
+    channel: Res<AudioChannel<Voice>>,
+    mut voice: ResMut<Announcer>,
+    sounds: Res<Sounds>,
+    fight: Res<Match>,
+    flow: Res<Flow>,
+    ready: Res<Ready>,
+) {
+    if !ready.0 || flow.paused() {
+        return;
+    }
+    let moment = if flow.fighting() {
+        lines(&fight)
+    } else {
+        vec![]
+    };
+    let fade = AudioTween::linear(Duration::from_millis(120));
+    if moment != voice.moment {
+        // The end of a line may ring on into the silence after it, but not into the menus.
+        if !moment.is_empty() || !flow.fighting() {
+            channel.stop().fade_out(fade);
+            voice.speaking = None;
+            voice.queue = moment.iter().rev().cloned().collect();
+        }
+        voice.moment = moment;
+    }
+    if let Some(instance) = &voice.speaking {
+        let state = channel.state(instance);
+        let spoken = !voice.queue.is_empty() && state.position().is_some_and(|at| at >= BREATH);
+        if state != PlaybackState::Stopped && !spoken {
+            return;
+        }
+        voice.speaking = None;
+    }
+    while let Some(name) = voice.queue.pop() {
+        if let Some(line) = voice.lines.get(&name).cloned() {
+            debug!("announcer: {name}");
+            let volume = VOICE + sounds.volume;
+            voice.speaking = Some(channel.play(line).with_volume(volume).handle());
+            return;
+        }
+    }
+}
+
 /// Without sound the beat goes on by itself.
 fn follow_beat(mut beat: ResMut<Beat>, time: Res<Time<Real>>) {
     let position = beat.position.take().unwrap_or(time.elapsed_secs_f64()) * 30.0;
@@ -364,6 +476,7 @@ fn music(
     mut playing: Local<Option<(String, Handle<AudioInstance>)>>,
     mut cheered: Local<bool>,
     mut beat: ResMut<Beat>,
+    voice: Res<Announcer>,
     mut last: Local<Option<f32>>,
 ) {
     if !ready.0 {
@@ -414,6 +527,8 @@ fn music(
     } else if current_scene(&fight.sim, &looks).is_some() {
         // Room for the sounds of a finisher.
         -5.0
+    } else if voice.speaking.is_some() {
+        RESPECT
     } else {
         0.0
     };
@@ -434,6 +549,31 @@ mod tests {
         let variants = VARIANTS.iter().map(|name| format!("{name}_0"));
         for name in variants.chain(SINGLES.map(String::from)) {
             assert!(folder.join(format!("{name}.ogg")).exists(), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_announcer_knows_every_fighter_and_round() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let fighters = std::fs::read_dir(assets.join("fighters")).unwrap();
+        let wins = fighters.map(|entry| {
+            let path = entry.unwrap().path();
+            format!("wins_{}", path.file_stem().unwrap().to_string_lossy())
+        });
+        let rounds = (1..=5).map(|round| format!("round_{round}"));
+        let others = [
+            "round_last",
+            "fight",
+            "draw",
+            "untouched",
+            "judgment",
+            "damnation",
+            "stage",
+            "rise",
+        ];
+        for name in wins.chain(rounds).chain(others.map(String::from)) {
+            let file = format!("audio/say_{name}.ogg");
+            assert!(assets.join(&file).exists(), "{file}");
         }
     }
 }

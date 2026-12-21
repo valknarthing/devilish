@@ -1,0 +1,893 @@
+{
+ "say_damnation-2540263c2d-1.wav": {
+  "cue": "say_damnation",
+  "model": "eleven_v4",
+  "prompt": "[shouting] DAMNATION!",
+  "seconds": 1.36,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_damnation-2540263c2d-2.wav": {
+  "cue": "say_damnation",
+  "model": "eleven_v4",
+  "prompt": "[shouting] DAMNATION!",
+  "seconds": 1.38,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_damnation-2540263c2d-3.wav": {
+  "cue": "say_damnation",
+  "model": "eleven_v4",
+  "prompt": "[shouting] DAMNATION!",
+  "seconds": 1.44,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_damnation-2540263c2d-4.wav": {
+  "cue": "say_damnation",
+  "model": "eleven_v4",
+  "prompt": "[shouting] DAMNATION!",
+  "seconds": 1.41,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_draw-313c50f278-1.wav": {
+  "cue": "say_draw",
+  "model": "eleven_v4",
+  "prompt": "It is a draw!",
+  "seconds": 1.3,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_draw-313c50f278-2.wav": {
+  "cue": "say_draw",
+  "model": "eleven_v4",
+  "prompt": "It is a draw!",
+  "seconds": 1.31,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_draw-313c50f278-3.wav": {
+  "cue": "say_draw",
+  "model": "eleven_v4",
+  "prompt": "It is a draw!",
+  "seconds": 1.3,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_draw-313c50f278-4.wav": {
+  "cue": "say_draw",
+  "model": "eleven_v4",
+  "prompt": "It is a draw!",
+  "seconds": 1.37,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_fight-2edab1e58b-1.wav": {
+  "cue": "say_fight",
+  "model": "eleven_v4",
+  "prompt": "[shouting] FIGHT!",
+  "seconds": 0.72,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_fight-2edab1e58b-2.wav": {
+  "cue": "say_fight",
+  "model": "eleven_v4",
+  "prompt": "[shouting] FIGHT!",
+  "seconds": 0.65,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_fight-2edab1e58b-3.wav": {
+  "cue": "say_fight",
+  "model": "eleven_v4",
+  "prompt": "[shouting] FIGHT!",
+  "seconds": 0.75,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_fight-2edab1e58b-4.wav": {
+  "cue": "say_fight",
+  "model": "eleven_v4",
+  "prompt": "[shouting] FIGHT!",
+  "seconds": 0.68,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_judgment-8e608cf607-1.wav": {
+  "cue": "say_judgment",
+  "model": "eleven_v4",
+  "prompt": "Pass judgment!",
+  "seconds": 1.3,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_judgment-8e608cf607-2.wav": {
+  "cue": "say_judgment",
+  "model": "eleven_v4",
+  "prompt": "Pass judgment!",
+  "seconds": 1.29,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_judgment-8e608cf607-3.wav": {
+  "cue": "say_judgment",
+  "model": "eleven_v4",
+  "prompt": "Pass judgment!",
+  "seconds": 1.4,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_judgment-8e608cf607-4.wav": {
+  "cue": "say_judgment",
+  "model": "eleven_v4",
+  "prompt": "Pass judgment!",
+  "seconds": 1.31,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_rise-d49e8efcda-1.wav": {
+  "cue": "say_rise",
+  "model": "eleven_v4",
+  "prompt": "The ninth circle opens!",
+  "seconds": 2.2,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_rise-d49e8efcda-2.wav": {
+  "cue": "say_rise",
+  "model": "eleven_v4",
+  "prompt": "The ninth circle opens!",
+  "seconds": 2.2,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_rise-d49e8efcda-3.wav": {
+  "cue": "say_rise",
+  "model": "eleven_v4",
+  "prompt": "The ninth circle opens!",
+  "seconds": 2.2,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_rise-d49e8efcda-4.wav": {
+  "cue": "say_rise",
+  "model": "eleven_v4",
+  "prompt": "The ninth circle opens!",
+  "seconds": 2.2,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_1-c10d68e2fb-1.wav": {
+  "cue": "say_round_1",
+  "model": "eleven_v4",
+  "prompt": "Round one!",
+  "seconds": 1.23,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_1-c10d68e2fb-2.wav": {
+  "cue": "say_round_1",
+  "model": "eleven_v4",
+  "prompt": "Round one!",
+  "seconds": 1.24,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_1-c10d68e2fb-3.wav": {
+  "cue": "say_round_1",
+  "model": "eleven_v4",
+  "prompt": "Round one!",
+  "seconds": 1.24,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_1-c10d68e2fb-4.wav": {
+  "cue": "say_round_1",
+  "model": "eleven_v4",
+  "prompt": "Round one!",
+  "seconds": 1.12,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_2-038695fc2a-1.wav": {
+  "cue": "say_round_2",
+  "model": "eleven_v4",
+  "prompt": "Round two!",
+  "seconds": 1.24,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_2-038695fc2a-2.wav": {
+  "cue": "say_round_2",
+  "model": "eleven_v4",
+  "prompt": "Round two!",
+  "seconds": 1.25,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_2-038695fc2a-3.wav": {
+  "cue": "say_round_2",
+  "model": "eleven_v4",
+  "prompt": "Round two!",
+  "seconds": 1.3,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_2-038695fc2a-4.wav": {
+  "cue": "say_round_2",
+  "model": "eleven_v4",
+  "prompt": "Round two!",
+  "seconds": 1.29,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_3-b0e535c4cc-1.wav": {
+  "cue": "say_round_3",
+  "model": "eleven_v4",
+  "prompt": "Round three!",
+  "seconds": 1.28,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_3-b0e535c4cc-2.wav": {
+  "cue": "say_round_3",
+  "model": "eleven_v4",
+  "prompt": "Round three!",
+  "seconds": 1.27,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_3-b0e535c4cc-3.wav": {
+  "cue": "say_round_3",
+  "model": "eleven_v4",
+  "prompt": "Round three!",
+  "seconds": 1.26,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_3-b0e535c4cc-4.wav": {
+  "cue": "say_round_3",
+  "model": "eleven_v4",
+  "prompt": "Round three!",
+  "seconds": 1.3,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_4-c8a49b0b0d-1.wav": {
+  "cue": "say_round_4",
+  "model": "eleven_v4",
+  "prompt": "Round four!",
+  "seconds": 1.3,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_4-c8a49b0b0d-2.wav": {
+  "cue": "say_round_4",
+  "model": "eleven_v4",
+  "prompt": "Round four!",
+  "seconds": 1.3,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_4-c8a49b0b0d-3.wav": {
+  "cue": "say_round_4",
+  "model": "eleven_v4",
+  "prompt": "Round four!",
+  "seconds": 1.3,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_4-c8a49b0b0d-4.wav": {
+  "cue": "say_round_4",
+  "model": "eleven_v4",
+  "prompt": "Round four!",
+  "seconds": 1.3,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_5-47b7042087-1.wav": {
+  "cue": "say_round_5",
+  "model": "eleven_v4",
+  "prompt": "Round five!",
+  "seconds": 1.3,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_5-47b7042087-2.wav": {
+  "cue": "say_round_5",
+  "model": "eleven_v4",
+  "prompt": "Round five!",
+  "seconds": 1.3,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_5-47b7042087-3.wav": {
+  "cue": "say_round_5",
+  "model": "eleven_v4",
+  "prompt": "Round five!",
+  "seconds": 1.3,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_5-47b7042087-4.wav": {
+  "cue": "say_round_5",
+  "model": "eleven_v4",
+  "prompt": "Round five!",
+  "seconds": 1.3,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_last-a58a5083ae-1.wav": {
+  "cue": "say_round_last",
+  "model": "eleven_v4",
+  "prompt": "The final round!",
+  "seconds": 1.4,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_last-a58a5083ae-2.wav": {
+  "cue": "say_round_last",
+  "model": "eleven_v4",
+  "prompt": "The final round!",
+  "seconds": 1.4,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_last-a58a5083ae-3.wav": {
+  "cue": "say_round_last",
+  "model": "eleven_v4",
+  "prompt": "The final round!",
+  "seconds": 1.4,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_round_last-a58a5083ae-4.wav": {
+  "cue": "say_round_last",
+  "model": "eleven_v4",
+  "prompt": "The final round!",
+  "seconds": 1.4,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_stage-f60843eff7-1.wav": {
+  "cue": "say_stage",
+  "model": "eleven_v4",
+  "prompt": "Stage kill!",
+  "seconds": 1.34,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_stage-f60843eff7-2.wav": {
+  "cue": "say_stage",
+  "model": "eleven_v4",
+  "prompt": "Stage kill!",
+  "seconds": 1.35,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_stage-f60843eff7-3.wav": {
+  "cue": "say_stage",
+  "model": "eleven_v4",
+  "prompt": "Stage kill!",
+  "seconds": 1.32,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_stage-f60843eff7-4.wav": {
+  "cue": "say_stage",
+  "model": "eleven_v4",
+  "prompt": "Stage kill!",
+  "seconds": 1.33,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_untouched-51898fee04-1.wav": {
+  "cue": "say_untouched",
+  "model": "eleven_v4",
+  "prompt": "Untouched.",
+  "seconds": 0.99,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_untouched-51898fee04-2.wav": {
+  "cue": "say_untouched",
+  "model": "eleven_v4",
+  "prompt": "Untouched.",
+  "seconds": 1.03,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_untouched-51898fee04-3.wav": {
+  "cue": "say_untouched",
+  "model": "eleven_v4",
+  "prompt": "Untouched.",
+  "seconds": 1.05,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_untouched-51898fee04-4.wav": {
+  "cue": "say_untouched",
+  "model": "eleven_v4",
+  "prompt": "Untouched.",
+  "seconds": 1.02,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_devil-95d80f554c-1.wav": {
+  "cue": "say_wins_devil",
+  "model": "eleven_v4",
+  "prompt": "The Devil wins!",
+  "seconds": 1.7,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_devil-95d80f554c-2.wav": {
+  "cue": "say_wins_devil",
+  "model": "eleven_v4",
+  "prompt": "The Devil wins!",
+  "seconds": 1.7,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_devil-95d80f554c-3.wav": {
+  "cue": "say_wins_devil",
+  "model": "eleven_v4",
+  "prompt": "The Devil wins!",
+  "seconds": 1.7,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_devil-95d80f554c-4.wav": {
+  "cue": "say_wins_devil",
+  "model": "eleven_v4",
+  "prompt": "The Devil wins!",
+  "seconds": 1.7,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_harpy-11da7c73bf-1.wav": {
+  "cue": "say_wins_harpy",
+  "model": "eleven_v4",
+  "prompt": "Harpy wins!",
+  "seconds": 1.65,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_harpy-11da7c73bf-2.wav": {
+  "cue": "say_wins_harpy",
+  "model": "eleven_v4",
+  "prompt": "Harpy wins!",
+  "seconds": 1.68,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_harpy-11da7c73bf-3.wav": {
+  "cue": "say_wins_harpy",
+  "model": "eleven_v4",
+  "prompt": "Harpy wins!",
+  "seconds": 1.68,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_harpy-11da7c73bf-4.wav": {
+  "cue": "say_wins_harpy",
+  "model": "eleven_v4",
+  "prompt": "Harpy wins!",
+  "seconds": 1.68,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_hel-1d9d52a897-1.wav": {
+  "cue": "say_wins_hel",
+  "model": "eleven_v4",
+  "prompt": "Hel wins!",
+  "seconds": 1.59,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_hel-1d9d52a897-2.wav": {
+  "cue": "say_wins_hel",
+  "model": "eleven_v4",
+  "prompt": "Hel wins!",
+  "seconds": 1.6,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_hel-1d9d52a897-3.wav": {
+  "cue": "say_wins_hel",
+  "model": "eleven_v4",
+  "prompt": "Hel wins!",
+  "seconds": 1.59,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_hel-1d9d52a897-4.wav": {
+  "cue": "say_wins_hel",
+  "model": "eleven_v4",
+  "prompt": "Hel wins!",
+  "seconds": 1.59,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_lord-b2e6212d84-1.wav": {
+  "cue": "say_wins_lord",
+  "model": "eleven_v4",
+  "prompt": "The Lord wins!",
+  "seconds": 1.7,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_lord-b2e6212d84-2.wav": {
+  "cue": "say_wins_lord",
+  "model": "eleven_v4",
+  "prompt": "The Lord wins!",
+  "seconds": 1.7,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_lord-b2e6212d84-3.wav": {
+  "cue": "say_wins_lord",
+  "model": "eleven_v4",
+  "prompt": "The Lord wins!",
+  "seconds": 1.7,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_lord-b2e6212d84-4.wav": {
+  "cue": "say_wins_lord",
+  "model": "eleven_v4",
+  "prompt": "The Lord wins!",
+  "seconds": 1.69,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_lucifer-2e0252194b-1.wav": {
+  "cue": "say_wins_lucifer",
+  "model": "eleven_v4",
+  "prompt": "Lucifer wins!",
+  "seconds": 1.7,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_lucifer-2e0252194b-2.wav": {
+  "cue": "say_wins_lucifer",
+  "model": "eleven_v4",
+  "prompt": "Lucifer wins!",
+  "seconds": 1.7,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_lucifer-2e0252194b-3.wav": {
+  "cue": "say_wins_lucifer",
+  "model": "eleven_v4",
+  "prompt": "Lucifer wins!",
+  "seconds": 1.7,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_lucifer-2e0252194b-4.wav": {
+  "cue": "say_wins_lucifer",
+  "model": "eleven_v4",
+  "prompt": "Lucifer wins!",
+  "seconds": 1.7,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_marquis-3e23daf9c9-1.wav": {
+  "cue": "say_wins_marquis",
+  "model": "eleven_v4",
+  "prompt": "The Marquis wins!",
+  "seconds": 1.7,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_marquis-3e23daf9c9-2.wav": {
+  "cue": "say_wins_marquis",
+  "model": "eleven_v4",
+  "prompt": "The Marquis wins!",
+  "seconds": 1.7,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_marquis-3e23daf9c9-3.wav": {
+  "cue": "say_wins_marquis",
+  "model": "eleven_v4",
+  "prompt": "The Marquis wins!",
+  "seconds": 1.7,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_marquis-3e23daf9c9-4.wav": {
+  "cue": "say_wins_marquis",
+  "model": "eleven_v4",
+  "prompt": "The Marquis wins!",
+  "seconds": 1.7,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_queen-10b7a42a58-1.wav": {
+  "cue": "say_wins_queen",
+  "model": "eleven_v4",
+  "prompt": "The Queen wins!",
+  "seconds": 1.7,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_queen-10b7a42a58-2.wav": {
+  "cue": "say_wins_queen",
+  "model": "eleven_v4",
+  "prompt": "The Queen wins!",
+  "seconds": 1.7,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_queen-10b7a42a58-3.wav": {
+  "cue": "say_wins_queen",
+  "model": "eleven_v4",
+  "prompt": "The Queen wins!",
+  "seconds": 1.7,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_queen-10b7a42a58-4.wav": {
+  "cue": "say_wins_queen",
+  "model": "eleven_v4",
+  "prompt": "The Queen wins!",
+  "seconds": 1.7,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_reaper-68fa984b35-1.wav": {
+  "cue": "say_wins_reaper",
+  "model": "eleven_v4",
+  "prompt": "The Reaper wins!",
+  "seconds": 1.7,
+  "seed": 1,
+  "take": 1,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_reaper-68fa984b35-2.wav": {
+  "cue": "say_wins_reaper",
+  "model": "eleven_v4",
+  "prompt": "The Reaper wins!",
+  "seconds": 1.7,
+  "seed": 2,
+  "take": 2,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_reaper-68fa984b35-3.wav": {
+  "cue": "say_wins_reaper",
+  "model": "eleven_v4",
+  "prompt": "The Reaper wins!",
+  "seconds": 1.7,
+  "seed": 3,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "say_wins_reaper-68fa984b35-4.wav": {
+  "cue": "say_wins_reaper",
+  "model": "eleven_v4",
+  "prompt": "The Reaper wins!",
+  "seconds": 1.7,
+  "seed": 4,
+  "take": 4,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "voice_archfiend-3b82df5bfd-1.wav": {
+  "cue": "voice_archfiend",
+  "model": "eleven_ttv_v4",
+  "prompt": "An ancient demon lord announcing a deadly duel in a video game. Extremely deep, gravelly male bass voice with a guttural growl and huge chest resonance. Slow, menacing, theatrical and commanding, he booms every word. British accent. Studio quality, close microphone.",
+  "seconds": 13.32425,
+  "seed": 11,
+  "take": 1,
+  "voice": "PmZExPOV6OUQ6GnQq7wL"
+ },
+ "voice_archfiend-3b82df5bfd-2.wav": {
+  "cue": "voice_archfiend",
+  "model": "eleven_ttv_v4",
+  "prompt": "An ancient demon lord announcing a deadly duel in a video game. Extremely deep, gravelly male bass voice with a guttural growl and huge chest resonance. Slow, menacing, theatrical and commanding, he booms every word. British accent. Studio quality, close microphone.",
+  "seconds": 13.794458333333333,
+  "seed": 11,
+  "take": 2,
+  "voice": "8FA8PbmRSXhMslntWIQs"
+ },
+ "voice_archfiend-3b82df5bfd-3.wav": {
+  "cue": "voice_archfiend",
+  "model": "eleven_ttv_v4",
+  "prompt": "An ancient demon lord announcing a deadly duel in a video game. Extremely deep, gravelly male bass voice with a guttural growl and huge chest resonance. Slow, menacing, theatrical and commanding, he booms every word. British accent. Studio quality, close microphone.",
+  "seconds": 13.63775,
+  "seed": 11,
+  "take": 3,
+  "voice": "JmfYxra7Vxo3tvEY0paY"
+ },
+ "voice_executioner-393a2c968c-1.wav": {
+  "cue": "voice_executioner",
+  "model": "eleven_ttv_v4",
+  "prompt": "A monstrous hooded executioner, half beast, the announcer of a dark fighting game. Inhumanly low, rumbling, hoarse male voice, breathy and snarling, very slow, with sudden explosive barks on the commands. Studio quality, close microphone.",
+  "seconds": 14.682625,
+  "seed": 51,
+  "take": 1,
+  "voice": "hzhk1IUfKSlZuZYqzk6t"
+ },
+ "voice_executioner-393a2c968c-2.wav": {
+  "cue": "voice_executioner",
+  "model": "eleven_ttv_v4",
+  "prompt": "A monstrous hooded executioner, half beast, the announcer of a dark fighting game. Inhumanly low, rumbling, hoarse male voice, breathy and snarling, very slow, with sudden explosive barks on the commands. Studio quality, close microphone.",
+  "seconds": 13.872833333333332,
+  "seed": 51,
+  "take": 2,
+  "voice": "reuyZyf7y1NPscg1kgIH"
+ },
+ "voice_executioner-393a2c968c-3.wav": {
+  "cue": "voice_executioner",
+  "model": "eleven_ttv_v4",
+  "prompt": "A monstrous hooded executioner, half beast, the announcer of a dark fighting game. Inhumanly low, rumbling, hoarse male voice, breathy and snarling, very slow, with sudden explosive barks on the commands. Studio quality, close microphone.",
+  "seconds": 12.827916666666667,
+  "seed": 51,
+  "take": 3,
+  "voice": "kauBUiTErFWYpgFLBieZ"
+ },
+ "voice_priest-5a15d80c60-1.wav": {
+  "cue": "voice_priest",
+  "model": "eleven_ttv_v4",
+  "prompt": "A sinister old high priest pronouncing a death sentence in a gothic cathedral. Deep, dry, cracked elderly male voice, solemn and cruel, rolling his r sounds, each word heavy and final, rising to a terrible shout. Eastern European accent. Studio quality.",
+  "seconds": 13.167541666666667,
+  "seed": 31,
+  "take": 1,
+  "voice": "Us30jBDocN2EpvierSIT"
+ },
+ "voice_priest-5a15d80c60-2.wav": {
+  "cue": "voice_priest",
+  "model": "eleven_ttv_v4",
+  "prompt": "A sinister old high priest pronouncing a death sentence in a gothic cathedral. Deep, dry, cracked elderly male voice, solemn and cruel, rolling his r sounds, each word heavy and final, rising to a terrible shout. Eastern European accent. Studio quality.",
+  "seconds": 13.559375,
+  "seed": 31,
+  "take": 2,
+  "voice": "QWLbiNAot1gmK4VX0h99"
+ },
+ "voice_priest-5a15d80c60-3.wav": {
+  "cue": "voice_priest",
+  "model": "eleven_ttv_v4",
+  "prompt": "A sinister old high priest pronouncing a death sentence in a gothic cathedral. Deep, dry, cracked elderly male voice, solemn and cruel, rolling his r sounds, each word heavy and final, rising to a terrible shout. Eastern European accent. Studio quality.",
+  "seconds": 13.951208333333334,
+  "seed": 31,
+  "take": 3,
+  "voice": "jyLoU7dj0q5rJOVzFn8v"
+ },
+ "voice_warlord-3fe55d820c-1.wav": {
+  "cue": "voice_warlord",
+  "model": "eleven_ttv_v4",
+  "prompt": "A brutal heavy metal warlord roaring to an arena crowd as the announcer of a fighting game. Raspy, aggressive, powerful male baritone with distorted vocal fry, shouting with full force, short hard punchy words. Studio quality, close microphone.",
+  "seconds": 13.167541666666667,
+  "seed": 21,
+  "take": 1,
+  "voice": "EXRzgvjbXmQtleeITkyN"
+ },
+ "voice_warlord-3fe55d820c-2.wav": {
+  "cue": "voice_warlord",
+  "model": "eleven_ttv_v4",
+  "prompt": "A brutal heavy metal warlord roaring to an arena crowd as the announcer of a fighting game. Raspy, aggressive, powerful male baritone with distorted vocal fry, shouting with full force, short hard punchy words. Studio quality, close microphone.",
+  "seconds": 12.201,
+  "seed": 21,
+  "take": 2,
+  "voice": "5CcmnoeMis5fVI0QhdWp"
+ },
+ "voice_warlord-3fe55d820c-3.wav": {
+  "cue": "voice_warlord",
+  "model": "eleven_ttv_v4",
+  "prompt": "A brutal heavy metal warlord roaring to an arena crowd as the announcer of a fighting game. Raspy, aggressive, powerful male baritone with distorted vocal fry, shouting with full force, short hard punchy words. Studio quality, close microphone.",
+  "seconds": 12.749583333333334,
+  "seed": 21,
+  "take": 3,
+  "voice": "yZSb4uGldYZTWpzd8yuE"
+ },
+ "voice_witch-07fe85e86b-1.wav": {
+  "cue": "voice_witch",
+  "model": "eleven_ttv_v4",
+  "prompt": "A demon queen announcing a fight to the death. Low, dark, smoky female contralto voice, regal and cruel, with a growling edge, savouring every word, then shouting commands with fury. British accent. Studio quality, close microphone.",
+  "seconds": 12.932416666666667,
+  "seed": 41,
+  "take": 1,
+  "voice": "NJsIJDHteER7QvO8ZcxF"
+ },
+ "voice_witch-07fe85e86b-2.wav": {
+  "cue": "voice_witch",
+  "model": "eleven_ttv_v4",
+  "prompt": "A demon queen announcing a fight to the death. Low, dark, smoky female contralto voice, regal and cruel, with a growling edge, savouring every word, then shouting commands with fury. British accent. Studio quality, close microphone.",
+  "seconds": 13.481,
+  "seed": 41,
+  "take": 2,
+  "voice": "BwJEhbjqGytc2tPPNHqI"
+ },
+ "voice_witch-07fe85e86b-3.wav": {
+  "cue": "voice_witch",
+  "model": "eleven_ttv_v4",
+  "prompt": "A demon queen announcing a fight to the death. Low, dark, smoky female contralto voice, regal and cruel, with a growling edge, savouring every word, then shouting commands with fury. British accent. Studio quality, close microphone.",
+  "seconds": 13.63775,
+  "seed": 41,
+  "take": 3,
+  "voice": "VuPhLclC5c35WhGwM1cq"
+ }
+}

@@ -39,6 +39,7 @@ for. The build also cuts the head off and caps the wound. The result holds the p
 | `assets/ui/logo_*.png`, `icon.png`, `docs/images/logo.png`, `icon.ico` | `tools/build_logo.sh` | Blender 5.3, ImageMagick |
 | `assets/audio/music_*.ogg`, stingers, `music_title.beat` (moves the logo) | `tools/audio/.venv/bin/python -I tools/audio/music.py [--only CUES] [--takes N]` | an NVIDIA GPU with 12 GB, `ffmpeg` |
 | `assets/audio/*.ogg`, effects | `HF_TOKEN=... tools/audio/.venv/bin/python -I tools/audio/sfx.py [--only CUES]` | an NVIDIA GPU, a Hugging Face token, `ffmpeg` |
+| `assets/audio/say_*.ogg`, the announcer | `ELEVENLABS_API_KEY=... tools/audio/.venv/bin/python -I tools/audio/voice.py [--only LINES]` | an ElevenLabs account; costs credits; `ffmpeg` with rubberband |
 | older sounds and the fallback music | `python3 tools/build_audio.py FluidR3_GM.sf2` | `fluidsynth`, `ffmpeg` |
 
 Portraits are cropped pictures of the model viewer: `VIEW_PORTRAIT=28 VIEW_FOCUS=0,1.72,0.62`.
@@ -66,6 +67,12 @@ graphics card does one model at a time, so close the game while generating.
 The game plays `music_<arena>` in each arena, `music_title` in the menus, `music_judgment` once a match
 is decided, `music_victory` once when a player wins and `music_ending` after Arcade. A missing track falls back
 to `music_fight` or `music_judgment`.
+
+The announcer speaks with a voice designed on ElevenLabs (`voice.py --design` makes candidates,
+`voice.voice` in `sounds.yaml` is the chosen one, saved in the account). The script cuts the silence
+away, shortens slow takes to `most` seconds, and adds a deeper second voice and a hall. Lines:
+`say_round_1` to `5`, `say_round_last`, `say_fight`, `say_wins_<fighter>`, `say_untouched`, `say_draw`,
+`say_judgment`, `say_damnation`, `say_stage`, `say_rise`. A missing line is skipped.
 
 ## Blender from Claude Code
 

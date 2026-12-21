@@ -120,3 +120,44 @@ sfx:
     holy: {prompt: "a burst of shimmering magical light, bright sparkling shimmer and soft boom", seconds: 1.8, seed: 19, level: -13.9, pick: 2}
     soul: {prompt: "a ghostly spectral whoosh with an eerie distant wail", seconds: 2.2, seed: 20, level: -8.6, pick: 4}
     burst: {prompt: "a magical energy explosion, deep boom with crackling sparks", seconds: 1.6, seed: 21, level: -12.5, pick: 1}
+
+# The announcer, spoken by a voice designed with ElevenLabs (tools/audio/voice.py).
+voice:
+  designer: eleven_ttv_v4
+  guidance: 4.0
+  # What every candidate says on the audition page.
+  sample: "Round one... FIGHT! ... Round two... FIGHT! ... The final round! ... Lucifer... wins! ... Untouched. ... Pass judgment! ... DAMNATION!"
+  designs:
+    archfiend: {seed: 11, text: "An ancient demon lord announcing a deadly duel in a video game. Extremely deep, gravelly male bass voice with a guttural growl and huge chest resonance. Slow, menacing, theatrical and commanding, he booms every word. British accent. Studio quality, close microphone."}
+    warlord: {seed: 21, text: "A brutal heavy metal warlord roaring to an arena crowd as the announcer of a fighting game. Raspy, aggressive, powerful male baritone with distorted vocal fry, shouting with full force, short hard punchy words. Studio quality, close microphone."}
+    priest: {seed: 31, text: "A sinister old high priest pronouncing a death sentence in a gothic cathedral. Deep, dry, cracked elderly male voice, solemn and cruel, rolling his r sounds, each word heavy and final, rising to a terrible shout. Eastern European accent. Studio quality."}
+    witch: {seed: 41, text: "A demon queen announcing a fight to the death. Low, dark, smoky female contralto voice, regal and cruel, with a growling edge, savouring every word, then shouting commands with fury. British accent. Studio quality, close microphone."}
+    executioner: {seed: 51, text: "A monstrous hooded executioner, half beast, the announcer of a dark fighting game. Inhumanly low, rumbling, hoarse male voice, breathy and snarling, very slow, with sudden explosive barks on the commands. Studio quality, close microphone."}
+  # The chosen candidate, executioner 3, as saved in the ElevenLabs account.
+  voice: kauBUiTErFWYpgFLBieZ
+  model: eleven_v4
+  takes: 4
+  level: -14
+  # most: the longest the speech may last, in seconds; slower takes are sped up a little.
+  lines:
+    say_round_1: {text: "Round one!", most: 1.3, pick: 3}
+    say_round_2: {text: "Round two!", most: 1.3}
+    say_round_3: {text: "Round three!", most: 1.3}
+    say_round_4: {text: "Round four!", most: 1.3}
+    say_round_5: {text: "Round five!", most: 1.3}
+    say_round_last: {text: "The final round!", most: 1.4}
+    say_fight: {text: "[shouting] FIGHT!", most: 1.0}
+    say_draw: {text: "It is a draw!", most: 1.6}
+    say_untouched: {text: "Untouched.", most: 1.2}
+    say_judgment: {text: "Pass judgment!", most: 1.8}
+    say_damnation: {text: "[shouting] DAMNATION!", most: 1.9, pick: 3}
+    say_stage: {text: "Stage kill!", most: 1.6}
+    say_rise: {text: "The ninth circle opens!", most: 2.2}
+    say_wins_devil: {text: "The Devil wins!", most: 1.7}
+    say_wins_harpy: {text: "Harpy wins!", most: 1.7}
+    say_wins_hel: {text: "Hel wins!", most: 1.7}
+    say_wins_lord: {text: "The Lord wins!", most: 1.7}
+    say_wins_lucifer: {text: "Lucifer wins!", most: 1.7}
+    say_wins_marquis: {text: "The Marquis wins!", most: 1.7}
+    say_wins_queen: {text: "The Queen wins!", most: 1.7}
+    say_wins_reaper: {text: "The Reaper wins!", most: 1.7}

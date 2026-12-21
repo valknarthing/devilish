@@ -15,6 +15,8 @@
   the eight arenas, and for the judgment
 - A fanfare when a player wins and a ballad for the Arcade endings
 - New stingers for the start of a round, the fight, victory and the Damnations
+- An announcer, half beast and half executioner, who calls the rounds, the fight, the winner, the
+  judgment and the Damnations; music steps back while it speaks
 
 ## 0.9.0 (2026-12-20)
 

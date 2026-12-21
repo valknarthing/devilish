@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """audition.py: one page to choose takes by ear.
 
-    python3 -I tools/audio/audition.py OUT.html [--only cue,cue] [--kind music|sfx|all]
+    python3 -I tools/audio/audition.py OUT.html [--only cue,cue] [--kind music|sfx|voice|all]
 
 Every cue shows the current sound of the game and the numbered new takes from art/audio/*/.
 The audio is embedded, so the page plays anywhere, also on a phone. Tell the numbers of the
@@ -34,7 +34,7 @@ def main():
     only = set(option("--only", "").split(",")) - {""}
     kind = option("--kind", "all")
     groups = {}
-    for folder in ("music", "sfx"):
+    for folder in ("music", "sfx", "voice"):
         if kind not in ("all", folder):
             continue
         manifest = ROOT / "art/audio" / folder / "manifest.json"
