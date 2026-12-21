@@ -25,6 +25,8 @@ const INTRO: u32 = 90;
 const ROUND_END: u32 = 180;
 /// The loser of the match sways for this long: 8 seconds.
 const JUDGMENT: u32 = 480;
+/// The swaying loser is left alone for this long, so the last blow never skips a Damnation.
+const MERCY: u16 = 30;
 /// Frames in which a throw can be broken.
 const TECH_WINDOW: u16 = 10;
 /// After this many rounds an undecided match is a draw.
@@ -292,7 +294,7 @@ impl World {
         }
         s.tick += 1;
         for (fighter, input) in s.fighters.iter_mut().zip(inputs) {
-            fighter.input.push(input);
+            fighter.input.push(input, s.hit_stop > 0);
         }
         if s.hit_stop > 0 {
             s.hit_stop -= 1;
@@ -791,7 +793,10 @@ impl World {
     /// Contact point if `hit` at `area` reaches the fighter `victim`.
     fn touches(&self, victim: usize, hit: &HitDef, area: &Rect) -> Option<(i32, i32)> {
         let (fighter, def) = (&self.state.fighters[victim], &self.defs[victim]);
-        if fighter.invincible(def)
+        let falling = matches!(self.state.phase, Phase::Judgment(winner) if winner != victim)
+            && (fighter.action != Action::Dazed || fighter.frame < MERCY);
+        if falling
+            || fighter.invincible(def)
             || fighter.juggle >= MAX_JUGGLE
             || (hit.level == Level::High && fighter.ducking(def) && !fighter.airborne())
         {
@@ -974,14 +979,16 @@ impl World {
         if timed {
             self.state.clock = self.state.clock.saturating_sub(1);
         }
-        self.rage(events);
-        let health = [self.state.fighters[0].health, self.state.fighters[1].health];
         let time_out = timed && self.state.clock == 0;
+        self.rage(time_out, events);
+        let time_out = time_out && self.state.clock == 0;
+        let health = [0, 1].map(|who| self.state.fighters[who].health);
+        let [a, b] = self.shares();
         let knockout = health[0] == 0 || health[1] == 0;
         if !knockout && !time_out {
             return;
         }
-        let winner = match health[0].cmp(&health[1]) {
+        let winner = match a.cmp(&b) {
             std::cmp::Ordering::Greater => Some(0),
             std::cmp::Ordering::Less => Some(1),
             std::cmp::Ordering::Equal => None,
@@ -1009,13 +1016,20 @@ impl World {
         self.set_phase(Phase::RoundOver(winner));
     }
 
+    /// Health of both fighters as shares of their full health, on a common scale.
+    fn shares(&self) -> [i32; 2] {
+        [0, 1].map(|who| self.state.fighters[who].health * self.defs[1 - who].health)
+    }
+
     /// Denies the endboss its final defeat once, and feeds its anger afterwards.
-    fn rage(&mut self, events: &mut Vec<Event>) {
+    fn rage(&mut self, time_out: bool, events: &mut Vec<Event>) {
         let Some(boss) = self.defs[1].boss.filter(|_| self.rules.boss) else {
             return;
         };
         let last = self.state.wins[0] + 1 >= self.rules.rounds_to_win;
         let frame = self.state.phase_frame;
+        let [ahead, behind] = self.shares();
+        let late = time_out && ahead > behind;
         let [player, devil] = &mut self.state.fighters;
         if devil.enraged {
             if frame.is_multiple_of(crate::FPS) {
@@ -1024,7 +1038,7 @@ impl World {
             return;
         }
         // If both fall together there is nobody left to frighten.
-        if devil.health > 0 || player.health == 0 || !last {
+        if (devil.health > 0 && !late) || player.health == 0 || !last {
             return;
         }
         devil.enraged = true;

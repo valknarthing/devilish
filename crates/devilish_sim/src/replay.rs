@@ -10,7 +10,7 @@ use crate::input::InputFrame;
 use crate::world::{Rules, World};
 
 /// Increased whenever the simulation changes in a way that breaks old recordings.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// A recorded match.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

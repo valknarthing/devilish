@@ -19,6 +19,8 @@ pub struct InputBuffer {
     head: usize,
     /// Presses older than this many frames were already used.
     fresh: usize,
+    /// Which of the last frames fell into the freeze of an impact, newest in the lowest bit.
+    frozen: u64,
 }
 
 impl Default for InputBuffer {
@@ -27,6 +29,7 @@ impl Default for InputBuffer {
             frames: [InputFrame::NONE; HISTORY],
             head: 0,
             fresh: HISTORY,
+            frozen: 0,
         }
     }
 }
@@ -41,8 +44,9 @@ const fn dir_bits(dir: Dir, facing: i32) -> u16 {
 }
 
 impl InputBuffer {
-    /// Adds the input of a new frame.
-    pub fn push(&mut self, input: InputFrame) {
+    /// Adds the input of a new frame. Presses do not grow old while an impact freezes the fight.
+    pub fn push(&mut self, input: InputFrame, frozen: bool) {
+        self.frozen = self.frozen << 1 | u64::from(frozen);
         self.head = (self.head + 1) % HISTORY;
         self.frames[self.head] = input.cleaned();
         self.fresh = (self.fresh + 1).min(HISTORY);
@@ -75,8 +79,9 @@ impl InputBuffer {
     /// Age of an unused press of `button` within the buffer window.
     pub fn pressed(&self, button: Button) -> Option<usize> {
         let bits = InputFrame::NONE.with(1 << (4 + button as u16)).0;
-        (0..=BUTTON_BUFFER.min(self.fresh.saturating_sub(1)))
-            .take_while(|_| self.fresh > 0)
+        let newer = |age: usize| self.frozen & ((1 << age) - 1);
+        (0..self.fresh)
+            .take_while(|age| age - newer(*age).count_ones() as usize <= BUTTON_BUFFER)
             .find(|age| self.pressed_at(bits, *age))
     }
 
@@ -121,7 +126,7 @@ mod tests {
     fn feed(inputs: &[u16]) -> InputBuffer {
         let mut buffer = InputBuffer::default();
         for bits in inputs {
-            buffer.push(InputFrame(*bits));
+            buffer.push(InputFrame(*bits), false);
         }
         buffer
     }
@@ -180,11 +185,26 @@ mod tests {
         let mut buffer = feed(&[0, HP]);
         buffer.consume();
         assert!(buffer.pressed(Button::HP).is_none());
-        buffer.push(InputFrame(HP));
+        buffer.push(InputFrame(HP), false);
         assert!(
             buffer.pressed(Button::HP).is_none(),
             "holding is not pressing"
         );
+    }
+
+    #[test]
+    fn presses_wait_for_the_end_of_an_impact() {
+        let mut buffer = feed(&[0, HP]);
+        for _ in 0..16 {
+            buffer.push(InputFrame::NONE, true);
+        }
+        assert!(buffer.pressed(Button::HP).is_some());
+        for _ in 0..BUTTON_BUFFER {
+            buffer.push(InputFrame::NONE, false);
+        }
+        assert!(buffer.pressed(Button::HP).is_some());
+        buffer.push(InputFrame::NONE, false);
+        assert!(buffer.pressed(Button::HP).is_none());
     }
 
     #[test]

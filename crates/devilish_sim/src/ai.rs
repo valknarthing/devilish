@@ -177,7 +177,7 @@ impl Ai {
         self.pause = self.pause.saturating_sub(1);
         // Being hit ends every plan.
         if me.stunned() || me.action == Action::Held {
-            return self.suffer(me);
+            return self.suffer(me, world.state.hit_stop);
         }
         if let Some(bits) = self.plan.pop_front() {
             return bits;
@@ -222,7 +222,11 @@ impl Ai {
     }
 
     /// Breaks combos and throws, once per mishap.
-    fn suffer(&mut self, me: &Fighter) -> u16 {
+    fn suffer(&mut self, me: &Fighter, freeze: u8) -> u16 {
+        // Nobody can react before the impact is over.
+        if freeze > 0 {
+            return 0;
+        }
         let now = (me.action, self.counts[0].0);
         if self.followed != Some(now) {
             self.followed = Some(now);

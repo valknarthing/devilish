@@ -268,6 +268,76 @@ fn time_out_goes_to_the_healthier_fighter() {
 }
 
 #[test]
+fn time_out_compares_life_bars_not_points() {
+    // Player one has more points left, player two the fuller bar.
+    let mut world = duel("devil", "harpy", 3000);
+    let full = [0, 1].map(|who| world.defs[who].health);
+    assert!(full[0] > full[1]);
+    world.state.fighters[0].health = full[1] - 10;
+    world.state.fighters[1].health = full[1] - 20;
+    world.state.clock = 1;
+    let events = play(&mut world, &[(1, 0)], 0);
+    let won = |e: &Event| {
+        matches!(
+            e,
+            Event::RoundEnd {
+                winner: Some(1),
+                ..
+            }
+        )
+    };
+    assert!(events.iter().any(won), "{events:?}");
+}
+
+#[test]
+fn the_falling_loser_always_gets_up_for_judgment() {
+    let mut world = duel("lucifer", "reaper", 900);
+    world.state.wins = [1, 0];
+    world.state.fighters[1].health = 10;
+    play(&mut world, &[(1, HP), (12, 0)], 0);
+    assert_eq!(world.state.phase, Phase::Judgment(0));
+    // Keeps hitting without a pause while the loser falls and gets up.
+    let mut swaying = 0;
+    for step in 0..400 {
+        world.state.fighters[0].x = world.state.fighters[1].x - 700;
+        world.step([I(if step % 8 == 0 { LP } else { 0 }), I::NONE]);
+        if world.state.phase != Phase::Judgment(0) {
+            break;
+        }
+        swaying += u32::from(world.state.fighters[1].action == Action::Dazed);
+    }
+    assert!(swaying >= 30, "time to enter a Damnation, not {swaying}");
+    assert_eq!(
+        world.state.phase,
+        Phase::MatchOver(Some(0)),
+        "then any hit ends it"
+    );
+}
+
+#[test]
+fn specials_pressed_during_the_impact_come_out() {
+    for wait in 0..12 {
+        let mut world = duel("lucifer", "reaper", 900);
+        play(&mut world, &[(1, HP)], 0);
+        while !world.state.fighters[0].contact {
+            world.step([I::NONE; 2]);
+        }
+        // As long as the freeze of a caught attack, or the command alone would outlast it.
+        world.state.hit_stop = 16;
+        let first = world.state.fighters[0].action;
+        let events = play(
+            &mut world,
+            &[(wait, 0), (2, D), (1, 0), (2, R), (1, R | LP), (20, 0)],
+            0,
+        );
+        let started = events.iter().any(
+            |e| matches!(e, Event::MoveStart { who: 0, index } if Action::Attack(*index) != first),
+        );
+        assert!(started, "pressed after {wait} steps");
+    }
+}
+
+#[test]
 fn simultaneous_knockout_is_a_draw() {
     let mut world = duel("lucifer", "lucifer", 900);
     for fighter in &mut world.state.fighters {

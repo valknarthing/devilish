@@ -121,6 +121,37 @@ fn the_endboss_rises_once_and_only_when_the_match_is_lost() {
 }
 
 #[test]
+fn the_endboss_also_rises_when_time_runs_out() {
+    let mut world = boss_fight("queen");
+    while world.state.phase != Phase::Fight {
+        world.step([I::NONE; 2]);
+    }
+    world.state.wins = [1, 0];
+    world.state.fighters[1].health = 50;
+    world.state.clock = 1;
+    let events = world.step([I::NONE; 2]);
+    assert_eq!(events, [Event::Rise { who: 1 }]);
+    assert_eq!(world.state.phase, Phase::Fight);
+    assert_eq!(world.state.clock, world.rules.round_seconds * 60);
+    // The second time it is over.
+    world.state.fighters[1].health = 50;
+    world.state.clock = 1;
+    world.step([I::NONE; 2]);
+    assert_eq!(world.state.phase, Phase::Judgment(0));
+}
+
+#[test]
+fn computers_break_out_of_combos() {
+    let breakers = |seed| {
+        let mut world = duel("lucifer", "hel", 2000);
+        let (_, events) = watch(&mut world, [100, 100], seed);
+        let broke = |e: &&Event| matches!(e, Event::Breaker { .. });
+        events.iter().filter(broke).count()
+    };
+    assert!((0..40).map(breakers).sum::<usize>() > 0);
+}
+
+#[test]
 fn only_the_boss_rule_gives_a_second_life() {
     let mut world = duel("hel", "devil", 2000);
     world.state.wins = [1, 0];

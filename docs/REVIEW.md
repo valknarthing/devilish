@@ -53,7 +53,7 @@ Every fix has a test, a picture before and after, or a measurement.
 
 ## Found, waiting for a decision
 
-These change rules or balance, so they were not touched.
+These change rules or balance, so they were not touched in the review. **1 to 5 have been repaired since.**
 
 | # | Finding | Where | Weight |
 |---|---|---|---|
@@ -139,7 +139,7 @@ way for players to find each other (a room code over a small relay). Large.
 
 | Package | Gain | Effort | Credits |
 |---|---|---|---|
-| 1. Rules: findings 1 to 5 | fights feel fair and reliable | small to medium | 0 |
+| 1. Rules: findings 1 to 5: done | fights feel fair and reliable | | 0 |
 | 2. Older scenery: fire bowls, steps, golden ring, lava, ice and flames are done; empty sky in "Carrion" and "Fallen Star" is open | even pictures | small | 0 |
 | 3. Swinging cloth, blinking eyes: done | largest step towards a current console | | 0 |
 | 4. Compressed textures | a third to a quarter of the memory, smaller cards | medium | 0 |

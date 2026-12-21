@@ -59,6 +59,7 @@ There is a table of ten for every difficulty and one for Survival.
 
 - Some normals cancel into follow-ups. After touching the opponent, normals cancel into specials,
   and specials into Infernal Wrath where the move allows it.
+- Whatever is pressed while an impact freezes the picture comes out right after it.
 - From the third hit on, each hit does 10% less damage, down to 30%. Stun shrinks too.
 - Launched opponents fall faster with every further hit and cannot be hit more than 8 times.
 
@@ -88,7 +89,8 @@ Three segments, filled by dealing, taking and blocking damage. It carries over b
 
 ## Judgment
 
-The loser of the match gets up once more and sways for 8 seconds. Any hit ends it. A **Damnation**
+The loser of the match gets up once more and sways for 8 seconds. Until half a second
+after getting up the loser cannot be hit, then any hit ends it. A **Damnation**
 ends it properly: stand at the right distance and enter its command.
 
 | Fighter | Damnation | Command | Distance |

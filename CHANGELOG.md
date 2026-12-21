@@ -33,6 +33,10 @@
   waterfalls that cling to the rock, finer rubble, and open lamps in the cathedral
 - Cloth that moves: skirts, coats and loincloths of all fighters and the Queen's ponytail swing behind
   the body, fall over raised legs, hang from lifted victims and spread out on the floor
+- Rules: the loser of a match can no longer be hit while falling, so a Damnation is always possible;
+  presses during the freeze of an impact are kept, so combos are reliable; on a time-out the fuller
+  life bar wins; the Devil also takes his second life when time runs out; computer fighters break
+  out of combos. Older replays do not play any more
 - Living eyes: they blink, look at the opponent, narrow in pain and close when a fighter is beaten
 - Fixed: three of the seven splinters of the Queen's ruby shot were missing, and development builds
   stopped with an error when she cast it
