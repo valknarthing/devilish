@@ -199,6 +199,23 @@ def eye(iris, shine, size=512):
     return jpeg(colour * hole), jpeg(glow), jpeg(surface, size=16)
 
 
+def lid(picture, points, uv, eyes):
+    """The colour of the skin around the eyes, as a tiny picture. `points` in metres."""
+    image = np.asarray(Image.open(io.BytesIO(picture)).convert("RGB"), np.float32) / 255
+    tones = []
+    # Above lies the eye shadow, below the cheek.
+    for low, high in ((0.004, 0.016), (-0.03, -0.014)):
+        near = np.zeros(len(points), bool)
+        for x, y in eyes["at"]:
+            way = points - [x, y, 0]
+            near |= (np.abs(way[:, 0]) < 0.014) & (way[:, 1] > low) & (way[:, 1] < high) & (points[:, 2] > 0)
+        spots = (uv[near] % 1 * len(image)).astype(int).clip(0, len(image) - 1)
+        tones.append(np.median(image[spots[:, 1], spots[:, 0]], axis=0))
+    tone = 0.35 * tones[0] + 0.55 * tones[1]
+    print("  lids", np.round(tone, 2).tolist())
+    return jpeg(np.ones((16, 16, 3), np.float32) * tone, size=16)
+
+
 def ember(tone, size=256):
     """A burning point in an empty socket."""
     y, x = (np.mgrid[:size, :size] + 0.5) / size * 2 - 1

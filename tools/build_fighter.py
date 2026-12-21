@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 import cloth
-from paint import ember, eye, paint
+from paint import ember, eye, lid, paint
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "art" / "raw"
@@ -459,7 +459,8 @@ def build(recipe_path, target):
     mesh_node = next(n for n in nodes if "mesh" in n)
     names = [nodes[joint].get("name") for joint in skin["joints"]]
     shares = {name: (weights * (joints == i)).sum(1) for i, name in enumerate(names)}
-    surface = out.material("Body", painted(recipe["paint"], body, points / 100, shares, size))
+    pictures = painted(recipe["paint"], body, points / 100, shares, size)
+    surface = out.material("Body", pictures)
     triangles = body.array(primitive["indices"]).reshape(-1, 3)
     eyes = eyeballs(points, triangles, recipe["eyes"]) if "eyes" in recipe else None
     head_bones = [skin["joints"].index(index_of[b]) for b in ("Head", "head_end", "headfront")]
@@ -479,7 +480,10 @@ def build(recipe_path, target):
     if eyes:
         tone, shine = recipe["eyes"]["iris"], recipe["eyes"].get("glow", 0.5)
         colours, glow, wet = ember(tone) if recipe["eyes"].get("ember") else eye(tone, shine)
-        gaze = out.material("Eyes", [None, colours, wet, None, glow])
+        # The colour of the lids takes the place of the kinds. The game closes them, see fighter.wesl.
+        uv = body.array(primitive["attributes"]["TEXCOORD_0"])
+        lids = None if recipe["eyes"].get("ember") else lid(pictures[1], points / 100, uv, recipe["eyes"])
+        gaze = out.material("Eyes", [None, colours, wet, lids, glow])
     head = skeleton.place["Head"][0]
     up = np.array([0, 1.0, 0])
 

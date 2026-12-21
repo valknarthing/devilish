@@ -33,6 +33,7 @@
   waterfalls that cling to the rock, finer rubble, and open lamps in the cathedral
 - Cloth that moves: skirts, coats and loincloths of all fighters and the Queen's ponytail swing behind
   the body, fall over raised legs, hang from lifted victims and spread out on the floor
+- Living eyes: they blink, look at the opponent, narrow in pain and close when a fighter is beaten
 - Fixed: three of the seven splinters of the Queen's ruby shot were missing, and development builds
   stopped with an error when she cast it
 - "Cast Out" leaves the tail of a comet instead of a column of dots

@@ -123,6 +123,8 @@ It runs any Python code in Blender, so start it only while it is needed.
 - Meshy invents details on the back that the picture does not show. The Lord got a hair bun:
   `smooth` in `art/fighters/lord.json` presses such a bump onto the skull.
 - Choose the `hit` time by the tip of the weapon, not by the hand.
+- Eyelids are painted by `fighter.wesl` over the round eyes. Their colour is taken from the skin around
+  the eyes and stored in the place of the occlusion of the material `Eyes`.
 - Loose cloth gets a `cloth` entry in the recipe: the height of the belt and the directions of the
   strands of bones. `tools/cloth.py` finds the cloth by its thickness; a solid wedge has to be named
   with a box (`add`). `cloth.rs` swings the strands.

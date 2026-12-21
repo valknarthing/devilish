@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use bevy::app::AnimationSystems;
-use bevy::gltf::Gltf;
+use bevy::gltf::{Gltf, GltfMaterialName};
 use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
 use bevy::render::render_resource::AsBindGroup;
@@ -586,6 +586,12 @@ pub struct Fabric {
     /// Brightness of the glow, 1 with a map of materials, start of the pulse, 1 with a glow.
     #[uniform(100)]
     glow: Vec4,
+    /// Where the eyes look, 1 for eyes with lids, 1 when they do not blink.
+    #[uniform(100)]
+    eyes: Vec4,
+    /// How far the lids are closed.
+    #[uniform(100)]
+    lids: Vec4,
     /// How open a place lies, cloth, how much light shines through.
     #[texture(101)]
     #[sampler(102)]
@@ -614,6 +620,8 @@ pub struct Animator {
     /// Middle of the body.
     pub hips: Entity,
     weapon: Option<Entity>,
+    /// The eyes, if they have lids, and a part that looks where the face looks.
+    eyes: Option<(Handle<Surface>, Entity)>,
 }
 
 /// A piece of the model that is not always visible.
@@ -687,6 +695,7 @@ pub fn plugin(app: &mut App) {
             flash,
             change_skin,
             shine,
+            look,
             move_wings,
             move_tail,
             show_parts,
@@ -755,7 +764,7 @@ fn bind(
     bodies: Query<(Entity, &Body), Without<Animator>>,
     children: Query<&Children>,
     parts: Query<(Option<&Name>, &Transform, Has<AnimationPlayer>)>,
-    surfaces: Query<&MeshMaterial3d<StandardMaterial>>,
+    surfaces: Query<(&MeshMaterial3d<StandardMaterial>, Option<&GltfMaterialName>)>,
     gltfs: Res<Assets<Gltf>>,
     clips: Res<Assets<AnimationClip>>,
     mut players: Query<&mut AnimationPlayer>,
@@ -793,6 +802,7 @@ fn bind(
         // Own materials, so that only the fighter who was hit flashes.
         let mut own: HashMap<AssetId<StandardMaterial>, Handle<Surface>> = HashMap::new();
         let mut names = HashMap::new();
+        let mut lidded = None;
         for part in children.iter_descendants(entity) {
             if let Ok((Some(name), ..)) = parts.get(part) {
                 names.entry(name.to_string()).or_insert(part);
@@ -808,16 +818,19 @@ fn bind(
                     commands.entity(part).insert(Part { who, kind });
                 }
             }
-            if let Ok(surface) = surfaces.get(part)
+            if let Ok((surface, name)) = surfaces.get(part)
                 && let Some(material) = plain.get(&surface.0).cloned()
             {
+                let eyes = name.is_some_and(|name| name.0 == "Eyes");
                 let copy = own.entry(surface.0.id()).or_insert_with(|| {
                     let mut base = material;
                     let mut shine = base.emissive_texture.take();
                     base.emissive = LinearRgba::BLACK;
                     // The map of materials takes the place of the occlusion in the file.
                     let kinds = base.occlusion_texture.take();
-                    if kinds.is_some() {
+                    // Eyes have the colour of their lids there.
+                    let mapped = kinds.is_some() && !eyes;
+                    if mapped {
                         // Lets the shader decide for every pixel.
                         base.diffuse_transmission = 0.01;
                     }
@@ -832,16 +845,19 @@ fn bind(
                                 *picture = Some(images.add(image));
                             }
                         };
-                        // Eyes have no map: they keep their colour.
-                        if kinds.is_some() {
+                        // Eyes keep their colour.
+                        if mapped {
                             dyed(&mut base.base_color_texture);
                             dyed(&mut shine);
                         }
                     }
-                    let maps = f32::from(u8::from(kinds.is_some()));
+                    let maps = f32::from(u8::from(mapped));
+                    let lids = f32::from(u8::from(eyes && kinds.is_some()));
                     let glows = f32::from(u8::from(shine.is_some()));
                     let extension = Fabric {
                         glow: Vec4::new(0.0, maps, body.who as f32 * 2.0, glows),
+                        eyes: Vec4::new(0.0, 0.0, lids, 0.0),
+                        lids: Vec4::ZERO,
                         kinds,
                         shine,
                     };
@@ -851,6 +867,9 @@ fn bind(
                     .entity(part)
                     .remove::<MeshMaterial3d<StandardMaterial>>()
                     .insert(MeshMaterial3d(copy.clone()));
+                if eyes {
+                    lidded = Some(copy.clone());
+                }
             }
             if let Ok((Some(name), transform, _)) = parts.get(part)
                 && let Some(Ok(index)) = name.strip_prefix("Tail").map(str::parse)
@@ -879,7 +898,7 @@ fn bind(
         if let Some(&weapon) = names.get(&look.weapon.0).filter(|_| look.spectral) {
             // A ghostly glow.
             for part in children.iter_descendants(weapon).chain([weapon]) {
-                if let Ok(surface) = surfaces.get(part)
+                if let Ok((surface, _)) = surfaces.get(part)
                     && let Some(copy) = own.get(&surface.0.id())
                     && let Some(mut material) = materials.get(copy).cloned()
                 {
@@ -907,6 +926,13 @@ fn bind(
                 .into(),
             neck: names["neck"],
             weapon: names.get(&look.weapon.0).copied(),
+            eyes: lidded
+                .filter(|eyes| {
+                    materials
+                        .get(eyes)
+                        .is_some_and(|it| it.extension.eyes.z > 0.0)
+                })
+                .zip(names.get("Head_loose").copied()),
         });
     }
 }
@@ -1539,6 +1565,65 @@ fn shine(
             {
                 material.extension.glow.x = wanted;
             }
+        }
+    }
+}
+
+/// The eyes follow the opponent, narrow in pain and close when it is over.
+fn look(
+    fight: Res<Match>,
+    time: Res<Time>,
+    bodies: Query<(&Body, &Animator)>,
+    faces: Query<&GlobalTransform>,
+    mut materials: ResMut<Assets<Surface>>,
+    mut states: Local<[Vec3; 2]>,
+) {
+    for (body, animator) in &bodies {
+        let Some((eyes, face)) = &animator.eyes else {
+            continue;
+        };
+        let other = bodies.iter().find(|(other, _)| other.who != body.who);
+        let target = other.and_then(|(_, other)| faces.get(other.neck).ok());
+        let (Ok(face), Some(target)) = (faces.get(*face), target) else {
+            continue;
+        };
+        let fighter = &fight.sim.state.fighters[body.who];
+        let over = fighter.health <= 0 || matches!(fighter.action, Action::Damned(_));
+        // Seen from the face: to its left, up and ahead.
+        let way = face.rotation().inverse() * (target.translation() - face.translation());
+        let way = way.normalize_or(Vec3::Z);
+        let aim = if over || way.z < 0.1 {
+            Vec2::ZERO
+        } else {
+            Vec2::new(way.x.clamp(-0.36, 0.36), way.y.clamp(-0.2, 0.2))
+        };
+        let lids = match fighter.action {
+            Action::Dead => 1.0,
+            Action::Down if fighter.health <= 0 => 1.0,
+            Action::HitStun(_) | Action::Launched => 0.55,
+            Action::Dazed | Action::Damned(_) => 0.4,
+            Action::Attack(_) | Action::Throwing(_) => 0.16,
+            _ => 0.0,
+        };
+        let state = &mut states[body.who];
+        state.smooth_nudge(&aim.extend(lids), 14.0, time.delta_secs());
+        // Half, because the picture of the eye is two radii wide. Its rows count downwards.
+        let wanted = Vec4::new(
+            state.x * 0.5,
+            state.y * -0.5,
+            1.0,
+            f32::from(u8::from(over)),
+        );
+        let shown = materials
+            .get(eyes)
+            .map(|it| (it.extension.eyes, it.extension.lids.x));
+        // Changing a material costs time, so do it in steps.
+        if shown.is_some_and(|(eyes, lids)| {
+            eyes.distance(wanted) > 0.012 || (lids - state.z).abs() > 0.04
+        }) && let Some(mut material) = materials.get_mut(eyes)
+        {
+            material.extension.eyes = wanted;
+            material.extension.lids.x = state.z;
         }
     }
 }
