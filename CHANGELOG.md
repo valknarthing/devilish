@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New logo: the script in frosted steel, grown over with thorns. It freezes and bursts out on the title
+- New logo: the script in black iron, grown over with burnt brown thorns. It is forged on the title
   screen, then moves to the beat of the title theme
 - Vibrant fighters: signature colours on armour and cloth, coloured outline lights, a front light
 - Upstyled effects: star flares, shock rings, light streaks, embers and smoke on every hit; cold

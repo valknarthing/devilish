@@ -1,4 +1,4 @@
-"""Renders the layers of the logo: "Devilish" in frosted steel, grown over with thorns.
+"""Renders the layers of the logo: "Devilish" in black iron, grown over with thorns.
 
     blender -b -P tools/blender/logo.py -- OUT.png WIDTH LAYER [square]
 
@@ -25,12 +25,14 @@ SQUARE = "square" in args or LAYER == "emblem"
 TALL = 1.0 if SQUARE else 0.72
 U = 1 / 300                                                # field units to Blender units
 FONT = str(ROOT / "assets/fonts/NewRocker-Regular.ttf")
-ICE = (0.25, 0.6, 1.0)
-FROST = [(0, (.12, .2, .28)), (.2, (.5, .65, .75)), (.4, (.9, .97, 1)), (.47, (.12, .18, .25)),
-         (.7, (.5, .62, .72)), (1, (.95, 1, 1))]
-STEEL = [(0, (.2, .2, .22)), (.2, (.7, .7, .73)), (.4, (1, 1, 1)), (.47, (.16, .16, .18)), (.7, (.6, .6, .63)),
-         (1, (1, 1, 1))]
-METALS = dict(frost=(FROST, .2), steel=(STEEL, .16))
+EMBER = (1.0, 0.22, 0.04)
+# Black iron, burnt brown and worn bronze: base colours from the bottom to the top.
+IRON = [(0, (.02, .015, .013)), (.2, (.05, .039, .033)), (.4, (.11, .088, .075)), (.47, (.014, .01, .009)),
+        (.7, (.055, .043, .036)), (1, (.095, .076, .064))]
+BROWN = [(0, (.09, .032, .012)), (.25, (.26, .105, .04)), (.42, (.42, .19, .08)), (.5, (.075, .028, .012)),
+         (.75, (.24, .1, .04)), (1, (.44, .22, .1))]
+BRONZE = [(0, (.3, .13, .045)), (.3, (.72, .4, .16)), (.45, (.95, .62, .3)), (.55, (.4, .19, .07)), (1, (.95, .64, .32))]
+METALS = dict(iron=(IRON, .3), brown=(BROWN, .28), bronze=(BRONZE, .22))
 
 
 def reset():
@@ -173,8 +175,8 @@ def metal(name, lo, hi, glow):
     # Hammered dents.
     dent, bump = new("ShaderNodeTexVoronoi"), new("ShaderNodeBump")
     dent.feature = "SMOOTH_F1"
-    dent.inputs["Scale"].default_value = 9 if name != "steel" else 4
-    bump.inputs["Strength"].default_value = .22 if name != "steel" else .08
+    dent.inputs["Scale"].default_value = 9
+    bump.inputs["Strength"].default_value = .22
     link(geo.outputs["Position"], dent.inputs["Vector"])
     link(dent.outputs["Distance"], bump.inputs["Height"])
     link(bump.outputs[0], bsdf.inputs["Normal"])
@@ -336,12 +338,12 @@ def crown():
 def drawing():
     """groups of front metal, edge metal and objects"""
     if LAYER == "thorns":
-        return [("frost", "frost", spiky(thorns()))]
+        return [("brown", "brown", spiky(thorns()))]
     if LAYER == "word":
         # Tall at both ends, low in the middle.
         side = lambda f: .82 + .5 * abs(2 * f - 1) ** 1.6
-        return [("frost", "steel", letters("Devilish", 930, 0, 112 if SQUARE else 104, 1.2, stretch=side))]
-    return [("frost", "frost", spiky(crown(), -45)), ("frost", "steel", letters("D", 430, 0, 290, 1.2))]
+        return [("iron", "bronze", letters("Devilish", 930, 0, 112 if SQUARE else 104, 1.2, stretch=side))]
+    return [("brown", "brown", spiky(crown(), -45)), ("bronze", "bronze", letters("D", 430, 0, 290, 1.2))]
 
 
 def main():
@@ -349,7 +351,7 @@ def main():
     scene = bpy.context.scene
     for front, edge, objs in drawing():
         ys = [(o.matrix_world @ v.co).y for o in objs for v in o.data.vertices]
-        a, b = metal(front, min(ys), max(ys), ICE), metal(edge, min(ys), max(ys), ICE)
+        a, b = metal(front, min(ys), max(ys), EMBER), metal(edge, min(ys), max(ys), EMBER)
         for o in objs:
             paint(o, a, b)
             if o.get("round"):
@@ -370,7 +372,7 @@ def main():
         bpy.context.collection.objects.link(o)
 
     light(1100, (-2.2, 3, 4), (1, .95, .88), 2.2)
-    light(500, (2.4, -2.6, 2.2), ICE, 1.8)
+    light(500, (2.4, -2.6, 2.2), EMBER, 1.8)
     light(260, (2.6, 2.4, 3), (.7, .8, 1), 1.2)
     world = bpy.data.worlds.new("w")
     world.use_nodes = True
