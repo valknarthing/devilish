@@ -19,13 +19,21 @@ Ember and bone stay readable on all of them.
 
 ![Logo](images/logo.png)
 
-The horned D is the first letter of the word: gold sigil, forged steel letters with gold edges, and
-a blade beneath that grows out of the D's spike. `tools/build_logo.sh` renders it with Blender
-(`tools/blender/logo.py`) and adds a dark halo for bright backgrounds.
+A black metal band logo: the script in frosted steel, grown over with frozen thorns. It is set in
+New Rocker, tall at both ends and low in the middle. `tools/build_logo.sh` renders the layers with
+Blender (`tools/blender/logo.py`).
+
+In the menus it moves (`logo.rs`, `assets/shaders/logo.wesl`). On the title screen the script freezes out
+of the dark, then the thorns burst from it. After that snow falls, cold light runs through the
+thorns, and they flex to the beat of the title theme. The calm setting removes the flash and most of
+the pulse.
+
+The program icon shows the whole logo at 128 pixels and more, and a thorned D below that, where the
+script cannot be read. The horned D stays the sigil of the interface.
 
 - Keep free space around it of at least the height of the "l".
-- Not smaller than 360 pixels wide; below that, use the sigil alone.
-- Never recolour, stretch or set it on a busy background without the halo.
+- Not smaller than 128 pixels wide; below that, use the thorned D.
+- Never recolour or stretch it, and keep the dark halo on busy backgrounds.
 
 ## Fighter colours
 

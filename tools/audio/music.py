@@ -112,6 +112,21 @@ def finish(raw, out, looped):
                     "-c:a", "libvorbis", "-q:a", "6", str(out)], check=True)
 
 
+def beats(raw, out):
+    """how hard the drums hit, one byte per 1/30 s: the logo of the menus moves to it"""
+    audio, sr = sf.read(raw, dtype="float32")
+    n, frames = 2048, int(len(audio) * 30 / sr)
+    padded, window = np.pad(audio, n // 2, "wrap"), np.hanning(n)
+    spectrum = np.log1p([np.abs(np.fft.rfft(padded[i * sr // 30:][:n] * window)) for i in range(frames)])
+    low = np.fft.rfftfreq(n, 1 / sr) < 4000
+    rise = np.maximum(0, np.diff(spectrum, axis=0, prepend=spectrum[-1:]))[:, low].mean(1)
+    hit = np.clip(rise / np.percentile(rise, 97), 0, 1) ** 2
+    level, levels = 0.0, np.zeros(frames)
+    for i in list(range(frames)) * 2:                       # twice, so that the end leads into the start
+        level = levels[i] = max(hit[i], level * 0.8)
+    out.write_bytes((levels * 255).astype(np.uint8).tobytes())
+
+
 def main():
     book = yaml.safe_load((ROOT / "tools/audio/sounds.yaml").read_text())
     cfg = book["music"]
@@ -163,6 +178,8 @@ def main():
         pick = cue.get("pick")
         if pick and (RAW / pick).exists():
             finish(RAW / pick, OUT / f"{name}.ogg", bool(cue.get("loop")))
+            if cue.get("beat"):
+                beats(RAW / pick, OUT / f"{name}.beat")
             print(f"{name}.ogg from {pick}")
     print(f"{len(jobs)} takes in art/audio/music/")
 

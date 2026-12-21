@@ -25,6 +25,16 @@ struct Music;
 #[derive(Resource, Default)]
 pub struct Jingles(pub Vec<&'static str>);
 
+/// How hard the drums of the title theme hit right now, from 0 to 1.
+#[derive(Resource, Default)]
+pub struct Beat {
+    pub level: f32,
+    /// Where the theme is, in seconds.
+    position: Option<f64>,
+    /// One value for each 1/30 s, made by `tools/audio/music.py`.
+    track: Vec<u8>,
+}
+
 /// Loudness in decibels.
 const MUSIC: f32 = -15.0;
 const EFFECTS: f32 = -7.0;
@@ -123,7 +133,13 @@ pub fn plugin(app: &mut App) {
     app.add_plugins(AudioPlugin)
         .add_audio_channel::<Music>()
         .init_resource::<Jingles>()
+        .insert_resource(Beat {
+            track: std::fs::read(crate::cli::asset_root().join("audio/music_title.beat"))
+                .unwrap_or_default(),
+            ..default()
+        })
         .add_systems(Startup, load)
+        .add_systems(Update, follow_beat.after(music))
         .add_systems(
             Update,
             (volume, jingles, effects, rites, movement, music)
@@ -321,6 +337,19 @@ fn movement(
     }
 }
 
+/// Without sound the beat goes on by itself.
+fn follow_beat(mut beat: ResMut<Beat>, time: Res<Time<Real>>) {
+    let position = beat.position.take().unwrap_or(time.elapsed_secs_f64()) * 30.0;
+    let count = beat.track.len();
+    if count == 0 {
+        return;
+    }
+    let value = |index: usize| f32::from(beat.track[index % count]) / 255.0;
+    let index = position as usize;
+    let level = value(index).lerp(value(index + 1), position.fract() as f32);
+    beat.level = level;
+}
+
 /// The theme of the arena during the fight, a procession once the match is decided, a fanfare for a
 /// player who won, and a ballad for the endings.
 fn music(
@@ -334,6 +363,7 @@ fn music(
     looks: Res<Looks>,
     mut playing: Local<Option<(String, Handle<AudioInstance>)>>,
     mut cheered: Local<bool>,
+    mut beat: ResMut<Beat>,
     mut last: Local<Option<f32>>,
 ) {
     if !ready.0 {
@@ -373,6 +403,11 @@ fn music(
         let instance = start.handle();
         drop(start);
         *playing = Some((track.to_string(), instance));
+    }
+    if let Some((name, instance)) = playing.as_ref()
+        && name == "music_title"
+    {
+        beat.position = channel.state(instance).position();
     }
     let hush = if pause.0 && flow.screen != Screen::Card {
         -12.0

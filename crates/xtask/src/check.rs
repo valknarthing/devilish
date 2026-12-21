@@ -222,10 +222,15 @@ pub fn run() -> Result<(), String> {
     }
     arenas(&common.unwrap_or_default(), &mut problems)?;
     music(&mut problems);
-    for picture in ["ui/logo.png", "ui/logo_shadow.png"] {
-        if !assets.join(picture).exists() {
-            problems.push(format!("no {picture}, run tools/build_logo.sh"));
+    for layer in ["thorns", "word", "glow"] {
+        if !assets.join(format!("ui/logo_{layer}.png")).exists() {
+            problems.push(format!(
+                "no layer {layer} of the logo, run tools/build_logo.sh"
+            ));
         }
+    }
+    if !assets.join("audio/music_title.beat").exists() {
+        problems.push("no beat for the logo, run tools/audio/music.py".into());
     }
     if problems.is_empty() {
         println!("all assets fit together");

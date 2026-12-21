@@ -16,6 +16,7 @@ music:
       loop: true
       seed: 21
       pick: music_title-6ea22a6a6c.wav
+      beat: true
     music_firmament:
       prompt: "epic symphonic metal, soaring strings and brass over heavy guitars, fallen angel, triumphant and tragic, 150 bpm, C minor"
       seconds: 120

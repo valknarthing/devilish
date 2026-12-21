@@ -2,14 +2,15 @@
 
 ## Unreleased
 
-- New logo: the horned D as first letter, rendered in forged steel and gold
+- New logo: the script in frosted steel, grown over with thorns. It freezes and bursts out on the title
+  screen, then moves to the beat of the title theme
 - Vibrant fighters: signature colours on armour and cloth, coloured outline lights, a front light
 - Upstyled effects: star flares, shock rings, light streaks, embers and smoke on every hit; cold
   sparks on blocks; ember trails and white-hot edges on weapons; a burst for Infernal Wrath
 - Tools for generated music (MusicGen) and sound effects (Stable Audio Open) in `tools/audio/`
 - New sound effects for hits, swings, blocks, throws, falls, every magic and the Damnations,
   generated with Stable Audio Open and chosen by ear; each sound varies in pitch and loudness
-- A new program icon: the forged sigil
+- A new program icon: the thorn logo, and a thorned D for small sizes
 - A metal soundtrack, generated with MusicGen and chosen by ear: a theme for the menus and each of
   the eight arenas, and for the judgment
 - A fanfare when a player wins and a ballad for the Arcade endings

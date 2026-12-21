@@ -1,30 +1,36 @@
-"""Renders the logo: the horned D as the first letter of "Devilish", forged in iron and gold.
+"""Renders the layers of the logo: "Devilish" in frosted steel, grown over with thorns.
 
-    blender -b -P tools/blender/logo.py -- OUT.png [WIDTH] [sigil]
+    blender -b -P tools/blender/logo.py -- OUT.png WIDTH LAYER [square]
 
-The shapes are the sigil of tools/build_ui.py and the font New Rocker. The word is extruded and
-bevelled; faces pointing at the camera are blackened iron, edges and the sigil are worn gold,
-and crevices glow like embers.
+LAYER is `thorns`, `word` or `emblem`, the D alone for small icons. The field is 1000 units wide with
+0,0 in the middle and y pointing down; 720 units high for the screen, or as high as wide with
+`square`. All layers of one field fit on top of each other. The word is set in New Rocker.
 """
 import math
+import random
 import re
 import sys
 from pathlib import Path
 
 import bpy
 from mathutils import Vector
+from mathutils.kdtree import KDTree
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 args = sys.argv[sys.argv.index("--") + 1:]
-OUT = Path(args[0]).resolve()
-WIDTH = int(args[1]) if len(args) > 1 else 2400
-
-# The sigil of tools/build_ui.py, y pointing down, the letter 84 units high.
-LETTER = ("M-26,-34 L10,-34 C42,-34 48,-12 48,6 C48,34 30,50 0,50 L-26,50 L-18,42 L-18,-26 Z"
-          "M-2,-22 L-2,38 C20,38 30,24 30,6 C30,-12 22,-22 6,-22 Z")
-HORNS = ("M-20,-32 C-44,-36 -50,-58 -38,-78 C-38,-58 -30,-48 -8,-44 Z"
-         "M18,-33 C44,-34 58,-56 46,-80 C46,-60 34,-50 8,-45 Z")
-SPIKE = "M-18,50 L-30,74 L-8,50 Z M-40,4 L-18,-4 L-18,12 Z"
+OUT, WIDTH, LAYER = Path(args[0]).resolve(), int(args[1]), args[2]
+SQUARE = "square" in args or LAYER == "emblem"
+# Thorns are shorter on the wide field.
+TALL = 1.0 if SQUARE else 0.72
+U = 1 / 300                                                # field units to Blender units
+FONT = str(ROOT / "assets/fonts/NewRocker-Regular.ttf")
+ICE = (0.25, 0.6, 1.0)
+FROST = [(0, (.12, .2, .28)), (.2, (.5, .65, .75)), (.4, (.9, .97, 1)), (.47, (.12, .18, .25)),
+         (.7, (.5, .62, .72)), (1, (.95, 1, 1))]
+STEEL = [(0, (.2, .2, .22)), (.2, (.7, .7, .73)), (.4, (1, 1, 1)), (.47, (.16, .16, .18)), (.7, (.6, .6, .63)),
+         (1, (1, 1, 1))]
+METALS = dict(frost=(FROST, .2), steel=(STEEL, .16))
 
 
 def reset():
@@ -86,76 +92,6 @@ def shape(obj, depth, bevel):
     obj.data.resolution_u = 24
 
 
-def materials(height):
-    def node_material(name, build):
-        m = bpy.data.materials.new(name)
-        m.use_nodes = True
-        nt = m.node_tree
-        nt.nodes.clear()
-        out = nt.nodes.new("ShaderNodeOutputMaterial")
-        nt.links.new(build(nt), out.inputs[0])
-        return m
-
-    def metal(nt, bands, rough, scratch):
-        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-        # Polished metal seen from the front: bright and dark bands across the height.
-        where = nt.nodes.new("ShaderNodeTexCoord")
-        split = nt.nodes.new("ShaderNodeSeparateXYZ")
-        scale = nt.nodes.new("ShaderNodeMath")
-        scale.operation = "DIVIDE"
-        scale.inputs[1].default_value = height
-        nt.links.new(where.outputs["Object"], split.inputs[0])
-        nt.links.new(split.outputs["Y"], scale.inputs[0])
-        ramp = nt.nodes.new("ShaderNodeValToRGB")
-        elements = ramp.color_ramp.elements
-        for _ in range(len(bands) - 2):
-            elements.new(0.5)
-        for element, (position, color) in zip(elements, bands):
-            element.position, element.color = position, (*color, 1)
-        nt.links.new(scale.outputs[0], ramp.inputs[0])
-        nt.links.new(ramp.outputs[0], bsdf.inputs["Base Color"])
-        bsdf.inputs["Metallic"].default_value = 1.0
-        # Fine scratches: stretched noise that roughens and darkens the surface.
-        tex = nt.nodes.new("ShaderNodeTexNoise")
-        tex.inputs["Scale"].default_value = 60.0
-        tex.inputs["Detail"].default_value = 12.0
-        mapping = nt.nodes.new("ShaderNodeMapping")
-        mapping.inputs["Scale"].default_value = (1.0, 18.0, 1.0)
-        mapping.inputs["Rotation"].default_value = (0, 0, 0.5)
-        coords = nt.nodes.new("ShaderNodeTexCoord")
-        nt.links.new(coords.outputs["Object"], mapping.inputs[0])
-        nt.links.new(mapping.outputs[0], tex.inputs["Vector"])
-        ramp = nt.nodes.new("ShaderNodeMapRange")
-        ramp.inputs["From Min"].default_value = 0.45
-        ramp.inputs["From Max"].default_value = 0.75
-        ramp.inputs["To Min"].default_value = rough
-        ramp.inputs["To Max"].default_value = rough + scratch
-        nt.links.new(tex.outputs["Fac"], ramp.inputs["Value"])
-        nt.links.new(ramp.outputs[0], bsdf.inputs["Roughness"])
-        # Embers in the crevices.
-        ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
-        ao.inside = False
-        ao.inputs["Distance"].default_value = 0.08
-        glow = nt.nodes.new("ShaderNodeMapRange")
-        glow.inputs["From Min"].default_value = 0.75
-        glow.inputs["From Max"].default_value = 0.35
-        glow.inputs["To Min"].default_value = 0.0
-        glow.inputs["To Max"].default_value = 2.2
-        nt.links.new(ao.outputs["AO"], glow.inputs["Value"])
-        bsdf.inputs["Emission Color"].default_value = (1.0, 0.18, 0.04, 1)
-        nt.links.new(glow.outputs[0], bsdf.inputs["Emission Strength"])
-        return bsdf.outputs[0]
-
-    gold_bands = [(0.0, (0.25, 0.1, 0.02)), (0.12, (0.85, 0.55, 0.18)), (0.3, (1.0, 0.82, 0.45)),
-                  (0.42, (0.35, 0.16, 0.03)), (0.55, (0.7, 0.42, 0.1)), (0.8, (1.0, 0.85, 0.5)),
-                  (1.0, (0.45, 0.22, 0.05))]
-    iron_bands = [(0.0, (0.06, 0.05, 0.05)), (0.18, (0.32, 0.3, 0.31)), (0.34, (0.55, 0.52, 0.52)),
-                  (0.42, (0.08, 0.065, 0.065)), (0.62, (0.22, 0.2, 0.2)), (1.0, (0.05, 0.04, 0.04))]
-    iron = node_material("iron", lambda nt: metal(nt, iron_bands, 0.35, 0.25))
-    gold = node_material("gold", lambda nt: metal(nt, gold_bands, 0.25, 0.3))
-    return iron, gold
-
-
 def to_mesh(obj):
     bpy.context.view_layer.objects.active = obj
     for other in bpy.context.selected_objects:
@@ -173,124 +109,282 @@ def paint(obj, front, edge):
         poly.material_index = 0 if poly.normal.z > 0.995 else 1
 
 
+def mirror(d):
+    """the same path on the other side"""
+    out, x = [], True
+    for t in re.findall(r"[MLCZ]|-?\d+(?:\.\d+)?", d):
+        if t in "MLCZ":
+            out.append(t)
+            x = True
+        else:
+            out.append(f"{-float(t):.2f}" if x else t)
+            x = not x
+    return " ".join(out)
+
+
+def both(d):
+    return [d, mirror(d)]
+
+
+def thorn(x, y, tx, ty, w, bend=0.0):
+    """a curved spike from x,y to the point tx,ty"""
+    dx, dy = tx - x, ty - y
+    n = math.hypot(dx, dy)
+    nx, ny = -dy / n, dx / n
+    mx, my = x + dx * .5 + nx * bend, y + dy * .5 + ny * bend
+    return (f"M{x + nx * w:.1f},{y + ny * w:.1f} C{mx + nx * w * .7:.1f},{my + ny * w * .7:.1f} "
+            f"{mx + nx * w * .3:.1f},{my + ny * w * .3:.1f} {tx:.1f},{ty:.1f} "
+            f"C{mx - nx * w * .3:.1f},{my - ny * w * .3:.1f} {mx - nx * w * .7:.1f},{my - ny * w * .7:.1f} "
+            f"{x - nx * w:.1f},{y - ny * w:.1f} Z")
+
+
+def metal(name, lo, hi, glow):
+    """bands from lo to hi (Blender y), scratches, and a glow in the crevices"""
+    bands, rough = METALS[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    new, link = nt.nodes.new, nt.links.new
+    out, bsdf = new("ShaderNodeOutputMaterial"), new("ShaderNodeBsdfPrincipled")
+    link(bsdf.outputs[0], out.inputs[0])
+    geo, split, span = new("ShaderNodeNewGeometry"), new("ShaderNodeSeparateXYZ"), new("ShaderNodeMapRange")
+    link(geo.outputs["Position"], split.inputs[0])
+    link(split.outputs["Y"], span.inputs["Value"])
+    span.inputs["From Min"].default_value, span.inputs["From Max"].default_value = lo, hi
+    ramp = new("ShaderNodeValToRGB")
+    while len(ramp.color_ramp.elements) < len(bands):
+        ramp.color_ramp.elements.new(.5)
+    for e, (p, c) in zip(ramp.color_ramp.elements, bands):
+        e.position, e.color = p, (*c, 1)
+    link(span.outputs[0], ramp.inputs[0])
+    link(ramp.outputs[0], bsdf.inputs["Base Color"])
+    bsdf.inputs["Metallic"].default_value = 1.0
+    tex, mp, sc = new("ShaderNodeTexNoise"), new("ShaderNodeMapRange"), new("ShaderNodeMapping")
+    sc.inputs["Scale"].default_value = (1, 14, 1)
+    sc.inputs["Rotation"].default_value = (0, 0, .5)
+    link(geo.outputs["Position"], sc.inputs[0])
+    link(sc.outputs[0], tex.inputs["Vector"])
+    tex.inputs["Scale"].default_value, tex.inputs["Detail"].default_value = 22, 10
+    mp.inputs["From Min"].default_value, mp.inputs["From Max"].default_value = .42, .72
+    mp.inputs["To Min"].default_value, mp.inputs["To Max"].default_value = rough, rough + .28
+    link(tex.outputs["Fac"], mp.inputs["Value"])
+    link(mp.outputs[0], bsdf.inputs["Roughness"])
+    # Hammered dents.
+    dent, bump = new("ShaderNodeTexVoronoi"), new("ShaderNodeBump")
+    dent.feature = "SMOOTH_F1"
+    dent.inputs["Scale"].default_value = 9 if name != "steel" else 4
+    bump.inputs["Strength"].default_value = .22 if name != "steel" else .08
+    link(geo.outputs["Position"], dent.inputs["Vector"])
+    link(dent.outputs["Distance"], bump.inputs["Height"])
+    link(bump.outputs[0], bsdf.inputs["Normal"])
+    ao, g = new("ShaderNodeAmbientOcclusion"), new("ShaderNodeMapRange")
+    ao.inputs["Distance"].default_value = .1
+    g.inputs["From Min"].default_value, g.inputs["From Max"].default_value = .75, .35
+    g.inputs["To Max"].default_value = 1.6
+    link(ao.outputs["AO"], g.inputs["Value"])
+    bsdf.inputs["Emission Color"].default_value = (*glow, 1)
+    link(g.outputs[0], bsdf.inputs["Emission Strength"])
+    return m
+
+
+def letters(body, width, x, y, tall=1.0, slant=0.0, arch=0.0, stretch=None):
+    """one mesh per letter: baseline at y, centred on x; `stretch(t)` scales the height across the word"""
+    made, pen = [], 0.0
+    for ch in body:
+        t = bpy.data.curves.new(ch, "FONT")
+        t.body, t.font, t.size = ch, bpy.data.fonts.load(FONT, check_existing=True), 1.0
+        o = bpy.data.objects.new(ch, t)
+        bpy.context.collection.objects.link(o)
+        bpy.context.view_layer.update()
+        lo, hi = min(v[0] for v in o.bound_box), max(v[0] for v in o.bound_box)
+        o["at"] = pen - lo
+        pen += hi - lo + .035
+        made.append(o)
+    k = width * U / (pen - .035)
+    objs = []
+    for o in made:
+        t = o.data
+        t.extrude, t.bevel_depth, t.bevel_resolution, t.resolution_u = 16 * U / k, 5 * U / k, 3, 16
+        at = o["at"]
+        o = to_mesh(o)
+        for v in o.data.vertices:
+            px, py = (v.co.x + at) * k, v.co.y * k * tall
+            f = px / (width * U)
+            if stretch:
+                py *= stretch(f)
+            py += arch * U * (1 - (2 * f - 1) ** 2)
+            v.co.x = px - width * U / 2 + x * U + py * slant
+            v.co.y = py - y * U
+            v.co.z *= k
+        o.data.update()
+        objs.append(o)
+    return objs
+
+
+def shapes(paths, depth=14, bevel=5, z=0.0):
+    objs = []
+    for d in paths:
+        o = curve("s", d, U, (0, 0))
+        shape(o, depth * U, bevel * U)
+        o = to_mesh(o)
+        o.location.z = z * U
+        objs.append(o)
+    return objs
+
+
+def round_(paths, high, wide, z=0.0, cell=3.0):
+    """a shape with a swollen top: `high` units, reached `wide` units from the edge"""
+    objs = shapes(paths, 10, 3, z)
+    for d in paths:
+        loops = []
+        for path in subpaths(d):
+            loop, n = [], len(path)
+            for i, (a, _, out) in enumerate(path):
+                b, into, _ = path[(i + 1) % n]
+                c1, c2 = out or a, into or b
+                steps = 24 if out or into else max(2, int(math.dist(a, b) / 4))
+                for t in (j / steps for j in range(steps)):
+                    u = 1 - t
+                    loop.append([u ** 3 * a[q] + 3 * u * u * t * c1[q] + 3 * u * t * t * c2[q] + t ** 3 * b[q] for q in (0, 1)])
+            loops.append(np.array(loop))
+        edge = np.concatenate(loops)
+        tree = KDTree(len(edge))
+        for i, q in enumerate(edge):
+            tree.insert((*q, 0), i)
+        tree.balance()
+        x0, y0 = edge.min(0)
+        nx, ny = ((edge.max(0) - (x0, y0)) / cell).astype(int) + 2
+        gx, gy = np.meshgrid(x0 + np.arange(nx) * cell, y0 + np.arange(ny) * cell)
+        inside = np.zeros(gx.shape, bool)
+        for loop in loops:
+            for a, b in zip(loop, np.roll(loop, -1, 0)):
+                if a[1] != b[1]:
+                    inside ^= ((a[1] > gy) != (b[1] > gy)) & (gx < (b[0] - a[0]) * (gy - a[1]) / (b[1] - a[1]) + a[0])
+        verts, index = [], -np.ones(gx.shape, int)
+        for j, i in zip(*np.nonzero(inside)):
+            index[j, i] = len(verts)
+            q = min(1, tree.find((gx[j, i], gy[j, i], 0))[2] / wide)
+            verts.append((gx[j, i] * U, -gy[j, i] * U, (12.5 + z + high * math.sqrt(1 - (1 - q) ** 2)) * U))
+        a, b, c, e = index[:-1, :-1], index[1:, :-1], index[1:, 1:], index[:-1, 1:]
+        ok = (a >= 0) & (b >= 0) & (c >= 0) & (e >= 0)
+        mesh = bpy.data.meshes.new("round")
+        mesh.from_pydata(verts, [], np.stack([a[ok], b[ok], c[ok], e[ok]], 1).tolist())
+        o = bpy.data.objects.new("round", mesh)
+        bpy.context.collection.objects.link(o)
+        smooth = o.modifiers.new("smooth", "SMOOTH")
+        smooth.iterations, smooth.factor = 6, .5
+        mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+        o["round"] = True
+        objs.append(o)
+    return objs
+
+
+def root(rng, x, y, tx, ty, w, bend, forks):
+    """a thorn with smaller thorns on its sides"""
+    out = [thorn(x, y, tx, ty, w, bend)]
+    n = math.hypot(tx - x, ty - y)
+    nx, ny = -(ty - y) / n, (tx - x) / n
+    for i in range(forks):
+        t = .3 + .5 * (i + rng.random() * .5) / max(1, forks)
+        sway = 3 * t * (1 - t) * bend * .98
+        px, py = x + (tx - x) * t + nx * sway, y + (ty - y) * t + ny * sway
+        way = 1 if (i % 2) else -1
+        reach = n * rng.uniform(.2, .32)
+        qx, qy = px + nx * way * reach * .75 + (tx - x) / n * reach * .8, py + ny * way * reach * .75 + (ty - y) / n * reach * .8
+        if abs(qx) < 488 and abs(qy) < 484 * TALL:
+            out.append(thorn(px, py, qx, qy, w * (1 - t) * .85 + 2, -way * reach * .22))
+    return out
+
+
+def spiky(paths, z=0):
+    """ridged thorns, each a little higher than the one before"""
+    return [o for i, d in enumerate(paths) for o in round_([d], 15, 13, z + i * .35, 2.5)]
+
+
+def thorns():
+    """the same on both sides, grown like roots"""
+    up, down = [], []
+    rng = random.Random(6)
+    for x, tx, ty, w, b, f in ((400, 436, -462, 34, 62, 3), (356, 300, -366, 22, -46, 2), (286, 372, -258, 16, 30, 1), (222, 196, -300, 19, -34, 2),
+                               (150, 206, -214, 13, 18, 1), (96, 74, -286, 16, -22, 1), (34, 60, -190, 10, 8, 0)):
+        for d in root(rng, x, -30, tx, ty * TALL, w, b * TALL, f):
+            up += both(d)
+    for x, tx, ty, w, b, f in ((404, 432, 380, 32, -58, 3), (352, 300, 300, 20, 40, 2), (280, 330, 214, 14, -20, 1), (208, 168, 392, 22, 44, 3),
+                               (132, 170, 236, 13, -16, 1), (76, 48, 330, 17, 22, 1)):
+        for d in root(rng, x, 40, tx, ty * TALL, w, b * TALL, f):
+            down += both(d)
+    down.append(thorn(0, 40, 0, 488 * TALL, 30))
+    down += both(thorn(6, 300 * TALL, 62, 360 * TALL, 9, -10)) + both(thorn(8, 200 * TALL, 78, 250 * TALL, 10, -12))
+    up.append(thorn(0, -30, 0, -384 * TALL, 20))
+    up += both(thorn(4, -220 * TALL, 46, -284 * TALL, 7, 8))
+    up += both(thorn(420, -20, 494, -120, 16, 20))
+    down += both(thorn(420, 40, 494, 150, 15, -20))
+    return up + down
+
+
+def crown():
+    """thorns of the emblem"""
+    rng = random.Random(9)
+    grown = [d for x, tx, ty, w, b in ((-150, -250, -440, 34, -60), (-60, -84, -470, 26, -16), (40, 90, -470, 24, 16), (150, 270, -400, 30, 60))
+             for d in root(rng, x, -180, tx, ty, w, b, 2)]
+    grown += [d for x, tx, ty, w, b in ((-150, -240, 440, 32, 60), (-50, -60, 480, 30, 10), (60, 110, 450, 24, -16), (160, 290, 370, 28, -60))
+              for d in root(rng, x, 200, tx, ty, w, b, 2)]
+    return grown
+
+
+def drawing():
+    """groups of front metal, edge metal and objects"""
+    if LAYER == "thorns":
+        return [("frost", "frost", spiky(thorns()))]
+    if LAYER == "word":
+        # Tall at both ends, low in the middle.
+        side = lambda f: .82 + .5 * abs(2 * f - 1) ** 1.6
+        return [("frost", "steel", letters("Devilish", 930, 0, 112 if SQUARE else 104, 1.2, stretch=side))]
+    return [("frost", "frost", spiky(crown(), -45)), ("frost", "steel", letters("D", 430, 0, 290, 1.2))]
+
+
 def main():
     reset()
     scene = bpy.context.scene
-
-    # The word without its first letter, baseline at y = 0.
-    text = bpy.data.curves.new("word", "FONT")
-    text.body = "evilish"
-    text.font = bpy.data.fonts.load(str(ROOT / "assets/fonts/NewRocker-Regular.ttf"))
-    text.size = 1.0
-    text.space_character = 1.02
-    word = bpy.data.objects.new("word", text)
-    bpy.context.collection.objects.link(word)
-    bpy.context.view_layer.update()
-    # Cap height of New Rocker, measured from the lowercase "l".
-    probe = bpy.data.curves.new("probe", "FONT")
-    probe.body = "l"
-    probe.font = text.font
-    probe_obj = bpy.data.objects.new("probe", probe)
-    bpy.context.collection.objects.link(probe_obj)
-    bpy.context.view_layer.update()
-    cap = max(v[1] for v in probe_obj.bound_box)
-    bpy.data.objects.remove(probe_obj)
-
-    # The bands of the metals follow the height of what is shown.
-    iron, gold = materials(cap * (2.7 if "sigil" in args else 1.55))
-
-    # The sigil as the D: its letter as tall as the "l", standing on the baseline.
-    k = cap * 1.12 / 84
-    base = (0.0, 50 * k)
-    d_parts = [curve("D", LETTER, k, base), curve("horns", HORNS, k, base), curve("spike", SPIKE, k, base)]
-    d_right = 48 * k
-    word.location.x = d_right - 0.02 * cap
-
-    sigil = "sigil" in args
-    # A blade under the word, growing out of the spike of the D.
-    end = word.location.x + max(v[0] for v in word.bound_box) * 1.0
-    blade = (f"M-12,62 C10,66 {end / k * 0.45:.1f},58 {end / k:.1f},56 "
-             f"C{end / k * 0.5:.1f},64 6,72 -16,70 Z")
-    if sigil:
-        # Only the D, for the icon.
-        bpy.data.objects.remove(word)
-    else:
-        d_parts.append(curve("blade", blade, k, base))
-
-    for obj in d_parts:
-        shape(obj, 0.06 * cap, 0.018 * cap)
-    text.extrude = 0.05 * cap
-    text.bevel_depth = 0.022 * cap
-    text.bevel_resolution = 4
-    text.resolution_u = 24
-
-    if sigil:
-        # Steel letter with gold edges and gold horns: readable when small.
-        meshes = [to_mesh(obj) for obj in d_parts]
-        paint(meshes[0], iron, gold)
-        for obj in meshes[1:]:
-            paint(obj, gold, gold)
-    else:
-        meshes = [to_mesh(obj) for obj in [word] + d_parts]
-        paint(meshes[0], iron, gold)
-        for obj in meshes[1:]:
-            paint(obj, gold, gold)
-
-    # Frame everything.
-    corners = [obj.matrix_world @ Vector(c) for obj in meshes for c in obj.bound_box]
-    lo = Vector((min(c.x for c in corners), min(c.y for c in corners), 0))
-    hi = Vector((max(c.x for c in corners), max(c.y for c in corners), 0))
-    if sigil:
-        # A square around the D.
-        side = max(hi.x - lo.x, hi.y - lo.y)
-        middle = (lo + hi) / 2
-        lo, hi = middle - Vector((side / 2, side / 2, 0)), middle + Vector((side / 2, side / 2, 0))
-    size = hi - lo
-    margin = 0.06 * size.x
-    cam_data = bpy.data.cameras.new("camera")
-    cam_data.type = "ORTHO"
-    cam_data.ortho_scale = size.x + 2 * margin
-    cam = bpy.data.objects.new("camera", cam_data)
-    cam.location = ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 10)
+    for front, edge, objs in drawing():
+        ys = [(o.matrix_world @ v.co).y for o in objs for v in o.data.vertices]
+        a, b = metal(front, min(ys), max(ys), ICE), metal(edge, min(ys), max(ys), ICE)
+        for o in objs:
+            paint(o, a, b)
+            if o.get("round"):
+                o.data.polygons.foreach_set("material_index", [0] * len(o.data.polygons))
+    data = bpy.data.cameras.new("camera")
+    data.type, data.ortho_scale = "ORTHO", 1000 * U
+    cam = bpy.data.objects.new("camera", data)
+    cam.location = (0, 0, 10)
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
-    scene.render.resolution_x = WIDTH
-    scene.render.resolution_y = int(WIDTH * (size.y + 2 * margin) / (size.x + 2 * margin))
 
-    def light(name, kind, energy, place, color, size_=1.0):
-        data = bpy.data.lights.new(name, kind)
-        data.energy = energy
-        data.color = color
-        if kind == "AREA":
-            data.size = size_
-        obj = bpy.data.objects.new(name, data)
-        obj.location = place
-        direction = Vector(cam.location) - Vector(place)
-        obj.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
-        bpy.context.collection.objects.link(obj)
+    def light(energy, place, color, size):
+        lamp = bpy.data.lights.new("l", "AREA")
+        lamp.energy, lamp.color, lamp.size = energy, color, size
+        o = bpy.data.objects.new("l", lamp)
+        o.location = place
+        o.rotation_euler = Vector(place).to_track_quat("Z", "Y").to_euler()
+        bpy.context.collection.objects.link(o)
 
-    cx, cy = cam.location.x, cam.location.y
-    w = size.x
-    light("key", "AREA", 700 * w, (cx - 0.6 * w, cy + 0.8 * w, 1.2 * w), (1.0, 0.93, 0.82), 0.6 * w)
-    light("ember", "AREA", 300 * w, (cx + 0.5 * w, cy - 0.6 * w, 0.5 * w), (1.0, 0.35, 0.12), 0.5 * w)
-    light("rim", "AREA", 400 * w, (cx, cy + 0.2 * w, -0.4 * w), (0.9, 0.6, 0.4), w)
-
-    world = bpy.data.worlds.new("world")
+    light(1100, (-2.2, 3, 4), (1, .95, .88), 2.2)
+    light(500, (2.4, -2.6, 2.2), ICE, 1.8)
+    light(260, (2.6, 2.4, 3), (.7, .8, 1), 1.2)
+    world = bpy.data.worlds.new("w")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.03, 0.015, 0.01, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.5
+    world.node_tree.nodes["Background"].inputs[0].default_value = (.05, .045, .05, 1)
     scene.world = world
-
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 96
-    scene.cycles.use_denoising = True
-    scene.render.film_transparent = True
+    r = scene.render
+    r.resolution_x, r.resolution_y = WIDTH, WIDTH if SQUARE else WIDTH * 72 // 100
+    r.engine = "CYCLES"
+    scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "CPU", 64, True
+    r.film_transparent = True
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Punchy"
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGBA"
-    scene.render.filepath = str(OUT)
+    r.image_settings.file_format, r.image_settings.color_mode = "PNG", "RGBA"
+    r.filepath = str(OUT)
     bpy.ops.render.render(write_still=True)
 
 

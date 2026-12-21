@@ -20,6 +20,7 @@ mod game;
 mod hud;
 mod input;
 mod loading;
+mod logo;
 mod model;
 mod pages;
 mod quit;
@@ -126,7 +127,7 @@ fn main() -> AppExit {
             model::plugin,
             finisher::plugin,
             fx::plugin,
-            loading::plugin,
+            (loading::plugin, logo::plugin),
             audio::plugin,
             hud::plugin,
             debug::plugin,

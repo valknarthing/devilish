@@ -17,6 +17,7 @@ use crate::bridge::{AssetFolder, Match};
 use crate::controls::{ACTIONS, key_name};
 use crate::flow::{COLUMNS, Flow, MENU, Mode, PauseItem, Screen, tables};
 use crate::hud::Fonts;
+use crate::logo::{Emblem, SHAPE};
 use crate::save::{LOUDEST, Quality, Save};
 use crate::stage::palette::{BONE, EMBER, GOLD, IRON};
 use crate::training::{Tape, Training};
@@ -81,7 +82,7 @@ pub fn plugin(app: &mut App) {
     let cast = Cast::load(&folder).unwrap_or_else(|message| panic!("{message}"));
     app.insert_resource(cast).add_systems(
         Update,
-        (draw, pulse, slide, training_board)
+        (draw, crate::logo::dress, pulse, slide, training_board)
             .chain()
             .after(crate::game::Drive),
     );
@@ -352,6 +353,11 @@ fn draw(
         });
 }
 
+/// The moving logo.
+fn emblem(page: Parent, left: f32, top: f32, width: f32) {
+    page.spawn((Emblem, at(left, top, width, width / SHAPE)));
+}
+
 fn title(pen: &Pen, page: Parent) {
     let version = concat!("Version ", env!("CARGO_PKG_VERSION"));
     let faint = BONE.with_alpha(0.45);
@@ -364,17 +370,9 @@ fn title(pen: &Pen, page: Parent) {
         faint,
         false,
     );
-    let logo = (385.0, 120.0, 1150.0, 528.0);
-    page.spawn((
-        at(logo.0, logo.1, logo.2, logo.3),
-        pen.picture("logo_shadow", false),
-    ));
-    page.spawn((
-        at(logo.0, logo.1, logo.2, logo.3),
-        pen.picture("logo", false),
-    ));
+    emblem(page, 420.0, 0.0, 1080.0);
     let motto = "Seven keys. Seven fools. One door.";
-    pen.line(page, (0.0, 730.0, 1920.0), 0, motto, 44.0, GOLD, false);
+    pen.line(page, (0.0, 786.0, 1920.0), 0, motto, 44.0, GOLD, false);
     let mut node = at(0.0, 880.0, 1920.0, 80.0);
     node.justify_content = JustifyContent::Center;
     page.spawn(node)
@@ -389,15 +387,7 @@ fn demo(pen: &Pen, page: Parent) {
 }
 
 fn menu(pen: &Pen, page: Parent, flow: &Flow) {
-    let logo = (95.0, 330.0, 580.0, 266.0);
-    page.spawn((
-        at(logo.0, logo.1, logo.2, logo.3),
-        pen.picture("logo_shadow", false),
-    ));
-    page.spawn((
-        at(logo.0, logo.1, logo.2, logo.3),
-        pen.picture("logo", false),
-    ));
+    emblem(page, 40.0, 285.0, 650.0);
     pen.frame(page, (720.0, 110.0, 760.0, 800.0));
     let lines = MENU.map(|(name, _)| (name.to_string(), String::new()));
     pen.list(page, (790.0, 150.0, 620.0), &lines, flow.cursor, 62.0);
