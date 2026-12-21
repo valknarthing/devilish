@@ -15,66 +15,79 @@ music:
       seconds: 100
       loop: true
       seed: 21
+      pick: music_title-6ea22a6a6c.wav
     music_firmament:
       prompt: "epic symphonic metal, soaring strings and brass over heavy guitars, fallen angel, triumphant and tragic, 150 bpm, C minor"
       seconds: 120
       loop: true
       seed: 31
+      pick: music_firmament-1abed045b7.wav
     music_helheim:
       prompt: "cold black metal, tremolo picked guitars, blast beats, icy atmospheric synth pads, 170 bpm, E minor"
       seconds: 120
       loop: true
-      # Take 4 of the first audition (large, seed 111), chosen by ear; this is its full length.
-      seed: 111
+      # Take 3 of the audition (large, seed 11), chosen by ear: a short one, 34 s. The settings
+      # here make its long version, music_helheim-460a5375fb.wav.
+      seed: 11
+      pick: music_helheim-3b6c0beb87.wav
     music_cathedral:
       prompt: "gothic metal, thundering pipe organ, blast beats, vampire cathedral, dramatic, 160 bpm, A minor"
       seconds: 120
       loop: true
       seed: 41
+      pick: music_cathedral-5bb8f137fc.wav
     music_throne:
       prompt: "regal heavy metal, galloping rhythm, war drums and royal brass fanfares, proud and cruel, 140 bpm, G minor"
       seconds: 120
       loop: true
       seed: 51
+      pick: music_throne-21acf431e2.wav
     music_masquerade:
       prompt: "dark waltz metal in 3/4 time, harpsichord and violins over heavy guitars, decadent and sinister, 160 bpm, F minor"
       seconds: 120
       loop: true
       seed: 61
+      pick: music_masquerade-5adbd16a37.wav
     music_aerie:
       prompt: "fast thrash metal, storm and thunder atmosphere, frantic riffs, wild and airborne, 190 bpm, E minor"
       seconds: 120
       loop: true
       seed: 71
+      pick: music_aerie-e8a6f02d0d.wav
     music_ossuary:
       prompt: "industrial metal, ticking clock rhythm, mechanical percussion, cold bells, grim and relentless, 120 bpm, B minor"
       seconds: 120
       loop: true
       seed: 81
+      pick: music_ossuary-97c8bdaa35.wav
     music_ninth:
       prompt: "extreme symphonic death metal, infernal choir, blast beats, apocalyptic brass, the final battle against the devil, 200 bpm, D minor"
       seconds: 120
       loop: true
       seed: 91
+      pick: music_ninth-645a41536c.wav
     music_judgment:
       prompt: "slow ritual drone, low war drums, heavy distorted guitar swells, sinister and solemn, 60 bpm"
       seconds: 80
       loop: true
       seed: 101
+      pick: music_judgment-f58dceb093.wav
     music_victory:
       prompt: "short triumphant heavy metal outro, big power chords, choir, final crash"
       seconds: 14
       seed: 111
+      pick: music_victory-16f404cc7a.wav
     music_ending:
       prompt: "melancholic metal ballad, clean guitar and strings building to heavy guitars, bittersweet, 80 bpm"
       seconds: 60
       seed: 121
+      pick: music_ending-d864eec838.wav
   # Short stingers of the announcer and the rounds.
   stingers:
-    round: {prompt: "a single huge church bell strike with timpani and choir, ominous", seconds: 4, seed: 131}
-    fight: {prompt: "a massive taiko and timpani hit with a heavy distorted guitar chord, short", seconds: 3, seed: 141}
-    victory: {prompt: "a short triumphant brass and choir fanfare with heavy drums", seconds: 5, seed: 151}
-    damnation: {prompt: "a dreadful low brass blast, deep bell toll and dark choir, terrifying", seconds: 6, seed: 161}
+    round: {prompt: "a single huge church bell strike with timpani and choir, ominous", seconds: 4, seed: 131, pick: round-dc257076df.wav}
+    fight: {prompt: "a massive taiko and timpani hit with a heavy distorted guitar chord, short", seconds: 3, seed: 141, pick: fight-30e972b69a.wav}
+    victory: {prompt: "a short triumphant brass and choir fanfare with heavy drums", seconds: 5, seed: 151, pick: victory-66e5226fa9.wav}
+    damnation: {prompt: "a dreadful low brass blast, deep bell toll and dark choir, terrifying", seconds: 6, seed: 161, pick: damnation-218054320d.wav}
 
 sfx:
   model: stabilityai/stable-audio-open-1.0

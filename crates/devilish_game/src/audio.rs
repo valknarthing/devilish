@@ -1,7 +1,7 @@
 //! Sounds and music. Everything is triggered by simulation events or by the frame of a move.
 //!
-//! Sounds are files in `assets/audio`, made by `tools/build_audio.py`. Replace a file to replace a
-//! sound.
+//! Sounds are files in `assets/audio`, made by the scripts in `tools/audio`. Replace a file to
+//! replace a sound.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -33,10 +33,11 @@ const LEAD: u16 = 6;
 
 /// Corrections in decibels. Short, sharp sounds stay quieter in their files, because
 /// `tools/audio/sfx.py` stops limiting them before the attack suffers; they get the rest here.
-const TRIM: [(&str, f32); 13] = [
-    ("victory", -9.0),
-    ("fight", -6.0),
-    ("damnation", -5.5),
+const TRIM: [(&str, f32); 14] = [
+    ("round", 1.5),
+    ("victory", 2.5),
+    ("fight", 1.5),
+    ("damnation", 2.5),
     ("soul", -0.5),
     ("sever", 4.0),
     ("hit_light", 4.5),
@@ -320,7 +321,8 @@ fn movement(
     }
 }
 
-/// Drums during the fight, a procession once the match is decided.
+/// The theme of the arena during the fight, a procession once the match is decided, a fanfare for a
+/// player who won, and a ballad for the endings.
 fn music(
     channel: Res<AudioChannel<Music>>,
     sounds: Res<Sounds>,
@@ -330,34 +332,47 @@ fn music(
     flow: Res<Flow>,
     save: Res<Save>,
     looks: Res<Looks>,
-    mut playing: Local<Option<String>>,
+    mut playing: Local<Option<(String, Handle<AudioInstance>)>>,
+    mut cheered: Local<bool>,
     mut last: Local<Option<f32>>,
 ) {
     if !ready.0 {
         return;
     }
+    let current = playing.as_ref().map(|(track, _)| track.as_str());
+    // The fanfare plays once, then the procession goes on.
+    *cheered = flow.triumph()
+        && (*cheered
+            || playing.as_ref().is_some_and(|(track, instance)| {
+                track == "music_victory" && channel.state(instance) == PlaybackState::Stopped
+            }));
     let own = format!("music_{}", fight.arena);
     let wanted = match fight.sim.state.phase {
+        _ if flow.triumph() && !*cheered => "music_victory",
+        _ if flow.in_ending() => "music_ending",
         _ if flow.in_menus() => "music_title",
         Phase::Judgment(_) | Phase::MatchOver(_) => "music_judgment",
         _ => own.as_str(),
     };
     let track = if sounds.files.contains_key(wanted) {
         wanted
-    } else if wanted == "music_judgment" || wanted == "music_title" {
+    } else if wanted != own {
         "music_judgment"
     } else {
         "music_fight"
     };
     let fade = |time| AudioTween::linear(Duration::from_millis(time));
-    if playing.as_deref() != Some(track) {
-        *playing = Some(track.to_string());
+    if current != Some(track) {
+        debug!("music: {track}");
         channel.stop().fade_out(fade(800));
-        channel
-            .play(sounds.files[track][0].clone())
-            .looped()
-            .with_volume(MUSIC)
-            .fade_in(fade(400));
+        let mut start = channel.play(sounds.files[track][0].clone());
+        start.with_volume(MUSIC).fade_in(fade(400));
+        if track != "music_victory" {
+            start.looped();
+        }
+        let instance = start.handle();
+        drop(start);
+        *playing = Some((track.to_string(), instance));
     }
     let hush = if pause.0 && flow.screen != Screen::Card {
         -12.0

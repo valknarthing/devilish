@@ -10,6 +10,10 @@
 - New sound effects for hits, swings, blocks, throws, falls, every magic and the Damnations,
   generated with Stable Audio Open and chosen by ear; each sound varies in pitch and loudness
 - A new program icon: the forged sigil
+- A metal soundtrack, generated with MusicGen and chosen by ear: a theme for the menus and each of
+  the eight arenas, and for the judgment
+- A fanfare when a player wins and a ballad for the Arcade endings
+- New stingers for the start of a round, the fight, victory and the Damnations
 
 ## 0.9.0 (2026-12-20)
 

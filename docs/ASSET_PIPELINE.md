@@ -63,7 +63,8 @@ graphics card does one model at a time, so close the game while generating.
 3. Write the chosen takes as `pick` into `sounds.yaml` and run the script again: it finishes them
    into `assets/audio/`. Themes loop: `music.py` finds a loop point and blends the end into the start.
 
-The game plays `music_<arena>` in each arena and `music_title` in the menus. A missing track falls back
+The game plays `music_<arena>` in each arena, `music_title` in the menus, `music_judgment` once a match
+is decided, `music_victory` once when a player wins and `music_ending` after Arcade. A missing track falls back
 to `music_fight` or `music_judgment`.
 
 ## Blender from Claude Code

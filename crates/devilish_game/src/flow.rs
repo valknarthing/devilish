@@ -392,6 +392,20 @@ impl Flow {
         )
     }
 
+    /// True on the pages after the last fight of Arcade.
+    pub fn in_ending(&self) -> bool {
+        matches!(self.screen, Screen::Ending(_) | Screen::Freed)
+    }
+
+    /// True on the result page if a player, and not the computer, won.
+    pub fn triumph(&self) -> bool {
+        self.screen == Screen::Result
+            && match self.mode {
+                Mode::Versus => self.outcome.winner.is_some(),
+                _ => self.outcome.winner == Some(0),
+            }
+    }
+
     /// Everything to do since the last call.
     pub fn take_orders(&mut self) -> Vec<Order> {
         std::mem::take(&mut self.orders)

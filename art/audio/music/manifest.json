@@ -30,5 +30,261 @@
   "seed": 111,
   "seconds": 37.89,
   "loop": true
+ },
+ "music_helheim-04f24ee3cf.wav": {
+  "cue": "music_helheim",
+  "model": "facebook/musicgen-large",
+  "prompt": "cold black metal, tremolo picked guitars, blast beats, icy atmospheric synth pads, 170 bpm, E minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 111,
+  "seconds": 117.83,
+  "loop": true
+ },
+ "music_title-6ea22a6a6c.wav": {
+  "cue": "music_title",
+  "model": "facebook/musicgen-large",
+  "prompt": "slow crushing doom metal riff, dark church organ, deep male choir, ominous and majestic, 70 bpm, D minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 21,
+  "seconds": 92.8,
+  "loop": true
+ },
+ "music_title-79bab259fc.wav": {
+  "cue": "music_title",
+  "model": "facebook/musicgen-large",
+  "prompt": "slow crushing doom metal riff, dark church organ, deep male choir, ominous and majestic, 70 bpm, D minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 1121,
+  "seconds": 81.69,
+  "loop": true
+ },
+ "music_firmament-0889743d9a.wav": {
+  "cue": "music_firmament",
+  "model": "facebook/musicgen-large",
+  "prompt": "epic symphonic metal, soaring strings and brass over heavy guitars, fallen angel, triumphant and tragic, 150 bpm, C minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 2031,
+  "seconds": 120.93,
+  "loop": true
+ },
+ "music_firmament-1abed045b7.wav": {
+  "cue": "music_firmament",
+  "model": "facebook/musicgen-large",
+  "prompt": "epic symphonic metal, soaring strings and brass over heavy guitars, fallen angel, triumphant and tragic, 150 bpm, C minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 131,
+  "seconds": 110.81,
+  "loop": true
+ },
+ "music_cathedral-ef0d4743f1.wav": {
+  "cue": "music_cathedral",
+  "model": "facebook/musicgen-large",
+  "prompt": "gothic metal, thundering pipe organ, blast beats, vampire cathedral, dramatic, 160 bpm, A minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 41,
+  "seconds": 105.54,
+  "loop": true
+ },
+ "music_cathedral-5bb8f137fc.wav": {
+  "cue": "music_cathedral",
+  "model": "facebook/musicgen-large",
+  "prompt": "gothic metal, thundering pipe organ, blast beats, vampire cathedral, dramatic, 160 bpm, A minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 141,
+  "seconds": 100.31,
+  "loop": true
+ },
+ "music_throne-3c99a8df31.wav": {
+  "cue": "music_throne",
+  "model": "facebook/musicgen-large",
+  "prompt": "regal heavy metal, galloping rhythm, war drums and royal brass fanfares, proud and cruel, 140 bpm, G minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 51,
+  "seconds": 97.95,
+  "loop": true
+ },
+ "music_throne-21acf431e2.wav": {
+  "cue": "music_throne",
+  "model": "facebook/musicgen-large",
+  "prompt": "regal heavy metal, galloping rhythm, war drums and royal brass fanfares, proud and cruel, 140 bpm, G minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 151,
+  "seconds": 98.16,
+  "loop": true
+ },
+ "music_masquerade-897fb4f2fd.wav": {
+  "cue": "music_masquerade",
+  "model": "facebook/musicgen-large",
+  "prompt": "dark waltz metal in 3/4 time, harpsichord and violins over heavy guitars, decadent and sinister, 160 bpm, F minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 61,
+  "seconds": 99.86,
+  "loop": true
+ },
+ "music_masquerade-5adbd16a37.wav": {
+  "cue": "music_masquerade",
+  "model": "facebook/musicgen-large",
+  "prompt": "dark waltz metal in 3/4 time, harpsichord and violins over heavy guitars, decadent and sinister, 160 bpm, F minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 161,
+  "seconds": 118.68,
+  "loop": true
+ },
+ "music_aerie-114059c228.wav": {
+  "cue": "music_aerie",
+  "model": "facebook/musicgen-large",
+  "prompt": "fast thrash metal, storm and thunder atmosphere, frantic riffs, wild and airborne, 190 bpm, E minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 71,
+  "seconds": 99.27,
+  "loop": true
+ },
+ "music_aerie-e8a6f02d0d.wav": {
+  "cue": "music_aerie",
+  "model": "facebook/musicgen-large",
+  "prompt": "fast thrash metal, storm and thunder atmosphere, frantic riffs, wild and airborne, 190 bpm, E minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 1171,
+  "seconds": 100.32,
+  "loop": true
+ },
+ "music_ossuary-b21feeeb30.wav": {
+  "cue": "music_ossuary",
+  "model": "facebook/musicgen-large",
+  "prompt": "industrial metal, ticking clock rhythm, mechanical percussion, cold bells, grim and relentless, 120 bpm, B minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 1081,
+  "seconds": 101.93,
+  "loop": true
+ },
+ "music_ossuary-97c8bdaa35.wav": {
+  "cue": "music_ossuary",
+  "model": "facebook/musicgen-large",
+  "prompt": "industrial metal, ticking clock rhythm, mechanical percussion, cold bells, grim and relentless, 120 bpm, B minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 181,
+  "seconds": 98.8,
+  "loop": true
+ },
+ "music_ninth-645a41536c.wav": {
+  "cue": "music_ninth",
+  "model": "facebook/musicgen-large",
+  "prompt": "extreme symphonic death metal, infernal choir, blast beats, apocalyptic brass, the final battle against the devil, 200 bpm, D minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 1091,
+  "seconds": 103.44,
+  "loop": true
+ },
+ "music_ninth-6521a0da7c.wav": {
+  "cue": "music_ninth",
+  "model": "facebook/musicgen-large",
+  "prompt": "extreme symphonic death metal, infernal choir, blast beats, apocalyptic brass, the final battle against the devil, 200 bpm, D minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 191,
+  "seconds": 109.37,
+  "loop": true
+ },
+ "music_judgment-33b9f69479.wav": {
+  "cue": "music_judgment",
+  "model": "facebook/musicgen-large",
+  "prompt": "slow ritual drone, low war drums, heavy distorted guitar swells, sinister and solemn, 60 bpm, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 101,
+  "seconds": 65.9,
+  "loop": true
+ },
+ "music_judgment-f58dceb093.wav": {
+  "cue": "music_judgment",
+  "model": "facebook/musicgen-large",
+  "prompt": "slow ritual drone, low war drums, heavy distorted guitar swells, sinister and solemn, 60 bpm, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 201,
+  "seconds": 81.11,
+  "loop": true
+ },
+ "music_victory-1ff60110bc.wav": {
+  "cue": "music_victory",
+  "model": "facebook/musicgen-large",
+  "prompt": "short triumphant heavy metal outro, big power chords, choir, final crash, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 111,
+  "seconds": 14.0,
+  "loop": false
+ },
+ "music_victory-16f404cc7a.wav": {
+  "cue": "music_victory",
+  "model": "facebook/musicgen-large",
+  "prompt": "short triumphant heavy metal outro, big power chords, choir, final crash, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 211,
+  "seconds": 14.0,
+  "loop": false
+ },
+ "music_ending-c494eaa78d.wav": {
+  "cue": "music_ending",
+  "model": "facebook/musicgen-large",
+  "prompt": "melancholic metal ballad, clean guitar and strings building to heavy guitars, bittersweet, 80 bpm, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 121,
+  "seconds": 60.0,
+  "loop": false
+ },
+ "music_ending-d864eec838.wav": {
+  "cue": "music_ending",
+  "model": "facebook/musicgen-large",
+  "prompt": "melancholic metal ballad, clean guitar and strings building to heavy guitars, bittersweet, 80 bpm, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 221,
+  "seconds": 60.0,
+  "loop": false
+ },
+ "round-0adbb2f319.wav": {
+  "cue": "round",
+  "model": "facebook/musicgen-large",
+  "prompt": "a single huge church bell strike with timpani and choir, ominous, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 131,
+  "seconds": 4.0,
+  "loop": false
+ },
+ "round-dc257076df.wav": {
+  "cue": "round",
+  "model": "facebook/musicgen-large",
+  "prompt": "a single huge church bell strike with timpani and choir, ominous, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 231,
+  "seconds": 4.0,
+  "loop": false
+ },
+ "fight-30e972b69a.wav": {
+  "cue": "fight",
+  "model": "facebook/musicgen-large",
+  "prompt": "a massive taiko and timpani hit with a heavy distorted guitar chord, short, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 141,
+  "seconds": 3.0,
+  "loop": false
+ },
+ "fight-674d40bc5e.wav": {
+  "cue": "fight",
+  "model": "facebook/musicgen-large",
+  "prompt": "a massive taiko and timpani hit with a heavy distorted guitar chord, short, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 241,
+  "seconds": 3.0,
+  "loop": false
+ },
+ "victory-3cee574d04.wav": {
+  "cue": "victory",
+  "model": "facebook/musicgen-large",
+  "prompt": "a short triumphant brass and choir fanfare with heavy drums, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 151,
+  "seconds": 5.0,
+  "loop": false
+ },
+ "victory-66e5226fa9.wav": {
+  "cue": "victory",
+  "model": "facebook/musicgen-large",
+  "prompt": "a short triumphant brass and choir fanfare with heavy drums, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 251,
+  "seconds": 5.0,
+  "loop": false
+ },
+ "damnation-4b64a01bfe.wav": {
+  "cue": "damnation",
+  "model": "facebook/musicgen-large",
+  "prompt": "a dreadful low brass blast, deep bell toll and dark choir, terrifying, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 161,
+  "seconds": 6.0,
+  "loop": false
+ },
+ "damnation-218054320d.wav": {
+  "cue": "damnation",
+  "model": "facebook/musicgen-large",
+  "prompt": "a dreadful low brass blast, deep bell toll and dark choir, terrifying, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 261,
+  "seconds": 6.0,
+  "loop": false
+ },
+ "music_helheim-460a5375fb.wav": {
+  "cue": "music_helheim",
+  "model": "facebook/musicgen-large",
+  "prompt": "cold black metal, tremolo picked guitars, blast beats, icy atmospheric synth pads, 170 bpm, E minor, instrumental heavy metal, no vocals, distorted down-tuned electric guitars, powerful live drums, dark and aggressive, high quality studio production",
+  "seed": 11,
+  "seconds": 105.82,
+  "loop": true
  }
 }
