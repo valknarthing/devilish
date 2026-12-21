@@ -127,6 +127,8 @@ pub enum Event {
     },
     Hit {
         attacker: usize,
+        /// The move that hit, also for its projectile.
+        index: usize,
         at: (i32, i32),
         damage: i32,
         combo: u16,
@@ -244,6 +246,8 @@ impl Aftermath {
 /// A strike found during collision, applied after both sides were checked.
 struct Contact {
     attacker: usize,
+    /// The move behind it.
+    index: usize,
     hit: HitDef,
     kind: Kind,
     at: (i32, i32),
@@ -711,6 +715,7 @@ impl World {
                 thief.heal(&self.defs[attacker], throw.damage, throw.heal);
                 events.push(Event::Hit {
                     attacker,
+                    index: i,
                     at,
                     damage: throw.damage,
                     combo: 1,
@@ -742,6 +747,7 @@ impl World {
                 used.push(index);
                 contacts.push(Contact {
                     attacker: projectile.owner,
+                    index: projectile.move_index,
                     hit: def.hit.clone(),
                     kind: Kind::Special,
                     at,
@@ -788,6 +794,7 @@ impl World {
         fighter.contact = true;
         Some(Contact {
             attacker,
+            index: move_index,
             hit,
             kind: self.defs[attacker].moves[move_index].kind,
             at,
@@ -827,6 +834,7 @@ impl World {
     ) {
         let Contact {
             attacker,
+            index,
             mut hit,
             kind,
             at,
@@ -931,6 +939,7 @@ impl World {
             let heavy = hit.damage >= 70;
             events.push(Event::Hit {
                 attacker,
+                index,
                 at,
                 damage,
                 combo: hits,

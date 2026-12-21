@@ -30,7 +30,7 @@ impl Button {
         Button::Throw,
     ];
 
-    const fn bit(self) -> u16 {
+    pub(crate) const fn bit(self) -> u16 {
         match self {
             Button::LP => InputFrame::LP,
             Button::HP => InputFrame::HP,

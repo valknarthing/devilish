@@ -152,6 +152,7 @@ mod tests {
             include_str!("pages.rs"),
             include_str!("hud.rs"),
             include_str!("flow.rs"),
+            include_str!("school.rs"),
         ];
         for text in sources.into_iter().flat_map(quoted) {
             let spoken = text.chars().next().is_some_and(char::is_uppercase) || text.contains(' ');

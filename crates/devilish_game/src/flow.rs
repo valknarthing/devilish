@@ -11,6 +11,7 @@ use crate::arena::{ARENAS, home};
 use crate::cli::Gore;
 use crate::controls::{ACTIONS, Controls, DIRECTIONS};
 use crate::save::{LOUDEST, Quality, Save};
+use crate::school::{LESSONS, PARTNER, PUPIL};
 use crate::words::Language;
 
 /// Seconds on the title screen before the game plays by itself.
@@ -76,6 +77,10 @@ pub enum Mode {
     Computer,
     Survival,
     Training,
+    /// First steps with a helpful partner.
+    Lessons,
+    /// Combos to learn.
+    Trials,
     /// The computer against itself.
     Demo,
     /// A match from the command line.
@@ -89,6 +94,10 @@ pub enum Screen {
     Title,
     Menu,
     Level,
+    /// Ways to train.
+    School,
+    /// Combos of the chosen fighter.
+    Trials,
     Select,
     Arena,
     /// Both names while the fighters load.
@@ -148,6 +157,10 @@ pub enum Order {
     Backdrop,
     /// The same match again.
     Rematch,
+    /// Lessons and trials: set up the current task.
+    Task,
+    /// Trials: perform the combo.
+    Show,
     /// Training: back to the start positions.
     Reset,
     /// Training: start with the final judgment.
@@ -243,7 +256,10 @@ pub const MENU: [(&str, &str); 8] = [
     ("Versus", "Two players, one grave."),
     ("Duel", "One match against the computer."),
     ("Survival", "One life. No end of enemies."),
-    ("Training", "A dummy that never complains."),
+    (
+        "Training",
+        "First steps, combos and a dummy that never complains.",
+    ),
     ("Highscores", "Names that are still remembered."),
     ("Options", "Language, sound, blood, picture and controls."),
     ("Leave", "Back to the living."),
@@ -338,9 +354,27 @@ pub enum PauseItem {
     Resume,
     Moves,
     Dummy,
+    /// Lets the game perform the combo.
+    Show,
+    /// Next lesson or combo.
+    Next,
+    /// Another combo from the list.
+    Combos,
     Again,
     Leave,
 }
+
+/// Ways to train.
+pub const SCHOOL: [(&str, &str); 3] = [
+    (
+        "First steps",
+        "Fourteen short lessons, from walking to judgment.",
+    ),
+    ("Combos", "Six for every fighter, from easy to hard."),
+    ("Free training", "A dummy that never complains."),
+];
+/// Combos of each fighter.
+pub const COMBOS: usize = 6;
 
 /// Everything about the current session.
 #[derive(bevy::prelude::Resource, Clone, Debug)]
@@ -377,6 +411,8 @@ pub struct Flow {
     pub place: Option<usize>,
     /// Training settings.
     pub drill: Drill,
+    /// Current lesson or combo.
+    pub task: usize,
     /// Selected column of the controls page: keys of both players, then their gamepads.
     pub column: usize,
     /// The next key or button is bound to the selected action.
@@ -424,6 +460,7 @@ impl Flow {
             table: 0,
             place: None,
             drill: Drill::default(),
+            task: 0,
             column: 0,
             waiting: false,
             arena: None,
@@ -469,6 +506,8 @@ impl Flow {
             Screen::Title
                 | Screen::Menu
                 | Screen::Level
+                | Screen::School
+                | Screen::Trials
                 | Screen::Select
                 | Screen::Arena
                 | Screen::Scores
@@ -495,6 +534,11 @@ impl Flow {
                 Mode::Versus => self.outcome.winner.is_some(),
                 _ => self.outcome.winner == Some(0),
             }
+    }
+
+    /// True if there is a task to learn.
+    pub fn learning(&self) -> bool {
+        matches!(self.mode, Mode::Lessons | Mode::Trials)
     }
 
     /// Everything to do since the last call.
@@ -541,6 +585,16 @@ impl Flow {
 
     /// Entries of the pause menu in this mode.
     pub fn pause_items(&self) -> Vec<PauseItem> {
+        if self.learning() {
+            let mut items = vec![PauseItem::Resume];
+            if self.mode == Mode::Trials {
+                items.extend([PauseItem::Show, PauseItem::Next, PauseItem::Combos]);
+            } else {
+                items.push(PauseItem::Next);
+            }
+            items.extend([PauseItem::Moves, PauseItem::Leave]);
+            return items;
+        }
         let mut items = vec![PauseItem::Resume, PauseItem::Moves];
         if self.mode == Mode::Training {
             items.push(PauseItem::Dummy);
@@ -609,6 +663,8 @@ impl Flow {
             }
             Screen::Menu => self.menu(nav, save),
             Screen::Level => self.choose_level(nav, save),
+            Screen::School => self.choose_school(nav, save),
+            Screen::Trials => self.choose_trial(nav, save),
             Screen::Select => self.select(navs, nav, save),
             Screen::Arena => self.choose_arena(nav, save),
             Screen::Card if (nav.ok || nav.start) && self.age > 0.4 => self.age = CARD,
@@ -664,7 +720,7 @@ impl Flow {
             1 => Mode::Versus,
             2 => Mode::Computer,
             3 => Mode::Survival,
-            4 => Mode::Training,
+            4 => return self.show(Screen::School),
             5 => {
                 self.mode = Mode::Arcade;
                 self.place = None;
@@ -687,6 +743,94 @@ impl Flow {
             self.cursor = save.settings.level as usize;
         } else {
             self.open_selection();
+        }
+    }
+
+    fn choose_school(&mut self, nav: Nav, save: &Save) {
+        if nav.back {
+            return self.show(Screen::Menu);
+        }
+        match self.list(nav, SCHOOL.len()) {
+            Some(0) => {
+                self.mode = Mode::Lessons;
+                // Goes on where it was left. Whoever knows everything starts over.
+                self.task = save.learned.lessons % LESSONS.len();
+                self.begin(PUPIL.into(), PARTNER.into(), save);
+            }
+            Some(1) => {
+                self.mode = Mode::Trials;
+                self.open_selection();
+            }
+            Some(_) => {
+                self.mode = Mode::Training;
+                self.open_selection();
+            }
+            None => {}
+        }
+    }
+
+    /// Back to the ways to train.
+    fn school_at(&mut self, line: usize) {
+        self.show(Screen::School);
+        self.cursor = line;
+    }
+
+    /// Shows the combos, with the cursor on the first one that is still missing.
+    fn open_trials(&mut self, save: &Save) {
+        self.show(Screen::Trials);
+        let fighter = &self.fighters[0];
+        let missing = (0..COMBOS).find(|combo| !save.learned.knows(fighter, *combo));
+        self.cursor = missing.unwrap_or(0);
+    }
+
+    fn choose_trial(&mut self, nav: Nav, save: &Save) {
+        if nav.back {
+            self.open_selection();
+        } else if let Some(choice) = self.list(nav, COMBOS) {
+            self.task = choice;
+            let fighter = self.fighters[0].clone();
+            let partner = if fighter == PARTNER { PUPIL } else { PARTNER };
+            self.begin(fighter, partner.into(), save);
+        }
+    }
+
+    /// The task has just been done.
+    pub fn praise(&mut self) {
+        self.sound("holy");
+    }
+
+    /// The task was done and enjoyed: stores it and goes on.
+    pub fn passed(&mut self, save: &mut Save) {
+        if !self.fighting() || !self.learning() {
+            return;
+        }
+        if self.mode == Mode::Lessons {
+            save.learned.lessons = save.learned.lessons.max(self.task + 1);
+        } else {
+            let combos = save.learned.combos.entry(self.fighters[0].clone());
+            combos.or_default().insert(self.task);
+        }
+        self.orders.push(Order::Store);
+        self.next_task(save);
+    }
+
+    fn next_task(&mut self, save: &Save) {
+        self.task += 1;
+        let count = if self.mode == Mode::Lessons {
+            LESSONS.len()
+        } else {
+            COMBOS
+        };
+        if self.task < count {
+            self.orders.push(Order::Task);
+            return self.show(Screen::Fight);
+        }
+        self.sound("victory");
+        self.orders.push(Order::Backdrop);
+        if self.mode == Mode::Lessons {
+            self.school_at(1);
+        } else {
+            self.open_trials(save);
         }
     }
 
@@ -725,7 +869,10 @@ impl Flow {
             return;
         }
         if self.picks[0].done && (self.picks[1].done || !self.picks_two()) {
-            if self.picks_two() {
+            if self.mode == Mode::Trials {
+                self.fighters[0] = ROSTER[self.picks[0].at].into();
+                self.open_trials(save);
+            } else if self.picks_two() {
                 self.show(Screen::Arena);
                 // Suggests the home of the second fighter.
                 let home = home(ROSTER[self.picks[1].at]);
@@ -766,6 +913,8 @@ impl Flow {
             } else if matches!(self.mode, Mode::Arcade | Mode::Computer) {
                 self.show(Screen::Level);
                 self.cursor = save.settings.level as usize;
+            } else if matches!(self.mode, Mode::Trials | Mode::Training) {
+                self.school_at(if self.mode == Mode::Trials { 1 } else { 2 });
             } else {
                 self.show(Screen::Menu);
             }
@@ -813,7 +962,7 @@ impl Flow {
                 self.fighters[0] = fighter;
                 self.next_victim();
             }
-            Mode::Training => {
+            Mode::Training | Mode::Lessons | Mode::Trials => {
                 let rules = Rules {
                     round_seconds: 0,
                     ..self.rules(99)
@@ -921,7 +1070,8 @@ impl Flow {
         }
         self.gained = 0;
         match self.mode {
-            Mode::Direct => return,
+            // Lessons and trials look after themselves.
+            Mode::Direct | Mode::Lessons | Mode::Trials => return,
             Mode::Training => {
                 self.orders.push(Order::Reset);
                 return;
@@ -1223,6 +1373,15 @@ impl Flow {
             PauseItem::Resume => self.show(Screen::Fight),
             PauseItem::Moves => self.show(Screen::Moves),
             PauseItem::Dummy => self.show(Screen::Dummy),
+            PauseItem::Show => {
+                self.orders.push(Order::Show);
+                self.show(Screen::Fight);
+            }
+            PauseItem::Next => self.next_task(save),
+            PauseItem::Combos => {
+                self.orders.push(Order::Backdrop);
+                self.open_trials(save);
+            }
             PauseItem::Again => {
                 self.orders.push(Order::Rematch);
                 self.show(Screen::Fight);
@@ -1562,7 +1721,11 @@ mod tests {
     #[test]
     fn pausing_and_leaving() {
         let mut player = Player::new();
-        player.enter(4, 1);
+        player.flow.show(Screen::School);
+        player.down(2);
+        player.ok();
+        player.right(1);
+        player.ok();
         player.ok();
         assert_eq!(player.flow.screen, Screen::Arena);
         // At random: any arena that exists.
@@ -1596,6 +1759,73 @@ mod tests {
         assert_eq!(player.flow.mode, Mode::Arcade);
         let fight = player.last_fight();
         assert_eq!(fight.arena, home(&fight.fighters[1]));
+    }
+
+    #[test]
+    fn lessons_follow_each_other() {
+        let mut player = Player::new();
+        player.flow.show(Screen::School);
+        player.ok();
+        assert_eq!(player.last_fight().fighters, [PUPIL, PARTNER]);
+        player.wait(3.0);
+        for lesson in 0..LESSONS.len() {
+            assert_eq!(
+                (player.flow.task, player.flow.screen),
+                (lesson, Screen::Fight)
+            );
+            player.flow.passed(&mut player.save);
+        }
+        assert_eq!(player.save.learned.lessons, LESSONS.len());
+        assert_eq!(
+            (player.flow.screen, player.flow.cursor),
+            (Screen::School, 1)
+        );
+        // The next visit starts over.
+        player.flow.cursor = 0;
+        player.ok();
+        assert_eq!(player.flow.task, 0);
+    }
+
+    #[test]
+    fn combos_are_remembered() {
+        let mut player = Player::new();
+        player.flow.show(Screen::School);
+        player.down(1);
+        player.ok();
+        player.right(6);
+        player.ok();
+        assert_eq!(
+            (player.flow.screen, player.flow.cursor),
+            (Screen::Trials, 0)
+        );
+        player.ok();
+        // Nobody trains against themselves.
+        assert_eq!(player.last_fight().fighters, ["reaper", "lucifer"]);
+        player.wait(3.0);
+        player.flow.passed(&mut player.save);
+        assert!(player.save.learned.knows("reaper", 0));
+        assert_eq!(player.flow.task, 1);
+        // Skipping does not count.
+        let start = Nav {
+            start: true,
+            ..Nav::default()
+        };
+        player.press(start);
+        player.down(1);
+        player.ok();
+        assert!(player.flow.take_orders().is_empty());
+        assert!(player.orders.contains(&Order::Show));
+        player.press(start);
+        player.down(2);
+        player.ok();
+        assert_eq!(player.flow.task, 2);
+        player.press(start);
+        player.down(3);
+        player.ok();
+        assert_eq!(
+            (player.flow.screen, player.flow.cursor),
+            (Screen::Trials, 1)
+        );
     }
 
     #[test]

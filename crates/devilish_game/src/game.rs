@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
 use bevy::window::{WindowCloseRequested, WindowFocused, WindowMode};
-use devilish_sim::Phase;
+use devilish_sim::{Performer, Phase};
 
 use crate::audio::Jingles;
 use crate::bridge::{AssetFolder, Match, Pause, Upcoming};
@@ -15,6 +15,7 @@ use crate::input::Players;
 use crate::loading::Ready;
 use crate::quit::Leave;
 use crate::save::{Place, Save};
+use crate::school::School;
 use crate::training::Training;
 use crate::words::Words;
 
@@ -105,6 +106,7 @@ fn drive(
     mut players: ResMut<Players>,
     mut pause: ResMut<Pause>,
     mut training: ResMut<Training>,
+    mut school: ResMut<School>,
     mut clock: ResMut<Time<Virtual>>,
 ) {
     let flow = flow.bypass_change_detection();
@@ -154,6 +156,12 @@ fn drive(
     }
     let mut changed = save.bypass_change_detection().clone();
     flow.press(navs, &mut changed);
+    if school.news() {
+        flow.praise();
+    }
+    if flow.fighting() && school.passed() {
+        flow.passed(&mut changed);
+    }
     if let Phase::MatchOver(winner) = fight.sim.state.phase
         && fight.sim.state.phase_frame > LAST_WORDS
         && ready.0
@@ -199,6 +207,7 @@ fn obey(
     mut upcoming: ResMut<Upcoming>,
     mut fight: ResMut<Match>,
     mut training: ResMut<Training>,
+    mut school: ResMut<School>,
     mut jingles: ResMut<Jingles>,
     mut exit: MessageWriter<AppExit>,
     mut leave: MessageWriter<Leave>,
@@ -209,7 +218,25 @@ fn obey(
     }
     for order in orders {
         let next = match order {
-            Order::Fight(setup) => Match::prepare(&setup, &assets.0),
+            Order::Fight(setup) => {
+                school.begin();
+                Match::prepare(&setup, &assets.0).map(|mut next| {
+                    if flow.learning() {
+                        let fighter = &setup.fighters[0];
+                        next.set_up(school.stage(flow.mode, fighter, flow.task));
+                    }
+                    next
+                })
+            }
+            Order::Task | Order::Show => {
+                school.begin();
+                let stage = school.stage(flow.mode, &flow.fighters[0], flow.task);
+                fight.set_up(stage);
+                if order == Order::Show {
+                    school.show = Some(Performer::default());
+                }
+                continue;
+            }
             Order::Backdrop => Match::backdrop(&assets.0),
             Order::Rematch => {
                 fight.restart();
@@ -294,14 +321,15 @@ fn apply_settings(
 
 /// Presses buttons for automated checks. Steps: ok, back, up, down, left, right, start (with a 2
 /// at the end for player two, for example `ok2`),
-/// `wait:SECONDS`, `key:KeyF` (for the controls page), `fight` (until a match runs), `win`, `lose`, `low` (health of player two) and
+/// `wait:SECONDS`, `key:KeyF` (for the controls page), `fight` (until a match runs), `win`, `lose`, `low` (health of player two),
+/// `done` (finishes a lesson or combo) and
 /// `shot:FILE`.
 fn script(
     mut commands: Commands,
     mut script: ResMut<Script>,
     ready: Res<Ready>,
     mut players: ResMut<Players>,
-    mut fight: ResMut<Match>,
+    (mut fight, mut school): (ResMut<Match>, ResMut<School>),
     flow: Res<Flow>,
     mut exit: MessageWriter<AppExit>,
     mut leave: MessageWriter<Leave>,
@@ -341,11 +369,12 @@ fn script(
             players.key = key;
         }
         "wait" => script.pause = (value.parse().unwrap_or(1.0) * 60.0) as u32,
-        "fight" | "win" | "lose" | "low" if !begun => {
+        "fight" | "win" | "lose" | "low" | "done" if !begun => {
             script.pause = 2;
             return;
         }
         "fight" => {}
+        "done" => school.finish(),
         "low" => fight.sim.state.fighters[1].health = 1,
         "win" | "lose" => {
             fight.sim.state.phase = Phase::MatchOver(Some(usize::from(name == "lose")));

@@ -10,7 +10,11 @@ Best of three rounds, 99 seconds each. All times are frames: 60 frames are one s
 - **Versus, Duel:** single matches with a win counter, in an arena of your choice. The round length
   is an option.
 - **Survival:** one round per enemy. Each victory gives back 20% of full health, and enemies get better.
-- **Training:** F5 records the dummy, F6 plays it, F7 goes back to the middle, F1 shows hit boxes.
+- **First steps:** fourteen lessons from walking to judgment. The partner attacks, blocks or stands
+  still as needed. The game goes on where you left off.
+- **Combos:** six for every fighter. The pause menu shows how it is done. Your timing is free, only the
+  hits have to follow each other. After a broken combo both return to the start.
+- **Free training:** F5 records the dummy, F6 plays it, F7 goes back to the middle, F1 shows hit boxes.
   The pause menu offers the same and more, for example practising Damnations.
 
 ### Difficulty

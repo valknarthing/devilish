@@ -1,0 +1,70 @@
+// Combo trials of all fighters, from easy to hard. `gap` is the distance at the start in millimetres.
+// Every step is the pause before it in frames, and the move or a jump forward. Players may choose their
+// own timing; these pauses are for "Show me", and a test proves that they work against everybody.
+// `cargo xtask trials ID` looks for new ones.
+{
+    "lucifer": [
+        (gap: 1000, steps: [(4, "hp"), (16, "wing_guard")]),
+        (gap: 1000, steps: [(4, "lp"), (10, "lp2"), (5, "lp3")]),
+        (gap: 1000, steps: [(4, "lp"), (10, "lp2"), (4, "wing_guard")]),
+        (gap: 1700, steps: [(0, "jump"), (34, "falling_star"), (32, "lp"), (6, "lp2"), (5, "wing_guard")]),
+        (gap: 1300, steps: [(0, "jump"), (25, "falling_star_ex"), (39, "lp"), (23, "hp"), (19, "wing_guard_ex")]),
+        (gap: 1700, steps: [(0, "jump"), (32, "jp"), (20, "hp"), (4, "wrath")]),
+    ],
+    "hel": [
+        (gap: 1000, steps: [(4, "hp"), (18, "sickle_pull")]),
+        (gap: 1000, steps: [(4, "lp"), (11, "lp2"), (4, "sickle_pull")]),
+        (gap: 1500, steps: [(0, "jump"), (31, "jp"), (21, "hp"), (7, "sickle_pull")]),
+        (gap: 1000, steps: [(4, "lp"), (11, "lp2"), (4, "wrath")]),
+        (gap: 1000, steps: [(4, "frost_rot_ex"), (45, "hp"), (21, "sickle_pull_ex")]),
+        (gap: 1500, steps: [(0, "jump"), (31, "jp"), (17, "frost_rot_ex"), (47, "hp"), (19, "sickle_pull_ex")]),
+    ],
+    "lord": [
+        (gap: 1000, steps: [(4, "lp"), (11, "lp2"), (6, "lp3")]),
+        (gap: 1500, steps: [(0, "jump"), (29, "jp"), (23, "lp"), (6, "lp2"), (12, "lp3")]),
+        (gap: 1000, steps: [(4, "lp"), (11, "lp2"), (3, "wrath")]),
+        (gap: 1000, steps: [(4, "hp"), (21, "bat_step_ex"), (44, "uppercut")]),
+        (gap: 1500, steps: [(0, "jump"), (29, "jp"), (23, "hp"), (22, "bat_step_ex"), (45, "uppercut")]),
+        (gap: 1500, steps: [(0, "jump"), (29, "jp"), (23, "hp"), (5, "wrath")]),
+    ],
+    "queen": [
+        (gap: 1000, steps: [(4, "hp"), (17, "spikes")]),
+        (gap: 1000, steps: [(4, "lp"), (11, "lp2"), (6, "lp3")]),
+        (gap: 1000, steps: [(4, "decree"), (68, "uppercut")]),
+        (gap: 1500, steps: [(0, "jump"), (30, "jp"), (21, "hp"), (7, "spikes")]),
+        (gap: 1500, steps: [(0, "jump"), (30, "jp"), (21, "hp"), (4, "wrath")]),
+        (gap: 1000, steps: [(5, "hp"), (18, "decree_ex"), (59, "hp"), (18, "spikes_ex")]),
+    ],
+    "marquis": [
+        (gap: 1000, steps: [(4, "hp"), (16, "fleche")]),
+        (gap: 1000, steps: [(4, "lp"), (10, "lp2"), (5, "lp3")]),
+        (gap: 1000, steps: [(4, "lp"), (10, "lp2"), (4, "fleche")]),
+        (gap: 1900, steps: [(0, "jump"), (33, "jp"), (20, "hp"), (5, "fleche")]),
+        (gap: 1900, steps: [(0, "jump"), (24, "jp"), (30, "lp"), (5, "lp2"), (13, "fleche_ex")]),
+        (gap: 1900, steps: [(0, "jump"), (33, "jp"), (20, "hp"), (4, "wrath")]),
+    ],
+    "harpy": [
+        (gap: 1000, steps: [(4, "hp"), (16, "gale")]),
+        (gap: 1000, steps: [(4, "lp"), (10, "lp2"), (5, "lp3")]),
+        (gap: 1000, steps: [(4, "lp"), (10, "lp2"), (4, "gale")]),
+        (gap: 1900, steps: [(0, "jump"), (34, "dive"), (32, "lp"), (6, "lp2"), (11, "lp3")]),
+        (gap: 1900, steps: [(0, "jump"), (35, "jp"), (19, "hp"), (4, "wrath")]),
+        (gap: 1300, steps: [(0, "jump"), (16, "dive_ex"), (37, "lp"), (8, "gale_ex"), (46, "hk")]),
+    ],
+    "reaper": [
+        (gap: 1000, steps: [(4, "hp"), (19, "hourglass")]),
+        (gap: 1000, steps: [(4, "lp"), (11, "lp2"), (4, "soul_hook")]),
+        (gap: 1500, steps: [(0, "jump"), (30, "jp"), (22, "hp"), (8, "hourglass")]),
+        (gap: 1000, steps: [(4, "lp"), (11, "lp2"), (4, "wrath")]),
+        (gap: 1500, steps: [(0, "jump"), (30, "jp"), (22, "hp"), (5, "wrath")]),
+        (gap: 1000, steps: [(4, "hp"), (23, "hourglass_ex"), (53, "hp"), (22, "soul_hook_ex")]),
+    ],
+    "devil": [
+        (gap: 1000, steps: [(4, "hp"), (20, "charge")]),
+        (gap: 1000, steps: [(4, "lp"), (12, "lp2"), (8, "lp3")]),
+        (gap: 1000, steps: [(4, "lp"), (12, "lp2"), (4, "charge")]),
+        (gap: 1300, steps: [(0, "jump"), (28, "jp"), (23, "hp"), (9, "charge")]),
+        (gap: 1300, steps: [(0, "jump"), (28, "jp"), (23, "hp"), (6, "wrath")]),
+        (gap: 1000, steps: [(5, "hellfire_ex"), (56, "lk"), (14, "charge_ex")]),
+    ],
+}

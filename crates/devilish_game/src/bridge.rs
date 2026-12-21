@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
-use devilish_sim::data::{Dir, Kind, MAX_METER, Trigger};
+use devilish_sim::data::Kind;
 use devilish_sim::rng::Rng;
+use devilish_sim::trials::{command, ring};
 use devilish_sim::world::Projectile;
 use devilish_sim::{
     Action, Ai, Event, FPS, FighterDef, InputFrame, MoveDef, Phase, Replay, Rules, Stance, Tally,
@@ -21,6 +22,7 @@ use crate::input::Players;
 use crate::loading::Ready;
 use crate::model::{Body, Looks};
 use crate::quit::Leave;
+use crate::school::{School, Stage as Task};
 use crate::training::{Tape, Training};
 
 /// Millimetres per metre.
@@ -171,7 +173,7 @@ impl Match {
             ..Rules::default()
         };
         let defs = [load(assets, "lucifer")?, load(assets, "devil")?];
-        let sim = close_fight(defs, rules, 2300);
+        let sim = ring(defs, rules, 2300);
         Ok(Self::new(sim, Source::Replay(Vec::new().into_iter())))
     }
 
@@ -232,7 +234,7 @@ impl Match {
                         Some(_) => 2400,
                         None => 1100,
                     };
-                    let sim = close_fight(defs, Rules::default(), gap);
+                    let sim = ring(defs, Rules::default(), gap);
                     return Ok(Self::new(sim, Source::Replay(script.into_iter())));
                 }
                 Some(seed) => {
@@ -274,8 +276,19 @@ impl Match {
 
     /// Training: the fight has begun already.
     pub fn reset(&mut self) {
-        self.sim = close_fight(self.sim.defs.clone(), self.sim.rules, 1800);
+        self.sim = ring(self.sim.defs.clone(), self.sim.rules, 1800);
         self.begin_again();
+    }
+
+    /// Lessons and trials: the start of a task.
+    pub fn set_up(&mut self, task: Task) {
+        match task {
+            Task::Gap(gap) => {
+                self.sim = ring(self.sim.defs.clone(), self.sim.rules, gap);
+                self.begin_again();
+            }
+            Task::Judgment => self.judge(),
+        }
     }
 
     /// Training: the opponent is beaten already.
@@ -433,28 +446,6 @@ fn special_inputs(sim: &Sim, who: usize, held: InputFrame) -> Vec<InputFrame> {
     script
 }
 
-fn direction(dir: Dir) -> u16 {
-    match dir {
-        Dir::Up => InputFrame::UP,
-        Dir::Down => InputFrame::DOWN,
-        Dir::Forward => InputFrame::RIGHT,
-        Dir::Back => InputFrame::LEFT,
-    }
-}
-
-/// Inputs of player one for a command, facing right.
-fn command(trigger: &Trigger, held: u16) -> Vec<InputFrame> {
-    let mut script = Vec::new();
-    for &dir in &trigger.motion {
-        let bits = direction(dir);
-        script.extend([InputFrame::NONE, InputFrame(bits), InputFrame(bits)]);
-    }
-    let held = held | trigger.hold.map_or(0, direction);
-    let button = 1 << (4 + trigger.button as u16);
-    script.extend([InputFrame(held), InputFrame(held | button)]);
-    script
-}
-
 /// The same input for somebody who faces the other way.
 fn mirrored(input: InputFrame) -> InputFrame {
     const BOTH: u16 = InputFrame::LEFT | InputFrame::RIGHT;
@@ -536,19 +527,6 @@ fn show_inputs(def: &FighterDef, id: &str) -> Option<Vec<[InputFrame; 2]>> {
     Some(pairs)
 }
 
-/// A fight that has begun, with both fighters `gap` apart and a full Sin meter.
-fn close_fight(defs: [Arc<FighterDef>; 2], rules: Rules, gap: i32) -> Sim {
-    let mut sim = Sim::new(defs, rules);
-    while sim.state.phase != Phase::Fight {
-        sim.step([InputFrame::NONE; 2]);
-    }
-    for (fighter, x) in sim.state.fighters.iter_mut().zip([-gap / 2, gap / 2]) {
-        fighter.x = x;
-        fighter.meter = MAX_METER;
-    }
-    sim
-}
-
 fn positions(sim: &Sim) -> [(i32, i32); 2] {
     sim.state.fighters.each_ref().map(|f| (f.x, f.y))
 }
@@ -625,7 +603,7 @@ fn step(
     options: Res<Options>,
     mut players: ResMut<Players>,
     mut fight: ResMut<Match>,
-    mut training: ResMut<Training>,
+    (mut training, mut school): (ResMut<Training>, ResMut<School>),
     flow: Res<Flow>,
     mut messages: MessageWriter<FightEvent>,
 ) {
@@ -654,8 +632,18 @@ fn step(
     } else {
         fight.type_specials(live, wanted)
     };
-    let inputs = fight.next_inputs(live, &mut training, &flow.drill);
+    let inputs = if flow.learning() {
+        school.inputs(&fight.sim, flow.mode, flow.task, live[0])
+    } else {
+        fight.next_inputs(live, &mut training, &flow.drill)
+    };
     let events = advance(&mut fight, inputs);
+    if flow.learning() {
+        let next = school.after_step(&mut fight.sim, flow.mode, flow.task, live[0], &events);
+        if let Some(task) = next {
+            fight.set_up(task);
+        }
+    }
     if flow.mode == Mode::Training && fight.sim.state.phase == Phase::Fight {
         training.after_step(&mut fight.sim, &flow.drill, live[0], &events);
     }
@@ -720,12 +708,13 @@ fn screenshot(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use devilish_sim::data::MAX_METER;
 
     #[test]
     fn pictures_between_steps_move_evenly() {
         let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         let def = load(&assets, "lucifer").unwrap();
-        let sim = close_fight([def.clone(), def], Rules::default(), 2400);
+        let sim = ring([def.clone(), def], Rules::default(), 2400);
         let mut fight = Match::new(sim, Source::sides([Side::Player; 2], 1));
         let walk = [InputFrame(InputFrame::RIGHT), InputFrame::NONE];
         for _ in 0..5 {
@@ -749,7 +738,7 @@ mod tests {
             let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
             let def = Arc::new(FighterDef::from_ron(&text).unwrap());
             for (index, mv) in def.moves.iter().enumerate() {
-                let mut sim = close_fight([def.clone(), def.clone()], Rules::default(), 1100);
+                let mut sim = ring([def.clone(), def.clone()], Rules::default(), 1100);
                 let mut script = show_inputs(&def, &mv.id).unwrap();
                 script.extend([[InputFrame::NONE; 2]; 12]);
                 let performed = script.into_iter().any(|inputs| {
@@ -774,7 +763,7 @@ mod tests {
                 };
                 let mut seen = std::collections::BTreeSet::new();
                 for (held, meter) in [(0, 0), (ahead, 0), (behind, 0), (InputFrame::DOWN, 3000)] {
-                    let sim = close_fight([def.clone(), def.clone()], Rules::default(), 2000);
+                    let sim = ring([def.clone(), def.clone()], Rules::default(), 2000);
                     let mut fight = Match::new(sim, Source::sides([Side::Player; 2], 1));
                     fight.sim.state.fighters[who].meter = meter.min(MAX_METER);
                     let mut moves = Vec::new();

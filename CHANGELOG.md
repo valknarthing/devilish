@@ -80,6 +80,8 @@
 - New stingers for the start of a round, the fight, victory and the Damnations
 - An announcer, half beast and half executioner, who calls the rounds, the fight, the winner, the
   judgment and the Damnations; music steps back while it speaks
+- First steps: fourteen short lessons that show the real keys or gamepad buttons and wait until it works
+- Combo trials: 48 combos, six for every fighter, with "Show me" and a memory for what was mastered
 
 ## 0.9.0 (2026-12-20)
 

@@ -17,7 +17,7 @@ A dark 1v1 fighting game for Linux and Windows, written in Rust with
 | Versus | Two players |
 | Duel | One match against the computer |
 | Survival | One life against an endless row of enemies |
-| Training | A dummy with many habits, frame data, recording, hit boxes |
+| Training | First steps in 14 lessons, 48 combos to learn, and a dummy with many habits, frame data, recording, hit boxes |
 | Demo | Two computer players, starts after 30 seconds on the title screen |
 
 Finish Arcade with all seven fighters to play as the Devil.
@@ -82,6 +82,7 @@ above the fighters, and a calm picture without flashes and shaking. The rules ar
 | `cargo run -- --script "ok,down,ok,wait:1,shot:a.png"` | Press menu buttons and take pictures |
 | `cargo xtask balance` | Win rates of all pairings, from thousands of computer matches |
 | `cargo xtask levels` | Compare the difficulties |
+| `cargo xtask trials hel` | Look for combos that work, for `assets/trials.ron` |
 | `cargo xtask moves hel` | Frame data of a fighter |
 | `cargo xtask docs` | Write `docs/fighters/` from the fighter files |
 | `tools/package.sh` | Build the packages of a release in a container |

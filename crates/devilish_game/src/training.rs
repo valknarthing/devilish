@@ -150,7 +150,7 @@ impl Training {
 }
 
 /// Blocks at the right height. Only a dummy may look this closely.
-fn guard(sim: &Sim) -> I {
+pub fn guard(sim: &Sim) -> I {
     let attacker = &sim.state.fighters[0];
     let strike = match attacker.action {
         Action::Attack(index) => sim.defs[0].moves[index]

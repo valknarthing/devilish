@@ -3,6 +3,7 @@
 mod balance;
 mod check;
 mod docs;
+mod trials;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -16,6 +17,7 @@ Usage: cargo xtask <task>
   balance [MATCHES] [SKILL]  computer against computer, every pairing (default: 60 matches, skill 70)
   levels [MATCHES]           each difficulty against the next one
   moves ID [MATCHES] [SKILL] how often each move is used, and what it achieves
+  trials ID                  look for combos that work, for assets/trials.ron
   check-assets               fighters, looks, models, sounds and pictures fit together
   docs                       write docs/fighters from the fighter files";
 
@@ -35,6 +37,11 @@ fn main() -> ExitCode {
             let id = args.get(1).map_or("lucifer", String::as_str);
             number(2, 400).and_then(|matches| balance::moves(id, matches, number(3, 70)?))
         }
+        Some("trials") => fighters().and_then(|all| {
+            let wanted = args.get(1).map_or("lucifer", String::as_str);
+            let found = all.iter().find(|def| def.id == wanted);
+            trials::run(found.ok_or(format!("no fighter {wanted}"))?)
+        }),
         Some("check-assets") => check::run(),
         Some("docs") => docs::run(false),
         _ => Err(HELP.into()),

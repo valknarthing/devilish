@@ -122,7 +122,7 @@ Tried on copies of the models, without new ones.
 - **Fingers** need new hands. Large, or new models (Meshy, 87 credits left are not enough for eight).
 
 ### Fighting-game comfort
-Combo trials, a tutorial and a replay viewer can be built on `MoveDef`, `show_inputs` and `Replay`. Missing: the number
+**Trials and tutorial have been built since.** Combo trials, a tutorial and a replay viewer can be built on `MoveDef`, `show_inputs` and `Replay`. Missing: the number
 of the move in `Event::Hit`, a final check in `--replay`, a free camera. Trials and tutorial medium, photo mode small.
 
 ### Options and access

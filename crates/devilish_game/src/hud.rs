@@ -187,7 +187,7 @@ fn spawn(
     assets: Res<AssetServer>,
     fonts: Res<Fonts>,
     fight: Res<Match>,
-    (save, words): (Res<Save>, Res<Words>),
+    (save, words, flow): (Res<Save>, Res<Words>, Res<Flow>),
     old: Query<Entity, Or<(With<Panel>, With<Banner>)>>,
 ) {
     let large = save.settings.large;
@@ -292,7 +292,14 @@ fn spawn(
         }
         let mut combo = at(64.0, 320.0, 520.0, 220.0);
         combo.flex_direction = FlexDirection::Column;
-        combo.align_items = if right {
+        // The task of a lesson or trial takes the place on the left.
+        let aside = !right && flow.learning();
+        if aside {
+            combo.left = auto();
+            combo.right = px(64);
+            combo.top = px(500);
+        }
+        combo.align_items = if right || aside {
             AlignItems::FlexEnd
         } else {
             AlignItems::FlexStart

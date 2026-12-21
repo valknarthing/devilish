@@ -30,6 +30,7 @@ mod pages;
 mod quit;
 mod rumble;
 mod save;
+mod school;
 mod stage;
 mod training;
 mod words;
@@ -62,6 +63,13 @@ fn main() -> AppExit {
         }
     };
     words.language = save.settings.language;
+    let school = match school::School::load(&assets) {
+        Ok(school) => school,
+        Err(message) => {
+            eprintln!("devilish: {message}");
+            return AppExit::error();
+        }
+    };
     let mut options = options;
     if !options.gore_given {
         options.gore = save.settings.gore;
@@ -133,6 +141,7 @@ fn main() -> AppExit {
         .insert_resource(flow)
         .insert_resource(save)
         .insert_resource(words)
+        .insert_resource(school)
         .insert_resource(place)
         .insert_resource(bridge::AssetFolder(assets))
         .add_plugins((

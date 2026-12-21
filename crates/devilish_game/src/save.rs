@@ -3,6 +3,7 @@
 //! One JSON file. It is written to a temporary file first and the previous version is kept, so a
 //! crash never costs more than the last change. A damaged file is put aside, not overwritten.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
@@ -92,6 +93,25 @@ impl Default for Settings {
     }
 }
 
+/// What was learned in the lessons and combo trials.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Learned {
+    /// Finished lessons in a row.
+    pub lessons: usize,
+    /// Mastered combos of each fighter.
+    pub combos: BTreeMap<String, BTreeSet<usize>>,
+}
+
+impl Learned {
+    /// True if this combo was done once.
+    pub fn knows(&self, fighter: &str, combo: usize) -> bool {
+        self.combos
+            .get(fighter)
+            .is_some_and(|all| all.contains(&combo))
+    }
+}
+
 /// Everything that is stored.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Save {
@@ -99,6 +119,9 @@ pub struct Save {
     /// Finished runs and highscores.
     #[serde(default)]
     pub progress: Progress,
+    /// Lessons and combos.
+    #[serde(default)]
+    pub learned: Learned,
     /// Options.
     #[serde(default)]
     pub settings: Settings,

@@ -26,6 +26,7 @@ pub mod input;
 pub mod replay;
 pub mod rng;
 pub mod score;
+pub mod trials;
 pub mod world;
 
 pub use ai::Ai;
@@ -36,6 +37,7 @@ pub use fighter::{Action, Fighter};
 pub use input::{Button, InputFrame};
 pub use replay::Replay;
 pub use score::Tally;
+pub use trials::{Attempt, Performer, Trial};
 pub use world::{Event, Phase, Projectile, Rules, State, World};
 
 /// Simulation frames per second.

@@ -39,6 +39,7 @@ computer, dummy, random inputs, replay ─┤
 | `save` | Progress, settings, highscores as JSON, with a backup. Damaged files are kept, not overwritten |
 | `words` | German texts from `assets/words/`. Everything drawn by `pages` and `hud` is looked up there; a test reports missing lines |
 | `training` | Dummy, recorder, measured frame advantage |
+| `school` | Lessons and combo trials: partner, goals, new attempts. The combos lie in `assets/trials.ron`, their logic in `devilish_sim::trials`, and a test performs each one against all fighters |
 | `loading` | Black curtain until models, arena and shaders are ready. The match waits for it. Things that appear only later (severed heads, stones, bats) stand before the camera behind it, so their shaders are built in time: add new ones to `rehearse` |
 | `model` | Fighters: clips, limb placement, weapons, wings, severed heads, and their material (`fighter.wesl`): velvet, light through skin and feathers, glow that grows with the Sin meter |
 | `stage` | Camera, shake, slow motion, image effects, picture quality |

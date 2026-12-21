@@ -9,18 +9,20 @@ use bevy::prelude::*;
 use bevy::text::FontSize;
 use devilish_sim::campaign::{DEVIL, ROSTER, TABLE};
 use devilish_sim::data::{Dir, Kind, Trigger};
-use devilish_sim::{Button as Key, Difficulty, FighterDef, InputFrame, Progress};
+use devilish_sim::trials::{JUMP, plain};
+use devilish_sim::{Action, Button as Key, Difficulty, FighterDef, InputFrame, Progress};
 use serde::Deserialize;
 
 use crate::arena::ARENAS;
 use crate::bridge::{AssetFolder, Match};
 use crate::cli::Gore;
-use crate::controls::{ACTIONS, DIRECTIONS, Signs, key_name};
-use crate::flow::{COLUMNS, Choice, Flow, MENU, Mode, PauseItem, Screen, tables};
+use crate::controls::{ACTIONS, Controls, DIRECTIONS, Signs, key_name};
+use crate::flow::{COLUMNS, COMBOS, Choice, Flow, MENU, Mode, PauseItem, SCHOOL, Screen, tables};
 use crate::hud::{Fonts, badge, print};
 use crate::input::Players;
 use crate::logo::{Emblem, SHAPE};
 use crate::save::{LOUDEST, Quality, Save, Settings};
+use crate::school::{LESSONS, Press, School, command_of};
 use crate::stage::palette::{BONE, EMBER, GOLD, IRON};
 use crate::training::{Tape, Training};
 use crate::words::{Language, Words};
@@ -95,13 +97,24 @@ struct Slide(f32);
 #[derive(Component)]
 struct Board;
 
+/// The task of a lesson or trial.
+#[derive(Component)]
+struct SchoolBoard;
+
 /// Draws pages.
 pub fn plugin(app: &mut App) {
     let folder = app.world().resource::<AssetFolder>().0.clone();
     let cast = Cast::load(&folder).unwrap_or_else(|message| panic!("{message}"));
     app.insert_resource(cast).add_systems(
         Update,
-        (draw, crate::logo::dress, pulse, slide, training_board)
+        (
+            draw,
+            crate::logo::dress,
+            pulse,
+            slide,
+            training_board,
+            school_board,
+        )
             .chain()
             .after(crate::game::Drive),
     );
@@ -253,33 +266,95 @@ impl Pen<'_> {
         }
     }
 
-    /// Directions as arrows, then the button.
-    fn command(&self, parent: Parent, (x, y): (f32, f32), trigger: &Trigger, size: f32) {
-        let mut left = x;
-        let arrow = |parent: Parent, left: f32, dir: Dir| {
-            parent.spawn((
-                at(left, y + size * 0.12, size, size),
-                self.picture("arrow", false),
-                UiTransform::from_rotation(Rot2::radians(match dir {
-                    Dir::Forward => 0.0,
-                    Dir::Down => std::f32::consts::FRAC_PI_2,
-                    Dir::Back => std::f32::consts::PI,
-                    Dir::Up => -std::f32::consts::FRAC_PI_2,
-                })),
-            ));
+    /// A few words. Returns about where they end.
+    fn word(&self, parent: Parent, (x, y): (f32, f32), text: &str, color: Color) -> f32 {
+        self.line(parent, (x, y, 420.0), -1, text, 31.0, color, false);
+        x + 16.0 + text.chars().count() as f32 * print(31.0, self.large) * 0.42
+    }
+
+    /// An arrow. `angle` is clockwise, 0 points forward.
+    fn arrow(&self, parent: Parent, (x, y): (f32, f32), angle: f32, size: f32) {
+        parent.spawn((
+            at(x, y + size * 0.12, size, size),
+            self.picture("arrow", false),
+            UiTransform::from_rotation(Rot2::degrees(angle)),
+        ));
+    }
+
+    /// One step of a combo: the name of the move, and below it what to press.
+    fn step(
+        &self,
+        parent: Parent,
+        (x, y): (f32, f32),
+        def: &FighterDef,
+        id: &str,
+        facing: f32,
+        color: Color,
+    ) {
+        let below = (x, y + 34.0);
+        if id == JUMP {
+            self.line(
+                parent,
+                (x, y, 800.0),
+                -1,
+                "Jump forward",
+                30.0,
+                color,
+                false,
+            );
+            let angle = if facing > 0.0 { -45.0 } else { -135.0 };
+            return self.arrow(parent, below, angle, 28.0);
+        }
+        let Some(mv) = def.find(id).map(|index| &def.moves[index]) else {
+            return;
         };
+        let base = plain(def, id);
+        let shown = base.unwrap_or(mv);
+        let name = shown.name.split(": ").last().unwrap_or(&shown.name);
+        self.line(parent, (x, y, 800.0), -1, name, 30.0, color, false);
+        if let Some(trigger) = &shown.trigger {
+            let end = self.command(parent, below, trigger, 28.0, facing);
+            if base.is_some() {
+                let place = (end, below.1, 400.0);
+                self.line(parent, place, -1, "then Block", 26.6, EMBER, false);
+            }
+        }
+    }
+
+    /// Directions as arrows, then the button. Returns about where it ends.
+    fn command(
+        &self,
+        parent: Parent,
+        (x, y): (f32, f32),
+        trigger: &Trigger,
+        size: f32,
+        facing: f32,
+    ) -> f32 {
+        let mut left = x;
         for dir in trigger.motion.iter().chain(&trigger.hold) {
-            arrow(parent, left, *dir);
+            self.arrow(parent, (left, y), degrees(*dir, facing), size);
             left += size * 1.12;
         }
         let plus = if left > x { "+ " } else { "" };
-        let text = format!("{plus}{}", self.words.say(button(trigger.button)));
+        let text = format!("{plus}{}", self.words.say(button_name(trigger.button)));
         let place = (left + 6.0, y, 400.0);
         self.line(parent, place, -1, &text, size * 0.95, GOLD, false);
+        let print = print(size * 0.95, self.large);
+        left + 24.0 + text.chars().count() as f32 * print * 0.42
     }
 }
 
-fn button(button: Key) -> &'static str {
+/// Angle of the arrow for a direction.
+fn degrees(dir: Dir, facing: f32) -> f32 {
+    match dir {
+        Dir::Forward => 90.0 - 90.0 * facing,
+        Dir::Down => 90.0,
+        Dir::Back => 90.0 + 90.0 * facing,
+        Dir::Up => -90.0,
+    }
+}
+
+fn button_name(button: Key) -> &'static str {
     match button {
         Key::LP => "Light punch",
         Key::HP => "Heavy punch",
@@ -307,7 +382,7 @@ fn draw(
     mut flow: ResMut<Flow>,
     save: Res<Save>,
     fight: Res<Match>,
-    (cast, words, players): (Res<Cast>, Res<Words>, Res<Players>),
+    (cast, words, players, school): (Res<Cast>, Res<Words>, Res<Players>, Res<School>),
     assets: Res<AssetServer>,
     fonts: Res<Fonts>,
     old: Query<Entity, With<Page>>,
@@ -364,6 +439,8 @@ fn draw(
                 Screen::Title => title(&pen, page),
                 Screen::Menu => menu(&pen, page, flow),
                 Screen::Level => level(&pen, page, flow),
+                Screen::School => school_menu(&pen, page, flow, &save),
+                Screen::Trials => combos(&pen, page, flow, &save, &cast, &school),
                 Screen::Select => select(&pen, page, flow, &save, &cast),
                 Screen::Arena => arenas(&pen, page, flow),
                 Screen::Card => card(&pen, page, flow, &cast),
@@ -432,6 +509,58 @@ fn menu(pen: &Pen, page: Parent, flow: &Flow) {
     pen.list(page, (790.0, 150.0, 620.0), &lines, flow.cursor, 62.0);
     let place = (720.0, 936.0, 760.0);
     pen.line(page, place, 0, MENU[flow.cursor].1, 38.0, GOLD, false);
+    pen.hint(
+        page,
+        "Choose: light kick or Enter    Back: heavy kick or Esc",
+    );
+}
+
+fn school_menu(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
+    pen.heading(page, "Training");
+    pen.frame(page, (530.0, 300.0, 860.0, 400.0));
+    let known = |count: usize, all: usize| {
+        let count = count.min(all).to_string();
+        pen.words.fill("{} of {}", &[&count, &all.to_string()])
+    };
+    let combos = save.learned.combos.values().map(|all| all.len()).sum();
+    let values = [
+        known(save.learned.lessons, LESSONS.len()),
+        known(combos, COMBOS * ROSTER.len()),
+        " ".to_string(),
+    ];
+    let mut lines = values.into_iter().zip(SCHOOL);
+    let lines = [(); 3].map(|()| {
+        let (value, (name, _)) = lines.next().unwrap_or_default();
+        (name.to_string(), value)
+    });
+    pen.list(page, (610.0, 352.0, 700.0), &lines, flow.cursor, 68.0);
+    let text = SCHOOL[flow.cursor.min(2)].1;
+    pen.line(page, (0.0, 750.0, 1920.0), 0, text, 40.0, GOLD, false);
+    pen.hint(
+        page,
+        "Choose: light kick or Enter    Back: heavy kick or Esc",
+    );
+}
+
+/// All combos of the chosen fighter, and the steps of one of them.
+fn combos(pen: &Pen, page: Parent, flow: &Flow, save: &Save, cast: &Cast, school: &School) {
+    let def = cast.def(&flow.fighters[0]);
+    pen.heading(page, "Combos");
+    pen.line(page, (0.0, 222.0, 1920.0), 0, &def.name, 44.0, GOLD, false);
+    pen.frame(page, (110.0, 300.0, 720.0, 600.0));
+    let lines = [0, 1, 2, 3, 4, 5].map(|combo: usize| {
+        let name = pen.words.fill("Combo {}", &[&(combo + 1).to_string()]);
+        let known = save.learned.knows(&def.id, combo);
+        (name, if known { "Mastered" } else { " " }.to_string())
+    });
+    pen.list(page, (180.0, 350.0, 580.0), &lines, flow.cursor, 58.0);
+    pen.frame(page, (880.0, 300.0, 930.0, 600.0));
+    if let Some(trial) = school.trial(&def.id, flow.cursor) {
+        for (index, (_, id)) in trial.steps.iter().enumerate() {
+            let y = 350.0 + 80.0 * index as f32;
+            pen.step(page, (945.0, y), def, id, 1.0, BONE);
+        }
+    }
     pen.hint(
         page,
         "Choose: light kick or Enter    Back: heavy kick or Esc",
@@ -607,6 +736,11 @@ fn card(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast) {
                 .fill("Enemy {}", &[&(flow.streak + 1).to_string()]),
             "No rest, only a little breath.".to_string(),
         ),
+        _ if flow.mode == Mode::Lessons => (
+            "First steps".to_string(),
+            "Everyone falls at first.".to_string(),
+        ),
+        _ if flow.mode == Mode::Trials => ("Combos".to_string(), "Again. And again.".to_string()),
         _ if flow.mode == Mode::Training => {
             ("Training".to_string(), "Nobody is watching.".to_string())
         }
@@ -648,6 +782,10 @@ fn pause(pen: &Pen, page: Parent, flow: &Flow) {
                 PauseItem::Resume => "Fight on",
                 PauseItem::Moves => "Move list",
                 PauseItem::Dummy => "Training settings",
+                PauseItem::Show => "Show me",
+                PauseItem::Next if flow.mode == Mode::Lessons => "Next lesson",
+                PauseItem::Next => "Next combo",
+                PauseItem::Combos => "All combos",
                 PauseItem::Again => "Start over",
                 PauseItem::Leave if flow.mode == Mode::Direct => "Leave the game",
                 PauseItem::Leave if matches!(flow.mode, Mode::Arcade | Mode::Survival) => "Give up",
@@ -682,7 +820,7 @@ fn moves(pen: &Pen, page: Parent, fight: &Match) {
                 let place = (left + 50.0, y + below, 420.0);
                 pen.line(page, place, -1, note, 23.0, color, false);
             }
-            pen.command(page, (left + 470.0, y), trigger, size);
+            pen.command(page, (left + 470.0, y), trigger, size, 1.0);
             y += if note.is_empty() { 50.0 } else { 70.0 };
         };
         for mv in special(Kind::Special) {
@@ -1132,6 +1270,284 @@ fn slide(flow: Res<Flow>, mut parts: Query<(&Slide, &mut UiTransform)>) {
     for (slide, mut transform) in &mut parts {
         transform.translation = Val2::px(slide.0 * left, 0.0);
     }
+}
+
+/// Everything the board of a lesson or trial depends on.
+#[derive(Default, PartialEq)]
+struct Shown {
+    mode: Option<Mode>,
+    task: usize,
+    done: (usize, u32, u32),
+    cheering: bool,
+    show: bool,
+    right: bool,
+    large: bool,
+    signs: Option<Signs>,
+    pad: bool,
+}
+
+/// The current lesson or combo.
+fn school_board(
+    mut commands: Commands,
+    (flow, fight, school): (Res<Flow>, Res<Match>, Res<School>),
+    (save, players): (Res<Save>, Res<Players>),
+    (words, assets, fonts): (Res<Words>, Res<AssetServer>, Res<Fonts>),
+    old: Query<Entity, With<SchoolBoard>>,
+    mut last: Local<Shown>,
+) {
+    // Nothing covers the scene of a Damnation.
+    let scene = matches!(fight.sim.state.fighters[0].action, Action::Damning(_));
+    let visible = flow.learning() && flow.screen == Screen::Fight && !scene;
+    let right = fight.sim.state.fighters[0].facing > 0;
+    let now = Shown {
+        mode: visible.then_some(flow.mode),
+        task: flow.task,
+        done: (school.attempt.done, school.count, school.parts),
+        cheering: school.cheering(),
+        show: school.show.is_some(),
+        right,
+        large: save.settings.large,
+        signs: players.signs[0],
+        pad: players.pads[0].is_some(),
+    };
+    if now == *last {
+        return;
+    }
+    for board in &old {
+        commands.entity(board).despawn();
+    }
+    let facing = if right { 1.0 } else { -1.0 };
+    let pen = Pen {
+        assets: &assets,
+        fonts: &fonts,
+        words: &words,
+        large: now.large,
+    };
+    let layer = Node {
+        position_type: PositionType::Absolute,
+        width: percent(100),
+        height: percent(100),
+        ..default()
+    };
+    if visible {
+        commands.spawn((SchoolBoard, layer)).with_children(|board| {
+            if now.cheering {
+                let place = (560.0, 800.0, 800.0);
+                pen.line(board, place, 0, "Well done", 120.0, GOLD, true);
+            }
+            if flow.mode == Mode::Trials {
+                trial_steps(&pen, board, &flow, &fight.sim.defs[0], &school, facing);
+            } else {
+                let pad = now.pad.then_some(now.signs);
+                lesson(
+                    &pen,
+                    board,
+                    &flow,
+                    &fight.sim.defs[0],
+                    &school,
+                    &save,
+                    pad,
+                    facing,
+                );
+            }
+        });
+    }
+    *last = now;
+}
+
+/// A dark plate, so that text stays readable in front of every arena.
+fn plate(page: Parent, height: f32) {
+    let node = at(44.0, 236.0, 500.0, height);
+    page.spawn((node, BackgroundColor(IRON.with_alpha(0.84))));
+}
+
+fn trial_steps(
+    pen: &Pen,
+    page: Parent,
+    flow: &Flow,
+    def: &FighterDef,
+    school: &School,
+    facing: f32,
+) {
+    let Some(trial) = school.trial(&def.id, flow.task) else {
+        return;
+    };
+    plate(page, 100.0 + 80.0 * trial.steps.len() as f32);
+    let name = pen.words.fill(
+        "Combo {} of {}",
+        &[&(flow.task + 1).to_string(), &COMBOS.to_string()],
+    );
+    pen.line(page, (72.0, 248.0, 440.0), -1, &name, 54.0, BONE, true);
+    for (index, (_, id)) in trial.steps.iter().enumerate() {
+        let y = 322.0 + 80.0 * index as f32;
+        let done = index < school.attempt.done;
+        if done {
+            // A lit bar beside everything that worked.
+            page.spawn((at(56.0, y + 4.0, 6.0, 62.0), BackgroundColor(EMBER)));
+        }
+        let color = if done { EMBER } else { BONE };
+        pen.step(page, (78.0, y), def, id, facing, color);
+    }
+    let y = 336.0 + 80.0 * trial.steps.len() as f32;
+    let text = if school.show.is_some() {
+        "Watch. Any button: your turn"
+    } else {
+        "Esc or Start: let it be shown"
+    };
+    let faint = BONE.with_alpha(0.75);
+    pen.line(page, (50.0, y + 6.0, 560.0), -1, text, 27.0, faint, false);
+}
+
+/// `pad` is set while a gamepad is in use.
+fn lesson(
+    pen: &Pen,
+    page: Parent,
+    flow: &Flow,
+    def: &FighterDef,
+    school: &School,
+    save: &Save,
+    pad: Option<Option<Signs>>,
+    facing: f32,
+) {
+    let Some(lesson) = LESSONS.get(flow.task) else {
+        return;
+    };
+    // The text breaks into lines of about 40 letters.
+    let print = print(30.0, pen.large);
+    let letters = pen.words.say(lesson.text).chars().count() as f32;
+    let lines = (letters * print / 1130.0).ceil();
+    let text_height = lines * print * 1.2 + 30.0;
+    let count = lesson.press.len();
+    plate(page, 150.0 + text_height + 50.0 * count as f32);
+    let number = (flow.task + 1).to_string();
+    let place = pen
+        .words
+        .fill("Lesson {} of {}", &[&number, &LESSONS.len().to_string()]);
+    pen.line(page, (72.0, 250.0, 440.0), -1, &place, 28.0, GOLD, false);
+    if lesson.times > 1 {
+        let done = school.count.min(lesson.times).to_string();
+        let text = pen
+            .words
+            .fill("{} of {}", &[&done, &lesson.times.to_string()]);
+        pen.line(page, (72.0, 250.0, 444.0), 1, &text, 28.0, EMBER, false);
+    }
+    pen.line(
+        page,
+        (72.0, 284.0, 450.0),
+        -1,
+        lesson.title,
+        58.0,
+        BONE,
+        true,
+    );
+    pen.line(
+        page,
+        (72.0, 362.0, 450.0),
+        -1,
+        lesson.text,
+        30.0,
+        BONE,
+        false,
+    );
+    let controls = &save.settings.controls;
+    for (index, row) in lesson.press.iter().enumerate() {
+        let y = 370.0 + text_height + 50.0 * index as f32;
+        let done = school.parts >> index & 1 == 1;
+        if done {
+            page.spawn((at(56.0, y - 2.0, 6.0, 40.0), BackgroundColor(EMBER)));
+        }
+        let mut left = 78.0;
+        for (part, press) in row.iter().enumerate() {
+            let direction = |dir: Dir| {
+                let action = match (dir, facing > 0.0) {
+                    (Dir::Up, _) => 0,
+                    (Dir::Down, _) => 1,
+                    (Dir::Back, true) | (Dir::Forward, false) => 2,
+                    _ => 3,
+                };
+                (
+                    Trigger {
+                        motion: vec![dir],
+                        hold: None,
+                        button: Key::LP,
+                    },
+                    action,
+                )
+            };
+            let (trigger, action) = match press {
+                Press::Forward => direction(Dir::Forward),
+                Press::Back => direction(Dir::Back),
+                Press::Up => direction(Dir::Up),
+                Press::Down => direction(Dir::Down),
+                Press::Button(button) => {
+                    let text = pen.words.say(button_name(*button));
+                    let text = if part > 0 {
+                        ["+ ", &text].concat()
+                    } else {
+                        text
+                    };
+                    let key = 4 + *button as usize;
+                    left = pen.word(page, (left, y), &text, GOLD);
+                    left = key_cap(pen, page, (left, y), controls, key, pad);
+                    continue;
+                }
+                Press::Move(_) | Press::Damnation(_) => {
+                    let Some(trigger) = command_of(def, press) else {
+                        continue;
+                    };
+                    for dir in trigger.motion.iter().chain(&trigger.hold) {
+                        pen.arrow(page, (left, y), degrees(*dir, facing), 32.0);
+                        left += 36.0;
+                    }
+                    let text = pen.words.say(button_name(trigger.button));
+                    let key = 4 + trigger.button as usize;
+                    left = pen.word(page, (left + 4.0, y), &["+ ", &text].concat(), GOLD);
+                    left = key_cap(pen, page, (left, y), controls, key, pad);
+                    continue;
+                }
+            };
+            for dir in &trigger.motion {
+                pen.arrow(page, (left, y), degrees(*dir, facing), 32.0);
+                left += 40.0;
+            }
+            // Arrows speak for themselves on a gamepad.
+            if pad.is_none() && row.len() == 1 {
+                left = key_cap(pen, page, (left, y), controls, action, pad);
+            }
+        }
+    }
+}
+
+/// The key or gamepad button of an action. Returns where it ends.
+fn key_cap(
+    pen: &Pen,
+    page: Parent,
+    (x, y): (f32, f32),
+    controls: &Controls,
+    action: usize,
+    pad: Option<Option<Signs>>,
+) -> f32 {
+    let name = match pad {
+        Some(signs) => {
+            let names = controls.buttons(0, action, signs);
+            names.first().map(|name| pen.words.say(name))
+        }
+        None => Some(pen.words.say(&key_name(controls.keys[0][action]))),
+    };
+    let Some(name) = name else { return x };
+    let width = 24.0 + name.chars().count() as f32 * print(28.0, pen.large) * 0.5;
+    let mut node = at(x, y, width, 38.0);
+    node.border = UiRect::all(px(2));
+    node.border_radius = BorderRadius::all(px(5));
+    node.justify_content = JustifyContent::Center;
+    node.align_items = AlignItems::Center;
+    page.spawn((
+        node,
+        BorderColor::all(BONE.with_alpha(0.7)),
+        BackgroundColor(Color::BLACK.with_alpha(0.55)),
+    ))
+    .with_child(pen.text(&name, 28.0, BONE, false));
+    x + width + 12.0
 }
 
 /// Inputs, frame data and the recorder.
