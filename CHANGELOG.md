@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-21)
 
 - New logo: the script in black iron with red edges, grown over with blood red thorns. It is forged on the title
   screen, then moves to the beat of the title theme
