@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cli::Gore;
 use crate::controls::Controls;
+use crate::words::Language;
 
 /// Format of the file.
 const VERSION: u32 = 1;
@@ -44,8 +45,19 @@ pub struct Settings {
     pub seconds: u32,
     /// Picture quality.
     pub quality: Quality,
+    /// Lines of the scene, 0 for what suits the quality.
+    pub lines: u32,
+    /// Most pictures a second, 0 for as many as the screen shows.
+    pub frames: u32,
     /// Fills the screen.
     pub fullscreen: bool,
+    /// Language of all texts. Saves from before there was a choice stay English.
+    #[serde(default)]
+    pub language: Language,
+    /// Larger small print.
+    pub large: bool,
+    /// Numbers above the fighters.
+    pub markers: bool,
     /// No flashes and no shaking camera.
     pub calm: bool,
     /// Gamepads shake on impacts.
@@ -66,7 +78,12 @@ impl Default for Settings {
             level: Difficulty::default(),
             seconds: 99,
             quality: Quality::High,
+            lines: 0,
+            frames: 0,
             fullscreen: false,
+            language: Language::of_system(),
+            large: false,
+            markers: false,
             calm: false,
             rumble: true,
             controls: Controls::default(),

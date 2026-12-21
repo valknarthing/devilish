@@ -63,8 +63,9 @@ Gamepads join when you press any button: the first one becomes player one.
 | Menus: choose, back | A, B / Cross, Circle | J or Enter, K or Esc | Numpad 1, Numpad 2 |
 
 All of it can be changed under Options, Controls. Keys are physical positions, so they work on every
-keyboard layout. F11 switches to full screen. Options also has a calm picture without flashes and
-shaking, and four levels of picture quality. The rules are explained in
+keyboard layout. F11 switches to full screen. Under Options you also find German and English texts,
+four levels of picture quality, sharpness, a limit of pictures a second, larger small print, numbers
+above the fighters, and a calm picture without flashes and shaking. The rules are explained in
 [docs/GAMEPLAY.md](docs/GAMEPLAY.md).
 
 ## Develop

@@ -32,6 +32,7 @@ mod rumble;
 mod save;
 mod stage;
 mod training;
+mod words;
 
 use bevy::prelude::*;
 use bevy::window::{PresentMode, WindowResolution};
@@ -53,6 +54,14 @@ fn main() -> AppExit {
     let place = save::Place::find();
     place.report_crashes();
     let save = save::Save::load(&place);
+    let mut words = match words::Words::load(&assets) {
+        Ok(words) => words,
+        Err(message) => {
+            eprintln!("devilish: {message}");
+            return AppExit::error();
+        }
+    };
+    words.language = save.settings.language;
     let mut options = options;
     if !options.gore_given {
         options.gore = save.settings.gore;
@@ -123,6 +132,7 @@ fn main() -> AppExit {
         .insert_resource(looks)
         .insert_resource(flow)
         .insert_resource(save)
+        .insert_resource(words)
         .insert_resource(place)
         .insert_resource(bridge::AssetFolder(assets))
         .add_plugins((

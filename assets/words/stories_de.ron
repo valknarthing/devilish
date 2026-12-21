@@ -1,0 +1,75 @@
+// The German stories, in the form of `stories.ron`.
+{
+    "lucifer": (
+        wish: "Einmal wurde ich hinabgestürzt. Diesmal wähle ich, wo ich lande.",
+        taunt: "Du betest sehr schön von da unten.",
+        ending: [
+            "Der Thron ist leer, und er passt.",
+            "Luzifer setzt sich, wartet auf den Triumph und hört nur den Wind im zerborstenen Firmament.",
+            "Über der Wunde im Himmel erlischt ein einzelner Stern. Irgendwo hat jemand begonnen, ihn zu vermissen.",
+        ],
+    ),
+    "hel": (
+        wish: "Die Toten kommen immer früher. Ich möchte ein Wort mit dem reden, der sie schickt.",
+        taunt: "Dein Bett ist schon gemacht. Es ist kalt.",
+        ending: [
+            "Hel liest das Buch des Teufels bis zur letzten Seite und klappt es zu.",
+            "Jeder Name darin war ihr vor langer Zeit versprochen. Sie bringt sie heim, einen nach dem anderen.",
+            "Zum ersten Mal seit einem Zeitalter sind die Tore von Helheim geschlossen, denn es ist voll von Frieden.",
+        ],
+    ),
+    "lord": (
+        wish: "Die Ewigkeit ist teuer. Jemand muss für sie bezahlen.",
+        taunt: "Ein dünner Jahrgang. Selbst Statuen schmecken besser.",
+        ending: [
+            "Das Blut des Teufels ist älter als die Welt, und der Lord trinkt, bis der Kelch leer ist.",
+            "Im Morgengrauen tritt er auf seinen Balkon, und die Sonne verbrennt ihn nicht mehr.",
+            "Sie wärmt ihn auch nicht. Er hatte vergessen, dass ihm das fehlen würde.",
+        ],
+    ),
+    "queen": (
+        wish: "Dort unten gibt es eine Krone, die noch nicht mir gehört.",
+        taunt: "Knie nieder. Ach, das tust du ja schon.",
+        ending: [
+            "Sie lässt die Hörner absägen und mit Rubinen besetzen.",
+            "Die Verdammten jubeln, weil es ihnen befohlen wurde. Es ist die lauteste Stille, die sie je besaß.",
+            "Niemand wird ihr je wieder widersprechen. Sie beginnt, auf jemanden zu warten, der es tut.",
+        ],
+    ),
+    "marquis": (
+        wish: "Mir wurde ein Tanz am Ende der Welt versprochen.",
+        taunt: "Geführt hast du schlecht, aber gefallen bist du wunderschön.",
+        ending: [
+            "Der Marquis verbeugt sich vor dem gefallenen Teufel und setzt dessen totes Lächeln auf.",
+            "Der Maskenball geht nun im neunten Kreis weiter, und alle Gäste tragen dasselbe Gesicht.",
+            "Als die Musik verstummt, lässt sich die Maske nicht mehr abnehmen.",
+        ],
+    ),
+    "harpy": (
+        wish: "Sie nannten mich heilig, solange ich ihre Toten trug. Dann gingen die Toten aus.",
+        taunt: "Lieg still. Ich nehme nur, was übrig ist.",
+        ending: [
+            "Sie trägt den Teufel in ihren Krallen aus der Grube, durch alle neun Kreise hinauf.",
+            "Im Licht ist kaum noch etwas von ihm übrig: ein wenig Asche, ein wenig Scham.",
+            "Der Schwarm zieht einen Kreis und kehrt heim. Der Sturm über dem Horst schweigt.",
+        ],
+    ),
+    "reaper": (
+        wish: "Ein Name auf meiner Liste ist seit Anbeginn überfällig.",
+        taunt: "Nicht zu früh. Nicht zu spät. Jetzt.",
+        ending: [
+            "Das letzte Korn fällt, und der Teufel wird gestrichen.",
+            "Die Sanduhr ist leer. Niemand ist mehr da, um sie umzudrehen, also setzt sich der Schnitter daneben.",
+            "Nach einer Weile hört man ein erstes, kleines Korn. Es war nur eine von vielen.",
+        ],
+    ),
+    "devil": (
+        wish: "Sieben Schlüssel, sieben Narren. Danke fürs Öffnen der Tür.",
+        taunt: "Willkommen daheim.",
+        ending: [
+            "Die Ketten liegen in sieben Stücken, und der Teufel steigt die Treppe hinauf, die sie bewachten.",
+            "Die Welt da oben ist laut, hell und sehr damit beschäftigt, grausam zu sein. Hilfe braucht sie nicht.",
+            "Also geht der Teufel wieder hinunter, schließt die Tür von innen ab und behält den Schlüssel.",
+        ],
+    ),
+}

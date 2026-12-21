@@ -11,6 +11,7 @@ use crate::arena::{ARENAS, home};
 use crate::cli::Gore;
 use crate::controls::{ACTIONS, Controls, DIRECTIONS};
 use crate::save::{LOUDEST, Quality, Save};
+use crate::words::Language;
 
 /// Seconds on the title screen before the game plays by itself.
 const IDLE: f32 = 30.0;
@@ -106,6 +107,10 @@ pub enum Screen {
     Initials,
     Scores,
     Options,
+    /// Options for the picture.
+    Picture,
+    /// Options that make reading and following easier.
+    Access,
     Controls,
     Credits,
 }
@@ -240,9 +245,91 @@ pub const MENU: [(&str, &str); 8] = [
     ("Survival", "One life. No end of enemies."),
     ("Training", "A dummy that never complains."),
     ("Highscores", "Names that are still remembered."),
-    ("Options", "Sound, blood, picture and controls."),
+    ("Options", "Language, sound, blood, picture and controls."),
     ("Leave", "Back to the living."),
 ];
+
+/// A line of the options pages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub enum Choice {
+    Language,
+    Music,
+    Effects,
+    Gore,
+    Seconds,
+    Rumble,
+    Picture,
+    Access,
+    Controls,
+    Credits,
+    Quality,
+    Lines,
+    Frames,
+    Fullscreen,
+    Large,
+    Markers,
+    Calm,
+    Back,
+}
+
+impl Choice {
+    /// Lines of an options page.
+    pub fn all(screen: Screen) -> &'static [Self] {
+        match screen {
+            Screen::Picture => &[
+                Self::Quality,
+                Self::Lines,
+                Self::Frames,
+                Self::Fullscreen,
+                Self::Back,
+            ],
+            Screen::Access => &[Self::Large, Self::Markers, Self::Calm, Self::Back],
+            _ => &[
+                Self::Language,
+                Self::Music,
+                Self::Effects,
+                Self::Gore,
+                Self::Seconds,
+                Self::Rumble,
+                Self::Picture,
+                Self::Access,
+                Self::Controls,
+                Self::Credits,
+                Self::Back,
+            ],
+        }
+    }
+
+    /// Name on the page.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Language => "Language",
+            Self::Music => "Music",
+            Self::Effects => "Effects",
+            Self::Gore => "Gore",
+            Self::Seconds => "Round length",
+            Self::Rumble => "Rumble",
+            Self::Picture => "Picture",
+            Self::Access => "Reading and seeing",
+            Self::Controls => "Controls",
+            Self::Credits => "Credits",
+            Self::Quality => "Picture quality",
+            Self::Lines => "Sharpness",
+            Self::Frames => "Pictures a second",
+            Self::Fullscreen => "Full screen",
+            Self::Large => "Small print",
+            Self::Markers => "Numbers above fighters",
+            Self::Calm => "Flashes and shaking",
+            Self::Back => "Back",
+        }
+    }
+}
+
+/// Lines of the scene to choose from. 0 follows the quality, the last one is every pixel.
+pub const LINES: [u32; 6] = [0, 720, 900, 1080, 1440, u32::MAX];
+/// Most pictures a second to choose from. 0 follows the screen.
+pub const FRAMES: [u32; 4] = [0, 120, 60, 30];
 
 /// Entries of the pause menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -386,6 +473,8 @@ impl Flow {
                 | Screen::Arena
                 | Screen::Scores
                 | Screen::Options
+                | Screen::Picture
+                | Screen::Access
                 | Screen::Controls
                 | Screen::Credits
                 | Screen::Initials
@@ -555,9 +644,9 @@ impl Flow {
             Screen::Freed if nav.ok || nav.start => self.rank(save),
             Screen::Initials => self.write_initials(nav, save),
             Screen::Scores => self.browse_scores(nav),
-            Screen::Options => self.adjust_options(nav, save),
+            Screen::Options | Screen::Picture | Screen::Access => self.adjust_options(nav, save),
             Screen::Controls => self.choose_control(nav, save),
-            Screen::Credits => self.options_at(9),
+            Screen::Credits => self.options_at(Choice::Credits),
             _ => {}
         }
     }
@@ -996,72 +1085,82 @@ impl Flow {
         }
     }
 
-    /// Lines of the options page.
-    pub const OPTIONS: [&'static str; 11] = [
-        "Music",
-        "Effects",
-        "Gore",
-        "Round length",
-        "Picture quality",
-        "Full screen",
-        "Flashes and shaking",
-        "Rumble",
-        "Controls",
-        "Credits",
-        "Back",
-    ];
-
     /// Back to a line of the options page.
-    fn options_at(&mut self, line: usize) {
+    fn options_at(&mut self, line: Choice) {
         self.show(Screen::Options);
-        self.cursor = line;
+        let all = Choice::all(Screen::Options);
+        self.cursor = all.iter().position(|one| *one == line).unwrap_or(0);
+    }
+
+    /// One page up from an options page. What was changed is stored.
+    fn leave_options(&mut self) {
+        self.orders.push(Order::Store);
+        match self.screen {
+            Screen::Picture => self.options_at(Choice::Picture),
+            Screen::Access => self.options_at(Choice::Access),
+            _ => self.show(Screen::Menu),
+        }
     }
 
     fn adjust_options(&mut self, nav: Nav, save: &mut Save) {
         if nav.back {
-            self.orders.push(Order::Store);
-            self.show(Screen::Menu);
-            return;
+            return self.leave_options();
         }
-        let side = nav.side();
-        let chosen = self.list(nav, Self::OPTIONS.len());
-        match chosen {
-            Some(8) => {
-                self.column = 0;
-                return self.show(Screen::Controls);
+        let all = Choice::all(self.screen);
+        let chosen = self.list(nav, all.len()).is_some();
+        let line = all[self.cursor];
+        if chosen {
+            match line {
+                Choice::Picture => return self.show(Screen::Picture),
+                Choice::Access => return self.show(Screen::Access),
+                Choice::Controls => {
+                    self.column = 0;
+                    return self.show(Screen::Controls);
+                }
+                Choice::Credits => return self.show(Screen::Credits),
+                Choice::Back => return self.leave_options(),
+                _ => {}
             }
-            Some(9) => return self.show(Screen::Credits),
-            Some(10) => {
-                self.orders.push(Order::Store);
-                return self.show(Screen::Menu);
-            }
-            _ => {}
         }
-        let side = if chosen.is_some() { 1 } else { side };
+        let side = if chosen { 1 } else { nav.side() };
         if side == 0 {
             return;
         }
         let set = &mut save.settings;
         let volume = |now: u32| {
-            if chosen.is_some() && now == LOUDEST {
+            if chosen && now == LOUDEST {
                 0
             } else {
                 now.saturating_add_signed(side).min(LOUDEST)
             }
         };
-        match self.cursor {
-            0 => set.music = volume(set.music),
-            1 => set.effects = volume(set.effects),
-            2 => set.gore = turn(&[Gore::Full, Gore::Reduced, Gore::Off], set.gore, side),
-            3 => set.seconds = turn(&[99, 60, 30, 0], set.seconds, side),
-            4 => {
+        match line {
+            Choice::Language => {
+                let all = [Language::English, Language::German];
+                set.language = turn(&all, set.language, side);
+            }
+            Choice::Music => set.music = volume(set.music),
+            Choice::Effects => set.effects = volume(set.effects),
+            Choice::Gore => {
+                set.gore = turn(&[Gore::Full, Gore::Reduced, Gore::Off], set.gore, side);
+            }
+            Choice::Seconds => set.seconds = turn(&[99, 60, 30, 0], set.seconds, side),
+            Choice::Rumble => set.rumble = !set.rumble,
+            Choice::Quality => {
                 let all = [Quality::Low, Quality::Medium, Quality::High, Quality::Ultra];
                 set.quality = turn(&all, set.quality, side);
             }
-            5 => set.fullscreen = !set.fullscreen,
-            6 => set.calm = !set.calm,
-            7 => set.rumble = !set.rumble,
-            _ => {}
+            Choice::Lines => set.lines = turn(&LINES, set.lines, side),
+            Choice::Frames => set.frames = turn(&FRAMES, set.frames, side),
+            Choice::Fullscreen => set.fullscreen = !set.fullscreen,
+            Choice::Large => set.large = !set.large,
+            Choice::Markers => set.markers = !set.markers,
+            Choice::Calm => set.calm = !set.calm,
+            Choice::Picture
+            | Choice::Access
+            | Choice::Controls
+            | Choice::Credits
+            | Choice::Back => return,
         }
         self.sound("step");
     }
@@ -1069,7 +1168,7 @@ impl Flow {
     fn choose_control(&mut self, nav: Nav, save: &mut Save) {
         if nav.back {
             self.orders.push(Order::Store);
-            return self.options_at(8);
+            return self.options_at(Choice::Controls);
         }
         if nav.side() != 0 {
             self.column = (self.column + 4).saturating_add_signed(nav.side() as isize) % 4;
@@ -1081,7 +1180,7 @@ impl Flow {
             Some(line) if line == count => save.settings.controls = Controls::default(),
             Some(line) if line > count => {
                 self.orders.push(Order::Store);
-                self.options_at(8);
+                self.options_at(Choice::Controls);
             }
             // The directions of a gamepad are fixed.
             Some(line) => self.waiting = self.column < 2 || line >= DIRECTIONS,
@@ -1502,17 +1601,44 @@ mod tests {
     #[test]
     fn options_are_stored() {
         let mut player = Player::new();
+        player.save.settings.language = Language::English;
         player.flow.show(Screen::Options);
+        player.right(1);
+        assert_eq!(player.save.settings.language, Language::German);
+        player.down(1);
         player.press(Nav {
             left: true,
             ..Nav::default()
         });
         player.down(2);
         player.right(1);
-        player.down(2);
+        player.down(3);
+        // Left and right open no page.
+        player.right(1);
+        assert_eq!(player.flow.screen, Screen::Options);
+        player.ok();
+        assert_eq!(player.flow.screen, Screen::Picture);
         player.ok();
         assert_eq!(player.save.settings.quality, Quality::Ultra);
-        player.down(6);
+        player.down(1);
+        player.right(5);
+        assert_eq!(player.save.settings.lines, u32::MAX);
+        player.down(1);
+        player.right(2);
+        assert_eq!(player.save.settings.frames, 60);
+        player.down(2);
+        player.ok();
+        assert_eq!(player.flow.screen, Screen::Options);
+        // Back on the line that led there.
+        player.down(1);
+        player.ok();
+        assert_eq!(player.flow.screen, Screen::Access);
+        player.down(1);
+        player.ok();
+        assert!(player.save.settings.markers);
+        player.down(2);
+        player.ok();
+        player.down(3);
         player.ok();
         assert_eq!(player.save.settings.music, LOUDEST - 3);
         assert_eq!(player.save.settings.gore, Gore::Reduced);

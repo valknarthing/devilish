@@ -13,7 +13,9 @@ use crate::bridge::{FightEvent, Match};
 use crate::cli::Options;
 use crate::flow::Flow;
 use crate::model::{Looks, current_scene};
-use crate::stage::palette;
+use crate::save::Save;
+use crate::stage::{Eye, palette};
+use crate::words::Words;
 
 /// Seconds an announcement needs to settle.
 const STAMP: f32 = 0.16;
@@ -59,6 +61,48 @@ struct Banner {
 #[derive(Component)]
 struct Remark(usize, f32);
 
+/// The number above a fighter.
+#[derive(Component)]
+struct Marker(usize);
+
+/// Size of plain text. Small print grows if the player wants that; large text is large enough.
+pub fn print(size: f32, large: bool) -> f32 {
+    if large && size < 50.0 {
+        (size * 1.22).min(50.0)
+    } else {
+        size
+    }
+}
+
+/// The sign of a player: "1" in a square, "2" in a circle, so that nobody needs the colours.
+pub fn badge<'a>(
+    parent: &'a mut ChildSpawnerCommands,
+    font: &Handle<Font>,
+    mut place: Node,
+    who: usize,
+) -> EntityCommands<'a> {
+    place.align_items = AlignItems::Center;
+    place.justify_content = JustifyContent::Center;
+    place.border = UiRect::all(px(3));
+    place.border_radius = BorderRadius::all(percent([18, 50][who]));
+    let color = [palette::EMBER, Color::srgb(0.35, 0.55, 1.0)][who];
+    let mut badge = parent.spawn((
+        place,
+        BackgroundColor(palette::IRON.with_alpha(0.88)),
+        BorderColor::all(color),
+    ));
+    badge.with_child((
+        Text::new(["1", "2"][who]),
+        TextFont {
+            font: font.clone().into(),
+            font_size: FontSize::Px(29.0),
+            ..default()
+        },
+        TextColor(palette::BONE),
+    ));
+    badge
+}
+
 /// The two typefaces of the game.
 #[derive(Resource)]
 pub struct Fonts {
@@ -97,6 +141,10 @@ pub fn plugin(app: &mut App) {
             announce,
             hide_for_scenes,
         ),
+    )
+    .add_systems(
+        PostUpdate,
+        follow_fighters.before(bevy::ui::UiSystems::Prepare),
     );
 }
 
@@ -139,8 +187,10 @@ fn spawn(
     assets: Res<AssetServer>,
     fonts: Res<Fonts>,
     fight: Res<Match>,
+    (save, words): (Res<Save>, Res<Words>),
     old: Query<Entity, Or<(With<Panel>, With<Banner>)>>,
 ) {
+    let large = save.settings.large;
     for entity in &old {
         commands.entity(entity).despawn();
     }
@@ -202,7 +252,7 @@ fn spawn(
         };
         commands.spawn((Panel, name)).with_children(|line| {
             line.spawn(text(&fonts.display, 36.0, palette::BONE))
-                .insert(Text::new(&fight.sim.defs[who].name));
+                .insert(Text::new(words.say(&fight.sim.defs[who].name)));
         });
         for number in 0..fight.sim.rules.rounds_to_win {
             let edge = 806.0 - 40.0 * f32::from(number);
@@ -254,7 +304,7 @@ fn spawn(
             ));
             column.spawn((
                 Label::ComboDamage(who),
-                text(&fonts.plain, 34.0, palette::BONE),
+                text(&fonts.plain, print(34.0, large), palette::BONE),
             ));
         });
         let mut remark = at(202.0, 162.0, 500.0, 50.0);
@@ -266,8 +316,24 @@ fn spawn(
         commands.spawn((Panel, remark)).with_children(|line| {
             line.spawn((
                 Remark(who, 0.0),
-                text(&fonts.plain, 34.0, palette::GOLD.lighter(0.15)),
+                text(
+                    &fonts.plain,
+                    print(34.0, large),
+                    palette::GOLD.lighter(0.15),
+                ),
             ));
+        });
+    }
+    if save.settings.markers {
+        let mut whole = area(0.0, 0.0, 0.0, 0.0);
+        whole.width = percent(100);
+        whole.height = percent(100);
+        commands.spawn((Panel, whole)).with_children(|whole| {
+            for who in 0..2 {
+                let mut place = area(0.0, 0.0, 44.0, 44.0);
+                place.margin = UiRect::new(px(-22), px(0), px(-44), px(0));
+                badge(whole, &fonts.plain, place, who).insert(Marker(who));
+            }
         });
     }
     let mut clock = area(0.0, 8.0, 150.0, 150.0);
@@ -301,7 +367,10 @@ fn spawn(
         ))
         .with_children(|banner| {
             banner.spawn((Label::Title, text(&fonts.display, 104.0, palette::BONE)));
-            banner.spawn((Label::Subtitle, text(&fonts.plain, 40.0, palette::GOLD)));
+            banner.spawn((
+                Label::Subtitle,
+                text(&fonts.plain, print(40.0, large), palette::GOLD),
+            ));
         });
 }
 
@@ -369,10 +438,10 @@ fn update_seals(
 }
 
 /// Title and subtitle for the current moment.
-fn announcement(fight: &Match, looks: &Looks, hidden: bool) -> (String, String) {
+fn announcement(fight: &Match, looks: &Looks, words: &Words, hidden: bool) -> (String, String) {
     let state = &fight.sim.state;
-    let name = |who: usize| fight.sim.defs[who].name.clone();
-    let line = |title: &str, subtitle: &str| (title.to_string(), subtitle.to_string());
+    let wins = |who: usize| words.fill("{} wins", &[&words.say(&fight.sim.defs[who].name)]);
+    let line = |title: &str, subtitle: &str| (words.say(title), words.say(subtitle));
     if hidden {
         return line("", "");
     }
@@ -383,7 +452,7 @@ fn announcement(fight: &Match, looks: &Looks, hidden: bool) -> (String, String) 
             let decisive = needed > 1 && state.wins == [needed - 1; 2];
             let number = ["I", "II", "III", "IV", "V"][usize::from(state.round - 1).min(4)];
             line(
-                &format!("Round {number}"),
+                &words.fill("Round {}", &[number]),
                 if decisive { "The last one" } else { "" },
             )
         }
@@ -396,7 +465,7 @@ fn announcement(fight: &Match, looks: &Looks, hidden: bool) -> (String, String) 
         Phase::RoundOver(Some(who)) => {
             let perfect = !state.fighters[who].hurt;
             let praise = if perfect { "Untouched" } else { "" };
-            (format!("{} wins", name(who)), praise.into())
+            (wins(who), words.say(praise))
         }
         Phase::Judgment(_) if state.phase_frame < 110 => line("Pass judgment", ""),
         Phase::MatchOver(Some(who)) => {
@@ -404,13 +473,12 @@ fn announcement(fight: &Match, looks: &Looks, hidden: bool) -> (String, String) 
             if let devilish_sim::Action::Damned(index) = damned {
                 let kill = index >= fight.sim.defs[who].damnations.len();
                 if kill {
-                    (looks.1.name.clone(), "Stage kill".into())
+                    line(&looks.1.name, "Stage kill")
                 } else {
-                    let title = fight.sim.defs[who].damnations[index].name.clone();
-                    (title, "Damnation".into())
+                    line(&fight.sim.defs[who].damnations[index].name, "Damnation")
                 }
             } else {
-                (format!("{} wins", name(who)), String::new())
+                (wins(who), String::new())
             }
         }
         _ => line("", ""),
@@ -422,11 +490,12 @@ fn update_labels(
     flow: Res<Flow>,
     looks: Res<Looks>,
     options: Res<Options>,
+    words: Res<Words>,
     mut banner: Single<(&mut Banner, &mut Visibility)>,
     mut labels: Query<(&Label, &mut Text, &mut TextColor)>,
 ) {
     let state = &fight.sim.state;
-    let (title, subtitle) = announcement(&fight, &looks, options.empty || !flow.fighting());
+    let (title, subtitle) = announcement(&fight, &looks, &words, options.empty || !flow.fighting());
     for (label, mut text, mut color) in &mut labels {
         let value = match *label {
             Label::Clock => {
@@ -444,11 +513,13 @@ fn update_labels(
                 }
             }
             Label::Combo(who) => match state.fighters[1 - who].combo_hits {
-                hits @ 2.. => format!("{hits} hits"),
+                hits @ 2.. => words.fill("{} hits", &[&hits.to_string()]),
                 _ => String::new(),
             },
             Label::ComboDamage(who) => match &state.fighters[1 - who] {
-                victim if victim.combo_hits >= 2 => format!("{} damage", victim.combo_damage),
+                victim if victim.combo_hits >= 2 => {
+                    words.fill("{} damage", &[&victim.combo_damage.to_string()])
+                }
                 _ => String::new(),
             },
             Label::Title => title.clone(),
@@ -495,10 +566,12 @@ fn remarks(
     mut events: MessageReader<FightEvent>,
     time: Res<Time>,
     fight: Res<Match>,
+    words: Res<Words>,
     mut remarks: Query<(&mut Remark, &mut Text)>,
     mut opened: Local<bool>,
 ) {
-    let mut say = |who: usize, line: String| {
+    let mut say = |who: usize, line: &str| {
+        let line = words.say(line);
         for (mut remark, mut text) in &mut remarks {
             if remark.0 == who {
                 remark.1 = 1.5;
@@ -511,18 +584,18 @@ fn remarks(
             Event::RoundStart { .. } => *opened = false,
             Event::Hit { attacker, .. } if !*opened => {
                 *opened = true;
-                say(attacker, "First blood".into());
+                say(attacker, "First blood");
             }
-            Event::Breaker { who } => say(who, "Breaker".into()),
-            Event::Rise { who } => say(who, "Not dead yet".into()),
-            Event::Countered { who, .. } => say(who, "Countered".into()),
+            Event::Breaker { who } => say(who, "Breaker"),
+            Event::Rise { who } => say(who, "Not dead yet"),
+            Event::Countered { who, .. } => say(who, "Countered"),
             Event::ThrowTech => {
-                say(0, "Throw broken".into());
-                say(1, "Throw broken".into());
+                say(0, "Throw broken");
+                say(1, "Throw broken");
             }
             Event::Enhanced { who, index } => {
                 let name = &fight.sim.defs[who].moves[index].name;
-                say(who, name.split(',').next().unwrap_or(name).into());
+                say(who, name.split(',').next().unwrap_or(name));
             }
             _ => {}
         }
@@ -531,6 +604,26 @@ fn remarks(
         remark.1 -= time.delta_secs();
         if remark.1 <= 0.0 && !text.0.is_empty() {
             text.0.clear();
+        }
+    }
+}
+
+/// Keeps the numbers above the fighters.
+fn follow_fighters(
+    fight: Res<Match>,
+    fixed: Res<Time<Fixed>>,
+    camera: Single<(&Camera, &Transform), With<Eye>>,
+    mut markers: Query<(&Marker, &mut Node)>,
+) {
+    let (camera, eye) = *camera;
+    // The camera has moved in this frame, its global place follows later.
+    let eye = GlobalTransform::from(*eye);
+    for (Marker(who), mut node) in &mut markers {
+        let head = fight.position(*who, fixed.overstep_fraction()) + Vec3::Y * 1.98;
+        if let Some(ndc) = camera.world_to_ndc(&eye, head) {
+            // Below the bars, even in the highest jump.
+            node.left = percent((ndc.x * 0.5 + 0.5) * 100.0);
+            node.top = percent((0.5 - ndc.y * 0.5).clamp(0.24, 1.0) * 100.0);
         }
     }
 }

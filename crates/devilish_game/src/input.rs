@@ -8,7 +8,7 @@ use bevy::input::gamepad::GamepadConnectionEvent;
 use bevy::prelude::*;
 use devilish_sim::InputFrame as I;
 
-use crate::controls::{ACTIONS, BUTTONS, SPECIAL};
+use crate::controls::{ACTIONS, BUTTONS, SPECIAL, Signs};
 use crate::flow::Nav;
 use crate::save::Save;
 
@@ -23,6 +23,8 @@ pub struct Players {
     pressed: [I; 2],
     /// Assigned gamepads.
     pub pads: [Option<Entity>; 2],
+    /// What is printed on their buttons, if that is known.
+    pub signs: [Option<Signs>; 2],
     /// Menu buttons pressed in this frame.
     pub nav: [Nav; 2],
     /// Escape was pressed: back in menus, pause in a fight.
@@ -87,6 +89,7 @@ fn disconnect(mut events: MessageReader<GamepadConnectionEvent>, mut players: Re
         for who in 0..2 {
             if players.pads[who] == Some(event.gamepad) {
                 players.pads[who] = None;
+                players.signs[who] = None;
                 players.lost = true;
             }
         }
@@ -100,6 +103,7 @@ fn join(mut players: ResMut<Players>, pads: Query<(Entity, &Gamepad)>) {
         }
         if let Some(who) = players.pads.iter().position(Option::is_none) {
             players.pads[who] = Some(entity);
+            players.signs[who] = Signs::of(pad.vendor_id());
             info!("gamepad joined as player {}", who + 1);
         }
     }

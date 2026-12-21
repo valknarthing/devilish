@@ -37,6 +37,7 @@ computer, dummy, random inputs, replay ─┤
 | `input`, `controls` | Keys and gamepads, which of them does what, and the button for specials |
 | `rumble` | Shakes gamepads |
 | `save` | Progress, settings, highscores as JSON, with a backup. Damaged files are kept, not overwritten |
+| `words` | German texts from `assets/words/`. Everything drawn by `pages` and `hud` is looked up there; a test reports missing lines |
 | `training` | Dummy, recorder, measured frame advantage |
 | `loading` | Black curtain until models, arena and shaders are ready. The match waits for it. Things that appear only later (severed heads, stones, bats) stand before the camera behind it, so their shaders are built in time: add new ones to `rehearse` |
 | `model` | Fighters: clips, limb placement, weapons, wings, severed heads, and their material (`fighter.wesl`): velvet, light through skin and feathers, glow that grows with the Sin meter |

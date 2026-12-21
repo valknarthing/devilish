@@ -128,6 +128,7 @@ of the move in `Event::Hit`, a final check in `--replay`, a free camera. Trials 
 ### Options and access
 Small: limit of pictures a second, render scale, markers with "1" and "2" and not only colours, larger text. Medium:
 German and English texts in files, button signs by type of gamepad, free choice of gamepad for each player.
+Done since: all of this except the free choice of gamepad.
 HDR output: large, the engine does not offer it ready-made.
 
 ### Online play

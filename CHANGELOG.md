@@ -41,6 +41,12 @@
   longer leave the attacker first to act; a second projectile no longer starts and costs nothing;
   "Untouched" needs a round without any loss of health, healed or not; commands that begin with Down
   also work after crouching
+- German: all menus, attacks and stories can be read in German or English. The first start follows the
+  language of the system, existing saves stay English. The announcer speaks English
+- New options: sharpness of the picture, limit of pictures a second, larger small print, and numbers
+  above the fighters ("1" in a square, "2" in a circle) for players who cannot rely on colours.
+  Picture and reading aids have pages of their own
+- The controls page names the buttons of your gamepad (Xbox, PlayStation or Nintendo)
 - Damnations: "Carrion" and "Fallen Star" follow both fighters into the sky and the body on its way down,
   "Crown of Thorns" ends on the Queen herself; wings of victims hang, trail and sink to the floor
   instead of standing out like boards

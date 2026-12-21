@@ -16,6 +16,7 @@ use crate::loading::Ready;
 use crate::quit::Leave;
 use crate::save::{Place, Save};
 use crate::training::Training;
+use crate::words::Words;
 
 /// Steps between the end of a match and the next screen.
 const LAST_WORDS: u32 = 190;
@@ -84,7 +85,10 @@ fn keep_settings(
 ) {
     let leaving = wishes.read().count() + closed.read().count() > 0;
     if leaving
-        && matches!(flow.screen, Screen::Options | Screen::Controls)
+        && matches!(
+            flow.screen,
+            Screen::Options | Screen::Picture | Screen::Access | Screen::Controls
+        )
         && let Err(problem) = save.store(&place)
     {
         error!("cannot save: {problem}");
@@ -260,6 +264,7 @@ fn apply_settings(
     place: Res<Place>,
     mut options: ResMut<Options>,
     mut window: Single<&mut Window>,
+    mut words: ResMut<Words>,
 ) {
     if keys.just_pressed(KeyCode::F11) {
         save.settings.fullscreen = !save.settings.fullscreen;
@@ -278,6 +283,9 @@ fn apply_settings(
         if window.mode != mode {
             window.mode = mode;
         }
+    }
+    if words.language != save.settings.language {
+        words.language = save.settings.language;
     }
     if save.is_changed() && !options.gore_given && options.gore != save.settings.gore {
         options.gore = save.settings.gore;

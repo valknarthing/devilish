@@ -14,13 +14,16 @@ use serde::Deserialize;
 
 use crate::arena::ARENAS;
 use crate::bridge::{AssetFolder, Match};
-use crate::controls::{ACTIONS, key_name};
-use crate::flow::{COLUMNS, Flow, MENU, Mode, PauseItem, Screen, tables};
-use crate::hud::Fonts;
+use crate::cli::Gore;
+use crate::controls::{ACTIONS, DIRECTIONS, Signs, key_name};
+use crate::flow::{COLUMNS, Choice, Flow, MENU, Mode, PauseItem, Screen, tables};
+use crate::hud::{Fonts, badge, print};
+use crate::input::Players;
 use crate::logo::{Emblem, SHAPE};
-use crate::save::{LOUDEST, Quality, Save};
+use crate::save::{LOUDEST, Quality, Save, Settings};
 use crate::stage::palette::{BONE, EMBER, GOLD, IRON};
 use crate::training::{Tape, Training};
+use crate::words::{Language, Words};
 
 /// Words of a fighter outside of a match.
 #[derive(Clone, Debug, Deserialize)]
@@ -34,29 +37,45 @@ struct Story {
 
 /// Names, titles and stories of all fighters.
 #[derive(Resource)]
-struct Cast(HashMap<String, (FighterDef, Story)>);
+struct Cast {
+    all: HashMap<String, (FighterDef, Story)>,
+    /// The same stories in German.
+    german: HashMap<String, Story>,
+}
 
 impl Cast {
     fn load(assets: &std::path::Path) -> Result<Self, String> {
         let read = |path: String| {
             std::fs::read_to_string(assets.join(&path)).map_err(|error| format!("{path}: {error}"))
         };
-        let mut stories: HashMap<String, Story> =
-            ron::from_str(&read("stories.ron".into())?).map_err(|error| error.to_string())?;
-        ROSTER
+        let stories = |path: &str| -> Result<HashMap<String, Story>, String> {
+            ron::from_str(&read(path.into())?).map_err(|error| format!("{path}: {error}"))
+        };
+        let mut english = stories("stories.ron")?;
+        let all = ROSTER
             .iter()
             .map(|id| {
                 let text = read(format!("fighters/{id}.ron"))?;
                 let def = FighterDef::from_ron(&text).map_err(|error| error.to_string())?;
-                let story = stories.remove(*id).ok_or(format!("{id} has no story"))?;
+                let story = english.remove(*id).ok_or(format!("{id} has no story"))?;
                 Ok((id.to_string(), (def, story)))
             })
-            .collect::<Result<_, String>>()
-            .map(Self)
+            .collect::<Result<_, String>>()?;
+        let german = stories("words/stories_de.ron")?;
+        Ok(Self { all, german })
+    }
+
+    fn def(&self, id: &str) -> &FighterDef {
+        &self.all[id].0
     }
 
     fn name(&self, id: &str) -> &str {
-        &self.0[id].0.name
+        &self.def(id).name
+    }
+
+    fn story(&self, id: &str, language: Language) -> &Story {
+        let german = self.german.get(id).filter(|_| language == Language::German);
+        german.unwrap_or(&self.all[id].1)
     }
 }
 
@@ -92,6 +111,9 @@ pub fn plugin(app: &mut App) {
 struct Pen<'a> {
     assets: &'a AssetServer,
     fonts: &'a Fonts,
+    words: &'a Words,
+    /// Small print is larger.
+    large: bool,
 }
 
 type Parent<'a, 'b> = &'a mut ChildSpawnerCommands<'b>;
@@ -108,16 +130,21 @@ fn at(left: f32, top: f32, width: f32, height: f32) -> Node {
 }
 
 impl Pen<'_> {
-    fn text(&self, text: &str, size: f32, color: Color, display: bool) -> impl Bundle {
+    /// Everything written goes through here and is translated.
+    fn text(&self, text: &str, size: f32, color: Color, display: bool) -> impl Bundle + use<> {
         // The ornate face is wider than the plain one.
-        let size = if display { size * 0.85 } else { size };
+        let size = if display {
+            size * 0.85
+        } else {
+            print(size, self.large)
+        };
         let font = if display {
             self.fonts.display.clone()
         } else {
             self.fonts.plain.clone()
         };
         (
-            Text::new(text),
+            Text::new(self.words.say(text)),
             TextFont {
                 font: font.into(),
                 font_size: FontSize::Px(size),
@@ -142,7 +169,11 @@ impl Pen<'_> {
         color: Color,
         display: bool,
     ) {
-        let (left, top, width) = place;
+        let (left, mut top, width) = place;
+        if !display {
+            // Larger print grows in all directions.
+            top -= (print(size, self.large) - size) * 0.6;
+        }
         let mut node = at(left, top, width, size * 1.3);
         node.height = auto();
         node.justify_content = match align {
@@ -242,7 +273,7 @@ impl Pen<'_> {
             left += size * 1.12;
         }
         let plus = if left > x { "+ " } else { "" };
-        let text = format!("{plus}{}", button(trigger.button));
+        let text = format!("{plus}{}", self.words.say(button(trigger.button)));
         let place = (left + 6.0, y, 400.0);
         self.line(parent, place, -1, &text, size * 0.95, GOLD, false);
     }
@@ -276,12 +307,16 @@ fn draw(
     mut flow: ResMut<Flow>,
     save: Res<Save>,
     fight: Res<Match>,
-    cast: Res<Cast>,
+    (cast, words, players): (Res<Cast>, Res<Words>, Res<Players>),
     assets: Res<AssetServer>,
     fonts: Res<Fonts>,
     old: Query<Entity, With<Page>>,
+    mut signs: Local<[Option<Signs>; 2]>,
 ) {
-    if !flow.dirty {
+    // Another gamepad may have other buttons.
+    let new = flow.screen == Screen::Controls && *signs != players.signs;
+    *signs = players.signs;
+    if !flow.dirty && !new {
         return;
     }
     flow.bypass_change_detection().dirty = false;
@@ -302,6 +337,8 @@ fn draw(
     let pen = Pen {
         assets: &assets,
         fonts: &fonts,
+        words: &words,
+        large: save.settings.large,
     };
     let root = Node {
         position_type: PositionType::Absolute,
@@ -346,8 +383,10 @@ fn draw(
                 Screen::Freed => freed(&pen, page),
                 Screen::Initials => initials(&pen, page, flow, &save),
                 Screen::Scores => scores(&pen, page, flow, &save, &cast),
-                Screen::Options => options(&pen, page, flow, &save),
-                Screen::Controls => controls(&pen, page, flow, &save),
+                Screen::Options | Screen::Picture | Screen::Access => {
+                    options(&pen, page, flow, &save);
+                }
+                Screen::Controls => controls(&pen, page, flow, &save, players.signs),
                 Screen::Credits => credits(&pen, page),
             });
         });
@@ -359,13 +398,13 @@ fn emblem(page: Parent, left: f32, top: f32, width: f32) {
 }
 
 fn title(pen: &Pen, page: Parent) {
-    let version = concat!("Version ", env!("CARGO_PKG_VERSION"));
+    let version = pen.words.fill("Version {}", &[env!("CARGO_PKG_VERSION")]);
     let faint = BONE.with_alpha(0.45);
     pen.line(
         page,
         (1500.0, 1020.0, 390.0),
         1,
-        version,
+        &version,
         28.0,
         faint,
         false,
@@ -403,11 +442,8 @@ fn level(pen: &Pen, page: Parent, flow: &Flow) {
     pen.heading(page, "Difficulty");
     pen.frame(page, (580.0, 270.0, 760.0, 560.0));
     let lines = Difficulty::ALL.map(|level| {
-        let bonus = format!(
-            "score x{}.{}",
-            level.bonus() / 100,
-            level.bonus() % 100 / 10
-        );
+        let factor = pen.words.tenths(level.bonus() / 10);
+        let bonus = pen.words.fill("score x{}", &[&factor]);
         (level.name().to_string(), bonus)
     });
     pen.list(page, (650.0, 325.0, 620.0), &lines, flow.cursor, 64.0);
@@ -457,7 +493,7 @@ fn select(pen: &Pen, page: Parent, flow: &Flow, save: &Save, cast: &Cast) {
             let place = (left, 820.0, 660.0);
             pen.line(page, place, 0, text, 38.0, GOLD, false);
         } else {
-            bust(pen, page, &cast.0[id].0, who, 130.0, !flow.picks[who].done);
+            bust(pen, page, cast.def(id), who, 130.0, !flow.picks[who].done);
         }
     }
     pen.heading(page, heading);
@@ -484,6 +520,12 @@ fn select(pen: &Pen, page: Parent, flow: &Flow, save: &Save, cast: &Cast) {
             let mut cursor = page.spawn((node, BorderColor::all(color)));
             if !flow.picks[who].done {
                 cursor.insert(Pulse);
+            }
+            // Colours alone would not be enough for everyone.
+            if show_second {
+                let corner = [-16.0, size - 24.0][who];
+                let place = at(x + corner, y - 20.0, 40.0, 40.0);
+                badge(page, &pen.fonts.plain, place, who);
             }
         }
     }
@@ -528,7 +570,9 @@ fn candles(pen: &Pen, page: Parent, progress: &Progress, top: f32) {
         .count();
     let text = match count {
         7 => "The Devil is free".to_string(),
-        _ => format!("{count} of 7 chains broken"),
+        _ => pen
+            .words
+            .fill("{} of 7 chains broken", &[&count.to_string()]),
     };
     let place = (0.0, top + 88.0, 1920.0);
     pen.line(page, place, 0, &text, 32.0, BONE.with_alpha(0.7), false);
@@ -536,7 +580,7 @@ fn candles(pen: &Pen, page: Parent, progress: &Progress, top: f32) {
 
 fn card(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast) {
     for who in 0..2 {
-        bust(pen, page, &cast.0[&flow.fighters[who]].0, who, 150.0, false);
+        bust(pen, page, cast.def(&flow.fighters[who]), who, 150.0, false);
     }
     let against = (660.0, 400.0, 600.0);
     pen.line(page, against, 0, "against", 120.0, EMBER, true);
@@ -547,16 +591,20 @@ fn card(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast) {
         ),
         Some(ladder) if flow.mode == Mode::Arcade => {
             let count = ladder.opponents.len();
-            let wish = &cast.0[&ladder.fighter].1.wish;
-            let taunt = &cast.0[ladder.opponent()].1.wish;
+            let wish = &cast.story(&ladder.fighter, pen.words.language).wish;
+            let taunt = &cast.story(ladder.opponent(), pen.words.language).wish;
             let words = if ladder.stage == 0 { wish } else { taunt };
             (
-                format!("Circle {} of {count}", ladder.stage + 1),
+                pen.words.fill(
+                    "Circle {} of {}",
+                    &[&(ladder.stage + 1).to_string(), &count.to_string()],
+                ),
                 words.clone(),
             )
         }
         _ if flow.mode == Mode::Survival => (
-            format!("Enemy {}", flow.streak + 1),
+            pen.words
+                .fill("Enemy {}", &[&(flow.streak + 1).to_string()]),
             "No rest, only a little breath.".to_string(),
         ),
         _ if flow.mode == Mode::Training => {
@@ -565,7 +613,7 @@ fn card(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast) {
         _ => ("Duel".to_string(), String::new()),
     };
     pen.heading(page, &heading);
-    pen.line(page, (310.0, 930.0, 1300.0), 0, &words, 42.0, BONE, false);
+    pen.line(page, (110.0, 930.0, 1700.0), 0, &words, 42.0, BONE, false);
     if let Some(ladder) = flow.ladder.as_ref().filter(|_| flow.mode == Mode::Arcade) {
         let size = 74.0;
         let left = 960.0 - ladder.opponents.len() as f32 * (size + 8.0) / 2.0;
@@ -630,7 +678,8 @@ fn moves(pen: &Pen, page: Parent, fight: &Match) {
             pen.line(page, place, -1, name, size, BONE, false);
             if !note.is_empty() {
                 let color = BONE.with_alpha(0.5);
-                let place = (left + 50.0, y + 36.0, 420.0);
+                let below = if pen.large { 39.0 } else { 36.0 };
+                let place = (left + 50.0, y + below, 420.0);
                 pen.line(page, place, -1, note, 23.0, color, false);
             }
             pen.command(page, (left + 470.0, y), trigger, size);
@@ -657,22 +706,19 @@ fn moves(pen: &Pen, page: Parent, fight: &Match) {
         for mv in def.moves.iter().filter(normal) {
             if let (Some(before), Some(trigger)) = (mv.follows.first(), &mv.trigger) {
                 let first = def.find(before).map_or("", |i| &def.moves[i].name);
-                row(page, &mv.name, trigger, &format!("after {first}"));
+                let note = pen.words.fill("after {}", &[&pen.words.say(first)]);
+                row(page, &mv.name, trigger, &note);
             }
         }
         for scene in def.finishers() {
             let kind = if scene.id == "stage" {
-                "Any arena"
+                "Any arena, {} to {} m away"
             } else {
-                "Damnation"
+                "Damnation, {} to {} m away"
             };
-            let note = format!(
-                "{kind}, {}.{} to {}.{} m away",
-                scene.range.0 / 1000,
-                scene.range.0 % 1000 / 100,
-                scene.range.1 / 1000,
-                scene.range.1 % 1000 / 100
-            );
+            let metres = |range: i32| pen.words.tenths(range.unsigned_abs() / 100);
+            let (near, far) = (metres(scene.range.0), metres(scene.range.1));
+            let note = pen.words.fill(kind, &[&near, &far]);
             row(page, &scene.name, &scene.trigger, &note);
         }
     }
@@ -682,13 +728,17 @@ fn moves(pen: &Pen, page: Parent, fight: &Match) {
 fn result(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast) {
     let winner = flow.outcome.winner;
     let heading = match winner {
-        Some(who) => format!("{} wins", cast.name(&flow.fighters[who])),
+        Some(who) => {
+            let name = pen.words.say(cast.name(&flow.fighters[who]));
+            pen.words.fill("{} wins", &[&name])
+        }
         None => "Draw".to_string(),
     };
     pen.heading(page, &heading);
     if let Some(who) = winner {
-        let words = format!("\"{}\"", cast.0[&flow.fighters[who]].1.taunt);
-        pen.line(page, (310.0, 228.0, 1300.0), 0, &words, 42.0, GOLD, false);
+        let story = cast.story(&flow.fighters[who], pen.words.language);
+        let words = pen.words.fill("\"{}\"", &[&story.taunt]);
+        pen.line(page, (110.0, 228.0, 1700.0), 0, &words, 42.0, GOLD, false);
     }
     if matches!(flow.mode, Mode::Versus | Mode::Computer) {
         pen.frame(page, (610.0, 330.0, 700.0, 470.0));
@@ -720,7 +770,7 @@ fn result(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast) {
             Some(ladder) if flow.mode == Mode::Arcade => ladder.level.bonus(),
             _ => 100 + 10 * flow.streak,
         };
-        let factor = format!("x {}.{}", bonus / 100, bonus % 100 / 10);
+        let factor = format!("x {}", pen.words.tenths(bonus / 10));
         row(page, "Bonus", factor, GOLD);
         row(page, "This match", points(flow.gained), GOLD);
     }
@@ -750,7 +800,8 @@ fn proceed(pen: &Pen, page: Parent, flow: &Flow) {
 
 fn ending(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast, part: usize) {
     let Some(ladder) = &flow.ladder else { return };
-    let (def, story) = &cast.0[&ladder.fighter];
+    let def = cast.def(&ladder.fighter);
+    let story = cast.story(&ladder.fighter, pen.words.language);
     let image = pen.picture(&format!("busts/{}", def.id), false);
     page.spawn((at(90.0, 170.0, 760.0, 760.0), image));
     pen.line(
@@ -771,15 +822,20 @@ fn ending(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast, part: usize) {
         GOLD,
         false,
     );
-    let mut y = 450.0;
+    // Large print can need three lines.
+    let (mut y, step) = if pen.large {
+        (430.0, 184.0)
+    } else {
+        (450.0, 150.0)
+    };
     for (index, text) in story.ending.iter().take(part + 1).enumerate() {
         let color = if index == part {
             BONE
         } else {
             BONE.with_alpha(0.5)
         };
-        pen.line(page, (865.0, y, 880.0), -1, text, 44.0, color, false);
-        y += 150.0;
+        pen.line(page, (865.0, y, 960.0), -1, text, 44.0, color, false);
+        y += step;
     }
     pen.hint(page, "Enter");
 }
@@ -801,7 +857,10 @@ fn initials(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
         .progress
         .place(&tables()[flow.table], flow.points)
         .unwrap_or(0);
-    let text = format!("Place {} with {} points", place + 1, points(flow.points));
+    let text = pen.words.fill(
+        "Place {} with {} points",
+        &[&(place + 1).to_string(), &points(flow.points)],
+    );
     pen.line(page, (0.0, 250.0, 1920.0), 0, &text, 46.0, GOLD, false);
     pen.frame(page, (560.0, 370.0, 800.0, 370.0));
     for (index, letter) in flow.initials.iter().enumerate() {
@@ -848,7 +907,7 @@ fn scores(pen: &Pen, page: Parent, flow: &Flow, save: &Save, cast: &Cast) {
                     "?"
                 };
                 cell(730.0, 260.0, -1, fighter, color);
-                let beaten = format!("{} beaten", entry.wins);
+                let beaten = pen.words.fill("{} beaten", &[&entry.wins.to_string()]);
                 cell(980.0, 240.0, -1, &beaten, color.with_alpha(0.6));
                 cell(1200.0, 300.0, 1, &points(entry.points), color);
             }
@@ -861,62 +920,102 @@ fn scores(pen: &Pen, page: Parent, flow: &Flow, save: &Save, cast: &Cast) {
     );
 }
 
-fn options(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
-    let set = &save.settings;
-    pen.heading(page, "Options");
-    pen.frame(page, (480.0, 226.0, 960.0, 712.0));
+/// Current value of an option.
+fn value(words: &Words, set: &Settings, line: Choice) -> String {
     let volume = |value: u32| match value {
-        0 => "silent".to_string(),
-        LOUDEST => "full".to_string(),
-        _ => format!("{value} of {LOUDEST}"),
+        0 => words.say("silent"),
+        LOUDEST => words.say("full"),
+        _ => words.fill("{} of {}", &[&value.to_string(), &LOUDEST.to_string()]),
     };
-    let switch = |on: bool, names: [&str; 2]| names[usize::from(on)].to_string();
-    let values = [
-        volume(set.music),
-        volume(set.effects),
-        match set.gore {
-            crate::cli::Gore::Full => "full",
-            crate::cli::Gore::Reduced => "reduced",
-            crate::cli::Gore::Off => "off",
-        }
-        .to_string(),
-        match set.seconds {
-            0 => "no limit".to_string(),
-            seconds => format!("{seconds} seconds"),
+    let switch = |on: bool| words.say(if on { "on" } else { "off" });
+    match line {
+        Choice::Language => set.language.name().into(),
+        Choice::Music => volume(set.music),
+        Choice::Effects => volume(set.effects),
+        Choice::Gore => words.say(match set.gore {
+            Gore::Full => "full",
+            Gore::Reduced => "reduced",
+            Gore::Off => "off",
+        }),
+        Choice::Seconds => match set.seconds {
+            0 => words.say("no limit"),
+            seconds => words.fill("{} seconds", &[&seconds.to_string()]),
         },
-        match set.quality {
+        Choice::Quality => words.say(match set.quality {
             Quality::Low => "low",
             Quality::Medium => "medium",
             Quality::High => "high",
             Quality::Ultra => "ultra",
-        }
-        .to_string(),
-        switch(set.fullscreen, ["off", "on"]),
-        switch(set.calm, ["full", "calm"]),
-        switch(set.rumble, ["off", "on"]),
-        String::new(),
-        String::new(),
-        String::new(),
-    ];
-    let lines: Vec<_> = Flow::OPTIONS
-        .iter()
-        .map(ToString::to_string)
-        .zip(values)
-        .collect();
-    pen.list(page, (560.0, 258.0, 800.0), &lines, flow.cursor, 42.0);
-    let words = match flow.cursor {
-        2 => "How Damnations end: severed, with little blood, or burnt to ashes.",
-        3 => "Duels and Versus only. Arcade and Survival always use 99 seconds.",
-        4 => "Finer picture on large screens, smoother edges and shadows. Low has no shadows.",
-        5 => "F11 does the same everywhere.",
-        6 => "Calm: no lightning, no flashing impacts, and the camera stays still.",
-        _ => "",
-    };
-    pen.line(page, (0.0, 950.0, 1920.0), 0, words, 36.0, GOLD, false);
-    pen.hint(page, "Left and right: change");
+        }),
+        Choice::Lines => match set.lines {
+            0 => words.say("as the quality"),
+            u32::MAX => words.say("every pixel"),
+            lines => words.fill("{} lines", &[&lines.to_string()]),
+        },
+        Choice::Frames => match set.frames {
+            0 => words.say("as the screen"),
+            frames => words.fill("at most {}", &[&frames.to_string()]),
+        },
+        Choice::Fullscreen => switch(set.fullscreen),
+        Choice::Rumble => switch(set.rumble),
+        Choice::Markers => switch(set.markers),
+        Choice::Large => words.say(if set.large { "large" } else { "normal" }),
+        Choice::Calm => words.say(if set.calm { "calm" } else { "full" }),
+        Choice::Picture | Choice::Access => "...".into(),
+        Choice::Controls | Choice::Credits | Choice::Back => String::new(),
+    }
 }
 
-fn controls(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
+fn options(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
+    let all = Choice::all(flow.screen);
+    pen.heading(
+        page,
+        match flow.screen {
+            Screen::Picture => "Picture",
+            Screen::Access => "Reading and seeing",
+            _ => "Options",
+        },
+    );
+    let lines: Vec<_> = all
+        .iter()
+        .map(|line| {
+            let value = value(pen.words, &save.settings, *line);
+            (line.name().to_string(), value)
+        })
+        .collect();
+    // The short pages have room for larger lines.
+    let (top, size) = if all.len() > 6 {
+        (226.0, 42.0)
+    } else {
+        (330.0, 50.0)
+    };
+    let height = size * 1.42 * all.len() as f32 + 56.0;
+    pen.frame(page, (440.0, top, 1040.0, height));
+    let place = (520.0, top + 32.0, 880.0);
+    pen.list(page, place, &lines, flow.cursor, size);
+    let words = match all[flow.cursor.min(all.len() - 1)] {
+        Choice::Language => "The announcer speaks English in both languages.",
+        Choice::Gore => "How Damnations end: severed, with little blood, or burnt to ashes.",
+        Choice::Seconds => "Duels and Versus only. Arcade and Survival always use 99 seconds.",
+        Choice::Picture => "Quality, sharpness, pictures a second, full screen.",
+        Choice::Access => "Larger print, numbers above the fighters, no flashes.",
+        Choice::Quality => "Smoother edges, shadows, mirrors and haze. Low has no shadows.",
+        Choice::Lines => "How finely the fight is drawn. Fewer lines are faster, more are sharper.",
+        Choice::Frames => "Fewer pictures save power and keep the computer quiet.",
+        Choice::Fullscreen => "F11 does the same everywhere.",
+        Choice::Large => "Hints, notes and explanations.",
+        Choice::Markers => "Tells the players apart without colours: 1 in a square, 2 in a circle.",
+        Choice::Calm => "Calm: no lightning, no flashing impacts, and the camera stays still.",
+        _ => "",
+    };
+    // Readable over the brightest floor.
+    let shade = BackgroundColor(IRON.with_alpha(0.7));
+    page.spawn((at(0.0, 942.0, 1920.0, 114.0), shade));
+    pen.line(page, (0.0, 950.0, 1920.0), 0, words, 36.0, GOLD, false);
+    pen.hint(page, "Left and right: change    Back: heavy kick or Esc");
+}
+
+fn controls(pen: &Pen, page: Parent, flow: &Flow, save: &Save, signs: [Option<Signs>; 2]) {
     let bound = &save.settings.controls;
     pen.heading(page, "Controls");
     pen.frame(page, (130.0, 226.0, 1660.0, 770.0));
@@ -945,7 +1044,13 @@ fn controls(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
             let text = match column {
                 _ if here && flow.waiting => "press ...".to_string(),
                 0 | 1 => key_name(bound.keys[column][line]),
-                _ => bound.buttons(column - 2, line),
+                _ if line < DIRECTIONS => "D-pad, stick".to_string(),
+                _ => {
+                    let who = column - 2;
+                    let names = bound.buttons(who, line, signs[who]);
+                    let names: Vec<_> = names.iter().map(|name| pen.words.say(name)).collect();
+                    names.join(", ")
+                }
             };
             if here {
                 let mut band = pen.picture("band", false);
@@ -1035,6 +1140,8 @@ fn training_board(
     flow: Res<Flow>,
     fight: Res<Match>,
     training: Res<Training>,
+    save: Res<Save>,
+    words: Res<Words>,
     assets: Res<AssetServer>,
     fonts: Res<Fonts>,
     old: Query<Entity, With<Board>>,
@@ -1048,6 +1155,8 @@ fn training_board(
     let pen = Pen {
         assets: &assets,
         fonts: &fonts,
+        words: &words,
+        large: save.settings.large,
     };
     let mut lines = Vec::new();
     match training.state {
@@ -1059,20 +1168,25 @@ fn training_board(
         let mv = &fight.sim.defs[0].moves[index];
         lines.push((mv.name.clone(), BONE));
         let startup = mv.startup().map_or("-".into(), |frame| frame.to_string());
-        lines.push((format!("Startup {startup}, total {}", mv.total), GOLD));
+        let total = mv.total.to_string();
+        lines.push((
+            words.fill("Startup {}, total {}", &[&startup, &total]),
+            GOLD,
+        ));
     }
     if let Some(lead) = training.advantage {
         let text = match lead {
             0 => "Both act at the same time".to_string(),
-            1.. => format!("You act {lead} frames earlier"),
-            _ => format!("You act {} frames later", -lead),
+            1.. => words.fill("You act {} frames earlier", &[&lead.to_string()]),
+            _ => words.fill("You act {} frames later", &[&(-lead).to_string()]),
         };
         let color = if lead < 0 { EMBER } else { GOLD };
         lines.push((text, color));
     }
     let victim = &fight.sim.state.fighters[1];
     if victim.combo_damage > 0 {
-        lines.push((format!("Damage {}", victim.combo_damage), GOLD));
+        let damage = victim.combo_damage.to_string();
+        lines.push((words.fill("Damage {}", &[&damage]), GOLD));
     }
     commands
         .spawn((
@@ -1118,8 +1232,8 @@ fn training_board(
                     .iter()
                     .filter(|key| input.button(**key))
                     .map(|key| match key {
-                        Key::Block => "Block".to_string(),
-                        Key::Throw => "Throw".to_string(),
+                        Key::Block => words.say("Block"),
+                        Key::Throw => words.say("Throw"),
                         key => format!("{key:?}"),
                     })
                     .collect();
@@ -1141,9 +1255,11 @@ mod tests {
     fn everyone_has_a_story_and_pictures() {
         let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         let cast = Cast::load(&assets).unwrap();
-        assert_eq!(cast.0.len(), ROSTER.len());
+        assert_eq!(cast.all.len(), ROSTER.len());
+        assert_eq!(cast.german.len(), ROSTER.len());
         for id in ROSTER {
-            assert_eq!(cast.0[id].1.ending.len(), 3);
+            assert_eq!(cast.all[id].1.ending.len(), 3);
+            assert_eq!(cast.german[id].ending.len(), 3);
             for folder in ["busts", "portraits"] {
                 let path = assets.join(format!("ui/{folder}/{id}.png"));
                 assert!(path.exists(), "{}", path.display());

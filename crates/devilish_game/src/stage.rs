@@ -11,13 +11,14 @@ use bevy::render::render_resource::{AsBindGroup, TextureFormat};
 use bevy::shader::ShaderRef;
 use bevy::window::PrimaryWindow;
 use devilish_sim::{Event, Phase};
+use std::time::{Duration, Instant};
 
 use crate::arena::Flare;
 use crate::bridge::{FightEvent, Match};
 use crate::cli::Options;
 use crate::flow::Flow;
 use crate::model::{Body, Looks, Shot, current_scene, shown_scene};
-use crate::save::{Quality, Save};
+use crate::save::{Quality, Save, Settings};
 
 /// Colours of the visual identity.
 pub mod palette {
@@ -52,6 +53,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(PreStartup, spawn_camera)
         .init_resource::<Aim>()
         .add_systems(PreUpdate, limit_resolution)
+        .add_systems(Last, limit_frames)
         .add_systems(Update, (apply_quality, react, slow_down, follow).chain());
 }
 
@@ -73,18 +75,39 @@ impl UiMaterial for Enlarged {
 }
 
 /// Largest height of the scene in pixels. Text and displays always use every pixel.
-fn lines(quality: Quality) -> u32 {
-    match quality {
-        Quality::Low => 900,
-        Quality::Medium => 1080,
-        Quality::High => 1160,
-        Quality::Ultra => u32::MAX,
+fn lines(settings: &Settings) -> u32 {
+    match (settings.lines, settings.quality) {
+        (0, Quality::Low) => 900,
+        (0, Quality::Medium) => 1080,
+        (0, Quality::High) => 1160,
+        (0, Quality::Ultra) => u32::MAX,
+        (lines, _) => lines.max(360),
+    }
+}
+
+/// Waits before the next picture if there would be too many a second. The rules are not affected:
+/// they have a clock of their own.
+fn limit_frames(save: Res<Save>, options: Res<Options>, mut due: Local<Option<Instant>>) {
+    let most = save.settings.frames;
+    if most == 0 || options.fps {
+        *due = None;
+        return;
+    }
+    let now = Instant::now();
+    let next = due.map_or(now, |due| {
+        due + Duration::from_secs_f64(1.0 / f64::from(most))
+    });
+    if next > now {
+        std::thread::sleep(next - now);
+        *due = Some(next);
+    } else {
+        // Too late already. Hurrying afterwards would only stutter.
+        *due = Some(now);
     }
 }
 
 /// Size of the scene for a window, or `None` if it fits as it is.
-fn reduced(window: UVec2, quality: Quality) -> Option<UVec2> {
-    let height = lines(quality);
+fn reduced(window: UVec2, height: u32) -> Option<UVec2> {
     (window.y > height).then(|| {
         let width = u64::from(window.x) * u64::from(height) / u64::from(window.y);
         UVec2::new((width as u32).max(1), height)
@@ -106,7 +129,7 @@ fn limit_resolution(
     if size.min_element() == 0 {
         return;
     }
-    let size = reduced(size, save.settings.quality);
+    let size = reduced(size, lines(&save.settings));
     if *last == size {
         return;
     }
@@ -333,7 +356,11 @@ mod tests {
 
     #[test]
     fn large_windows_are_drawn_smaller() {
-        let size = |x, y, quality| reduced(UVec2::new(x, y), quality);
+        let mut settings = Settings::default();
+        let mut size = |x, y, quality| {
+            settings.quality = quality;
+            reduced(UVec2::new(x, y), lines(&settings))
+        };
         assert_eq!(
             size(3840, 2160, Quality::High),
             Some(UVec2::new(2062, 1160))
@@ -341,5 +368,32 @@ mod tests {
         assert_eq!(size(2560, 1080, Quality::High), None);
         assert_eq!(size(1920, 1080, Quality::Low), Some(UVec2::new(1600, 900)));
         assert_eq!(size(7680, 4320, Quality::Ultra), None);
+        // The player's own choice counts more than the quality.
+        settings.lines = 1440;
+        assert_eq!(lines(&settings), 1440);
+        settings.quality = Quality::Low;
+        assert_eq!(lines(&settings), 1440);
+    }
+
+    #[test]
+    fn pictures_are_limited() {
+        let mut save = Save::default();
+        save.settings.frames = 120;
+        let mut app = App::new();
+        app.insert_resource(save)
+            .insert_resource(Options::parse(std::iter::empty()).unwrap())
+            .add_systems(Last, limit_frames);
+        app.update();
+        let start = Instant::now();
+        for _ in 0..12 {
+            app.update();
+        }
+        // Never faster. How much slower depends on what else the computer does.
+        assert!(start.elapsed() >= Duration::from_millis(99));
+        app.world_mut().resource_mut::<Save>().settings.frames = 0;
+        app.update();
+        let start = Instant::now();
+        app.update();
+        assert!(start.elapsed() < Duration::from_millis(99));
     }
 }

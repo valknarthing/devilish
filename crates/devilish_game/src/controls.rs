@@ -25,17 +25,38 @@ pub const ACTIONS: [(&str, u16); 11] = [
 /// Directions come first. On gamepads they are fixed.
 pub const DIRECTIONS: usize = 4;
 
-/// Gamepad buttons that can be bound: names for Xbox and PlayStation.
-pub const BUTTONS: [(GamepadButton, &str); 8] = [
-    (GamepadButton::South, "A / Cross"),
-    (GamepadButton::East, "B / Circle"),
-    (GamepadButton::West, "X / Square"),
-    (GamepadButton::North, "Y / Triangle"),
-    (GamepadButton::RightTrigger, "RB / R1"),
-    (GamepadButton::RightTrigger2, "RT / R2"),
-    (GamepadButton::LeftTrigger, "LB / L1"),
-    (GamepadButton::LeftTrigger2, "LT / L2"),
+/// Gamepad buttons that can be bound: names for Xbox, PlayStation and Nintendo.
+pub const BUTTONS: [(GamepadButton, [&str; 3]); 8] = [
+    (GamepadButton::South, ["A", "Cross", "B"]),
+    (GamepadButton::East, ["B", "Circle", "A"]),
+    (GamepadButton::West, ["X", "Square", "Y"]),
+    (GamepadButton::North, ["Y", "Triangle", "X"]),
+    (GamepadButton::RightTrigger, ["RB", "R1", "R"]),
+    (GamepadButton::RightTrigger2, ["RT", "R2", "ZR"]),
+    (GamepadButton::LeftTrigger, ["LB", "L1", "L"]),
+    (GamepadButton::LeftTrigger2, ["LT", "L2", "ZL"]),
 ];
+
+/// What is printed on the buttons of a gamepad.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(missing_docs)]
+pub enum Signs {
+    Xbox,
+    PlayStation,
+    Nintendo,
+}
+
+impl Signs {
+    /// By the maker's USB number. `None` for all others, which mostly copy one of the first two.
+    pub fn of(vendor: Option<u16>) -> Option<Self> {
+        match vendor? {
+            0x045e | 0x28de => Some(Self::Xbox),
+            0x054c => Some(Self::PlayStation),
+            0x057e => Some(Self::Nintendo),
+            _ => None,
+        }
+    }
+}
 
 /// Bindings of both players.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,17 +162,17 @@ impl Controls {
         Ok(read.filter(Self::valid).unwrap_or_default())
     }
 
-    /// Buttons of an action, for the controls page.
-    pub fn buttons(&self, who: usize, action: usize) -> String {
-        if action < DIRECTIONS {
-            return "D-pad, stick".into();
-        }
+    /// Buttons of an action, for the controls page. Unknown gamepads get the names of Xbox and
+    /// PlayStation.
+    pub fn buttons(&self, who: usize, action: usize, signs: Option<Signs>) -> Vec<String> {
         let names = self.pads[who].iter().zip(BUTTONS);
-        let names = names.filter(|(bound, _)| **bound == action);
         names
-            .map(|(_, (_, name))| name)
-            .collect::<Vec<_>>()
-            .join(", ")
+            .filter(|(bound, _)| **bound == action)
+            .map(|(_, (_, names))| match signs {
+                Some(signs) => names[signs as usize].to_string(),
+                None => format!("{} / {}", names[0], names[1]),
+            })
+            .collect()
     }
 }
 
@@ -228,6 +249,14 @@ mod tests {
             }
         }
         assert_eq!(controls.pads[0], Controls::default().pads[0]);
+    }
+
+    #[test]
+    fn buttons_are_called_what_is_printed_on_them() {
+        let controls = Controls::default();
+        let names = |vendor| controls.buttons(0, 7, Signs::of(vendor)).join(", ");
+        let all = [None, Some(0x045e), Some(0x054c), Some(0x057e)].map(names);
+        assert_eq!(all, ["B / Circle", "B", "Circle", "A"]);
     }
 
     #[test]
