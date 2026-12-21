@@ -9,8 +9,10 @@ import random
 
 from mathutils import Matrix, Vector
 
+import decor
 import forge
 import scenery
+from decor import tower
 from forge import jewel, load, worn
 from kit import boulder, build, join, lathe, place, plain, prism, textured
 
@@ -153,7 +155,9 @@ def banner(static, cloth, metal, position, width=1.3, height=3.4, turn=0.0, stan
     faces = [(k * 11 + c, (k + 1) * 11 + c, (k + 1) * 11 + c + 1, k * 11 + c + 1) for k in range(12) for c in range(10)]
     # Both sides are seen.
     back = [tuple(reversed(f)) for f in faces]
-    parts = [build("banner", verts, faces, cloth, smooth=True, tile=1.2), build("banner", [(x, y + 0.012, z) for x, y, z in verts], back, cloth, smooth=True, tile=1.2),
+    parts = [decor.hang(build("banner", points, sides, cloth, smooth=True), width, -height, 0.0)
+             for points, sides in ((verts, faces), ([(x, y + 0.012, z) for x, y, z in verts], back))]
+    parts += [
              place(pipe("pole", [(-width * 0.6, 0, 0), (width * 0.6, 0, 0)], [0.03, 0.03], metal), (0, 0, 0.02))]
     if stand:
         parts.append(pipe("mast", [(0, 0.06, -z0), (0, 0.06, 0.4)], [0.045, 0.03], metal))
@@ -298,22 +302,6 @@ def cage(metal, bone, dark):
     return join(parts, "cage")
 
 
-def tower(static, stone, glow, position, height, width, spire=1.0):
-    """A far tower with lit windows."""
-    ring = [(width * math.cos(TAU * k / 8), width * math.sin(TAU * k / 8)) for k in range(8)]
-    wide = [(x * 1.2, y * 1.2) for x, y in ring]
-    parts = [prism("body", ring, 0, height, stone), prism("crown", wide, height, height * 1.05, stone),
-             lathe("spire", [(width * 1.05, height * 1.05), (width * 0.45, height * (1.05 + 0.22 * spire)), (0.0, height * (1.05 + 0.6 * spire))], stone, steps=8)]
-    for k in range(4):
-        x, y = wide[2 * k]
-        parts.append(place(lathe("turret", [(width * 0.2, -height * 0.12), (width * 0.24, 0), (width * 0.24, height * 0.08), (0.0, height * 0.3 * spire + height * 0.08)], stone, steps=6), (x, y, height)))
-    for k in range(int(height * 0.8)):
-        x = dice.uniform(-0.55, 0.55) * width
-        z = dice.uniform(0.3, 0.97) * height
-        parts.append(block("window", (width * 0.05, 0.1, width * 0.17), glow, (x, -width * 0.96 + abs(x) * 0.3, z)))
-    static.append(place(join(parts, "tower"), position, (0, 0, dice.uniform(-0.1, 0.1))))
-
-
 # ---------------------------------------------------------------------------------------------
 
 
@@ -322,12 +310,14 @@ def firmament(static):
     steel = plain("OldSteel", (0.32, 0.3, 0.29), 1.0, 0.42)
     gold = plain("OldGold", (0.42, 0.27, 0.1), 1.0, 0.45)
     wood = plain("Shaft", (0.05, 0.03, 0.02), 0, 0.7)
-    cloth = plain("Cloth", (0.2, 0.018, 0.012), 0, 0.85)
+    cloth = decor.woven("HeavenCloth", (0.2, 0.02, 0.014), (0.62, 0.42, 0.16), decor.halo, 311, 0.6)
     rubble(static, marble, 130, 5.4, 10.2, (0.04, 0.34))
     # The swords of an army of angels.
     weapons(static, "firmament", 26, 5.6, 9.2)
     for x, y, turn in ((-7.9, 5.6, 0.35), (8.0, 5.9, -0.35), (-10.6, 8.4, 0.3), (10.9, 8.0, -0.3)):
         banner(static, cloth, gold, (x, y, dice.uniform(3.2, 4.2)), 1.2, dice.uniform(2.0, 2.8), turn, stand=True)
+    # Carrion birds have found the angels.
+    decor.flock("raven", ((-5.2, 13.0, 4.6, 3.2, 1.1), (5.4, 15.0, 5.4, 3.8, 1.2), (0.0, 24.0, 7.8, 8.0, 1.6), (-9.0, 27.0, 7.0, 6.0, 1.6), (10.0, 30.0, 8.0, 6.5, 1.7)), plain("Raven", (0.016, 0.012, 0.014), 0, 0.45))
 
 
 def helheim(static):
@@ -335,7 +325,7 @@ def helheim(static):
     steel = plain("ColdSteel", (0.3, 0.34, 0.38), 1.0, 0.4)
     bone = plain("ColdBone", (0.42, 0.42, 0.42), 0, 0.6)
     dark = plain("Dark", (0.01, 0.01, 0.012), 0, 0.9)
-    cloth = plain("Sail", (0.07, 0.1, 0.15), 0, 0.9)
+    cloth = decor.woven("Sail", (0.06, 0.09, 0.15), (0.34, 0.4, 0.46), decor.ship, 315, 0.7)
     snow = textured("LooseSnow", "snow_02", (0.52, 0.62, 0.78), 0.9)
     light = plain("ColdLight", (0, 0, 0), 0, 1, (0.2, 0.6, 1.0), 5)
     stone = textured("FarStone", "dark_rock", (0.2, 0.25, 0.32))
@@ -372,13 +362,16 @@ def helheim(static):
     scenery.aside(lambda: scenery.ice_falls(static, ("cliff",), falls, 0.0, ice))
     for x, y, h, w in ((-17, 46, 19, 2.4), (-13, 50, 27, 3.0), (18, 44, 22, 2.6), (23, 50, 15, 2.2)):
         tower(static, stone, light, (x, y, 0), h, w, 1.3)
+    # Two ravens that remember everything, and the last lights of the drowned.
+    decor.flock("raven", ((-5.2, 9.4, 4.2, 2.8, 0.95), (5.4, 9.8, 4.6, 3.0, 0.95)), plain("Raven", (0.012, 0.014, 0.02), 0, 0.42))
+    decor.wisps(((-6.5, 8.5, 1.9, 1.6, 0.035), (6.8, 8.0, 2.3, 1.9, 0.04), (0.0, 10.4, 2.6, 2.4, 0.03)), (0.25, 0.8, 1.0))
 
 
 def cathedral(static):
     stone = textured("Tomb", "marble_01", (0.2, 0.16, 0.16), 0.8)
     gold = plain("OldGold", (0.42, 0.26, 0.1), 1.0, 0.42)
     iron = plain("BlackIron", (0.03, 0.027, 0.03), 0.9, 0.5)
-    cloth = textured("Hanging", "velour_velvet", (0.42, 0.1, 0.09))
+    cloth = decor.woven("Hanging", (0.2, 0.012, 0.014), (0.66, 0.44, 0.17), decor.bat, 319, 0.35)
     paper = plain("Paper", (0.42, 0.34, 0.24), 0, 0.8)
     leather = [plain("Leather0", (0.1, 0.025, 0.02), 0, 0.5), plain("Leather1", (0.05, 0.035, 0.03), 0, 0.5)]
     flame = plain("LampFlame", (0, 0, 0), 0, 1, (1.0, 0.4, 0.1), 14)
@@ -395,6 +388,8 @@ def cathedral(static):
     for i in range(12):
         x, y = around(4.8, 8.0)
         static.append(place(goblet(gold), (x, y, 0.045), (math.pi / 2, 0, dice.random() * 6)))
+    # The Lord's household.
+    decor.flock("bat", ((-2.8, 9.0, 3.4, 2.2, 0.9), (2.8, 9.6, 3.9, 2.4, 0.95), (0.0, 12.0, 4.8, 3.4, 1.1), (-3.0, 13.0, 5.2, 2.4, 1.0), (3.4, 7.6, 3.1, 1.9, 0.75)), plain("Bat", (0.014, 0.01, 0.011), 0, 0.5), first=20)
 
 
 def throne(static):
@@ -428,7 +423,7 @@ def masquerade(static):
     black = plain("Lacquer", (0.03, 0.02, 0.035), 0, 0.25)
     violet = plain("Violet", (0.2, 0.05, 0.3), 0, 0.35)
     wood = textured("Table", "diagonal_parquet", (0.13, 0.08, 0.07))
-    linen = plain("Linen", (0.36, 0.32, 0.33), 0, 0.85)
+    linen = decor.woven("Linen", (0.34, 0.3, 0.31), (0.44, 0.4, 0.36), None, 327, 0.5)
     velvet = textured("Drape", "velour_velvet", (0.34, 0.12, 0.38))
     # Tables with what the guests left behind.
     for x, y in ((-6.9, 6.0), (6.8, 5.6), (-5.6, 9.6), (5.8, 9.8), (-9.4, 4.4), (9.6, 4.8)):
@@ -478,8 +473,8 @@ def aerie(static):
     dark = plain("Dark", (0.01, 0.01, 0.012), 0, 0.9)
     steel = plain("RustySteel", (0.2, 0.16, 0.14), 0.9, 0.55)
     wood = textured("Shaft", "bark_brown_02", (0.16, 0.13, 0.11))
-    cloth = plain("Rag", (0.02, 0.13, 0.15), 0, 0.9)
-    quill = plain("Quill", (0.05, 0.22, 0.25), 0, 0.6)
+    cloth = decor.woven("Rag", (0.012, 0.07, 0.085), (0.5, 0.44, 0.3), decor.talons, 323, 0.75)
+    quill = plain("Quill", (0.015, 0.075, 0.09), 0, 0.5)
     light = plain("FarLight", (0, 0, 0), 0, 1, (1.0, 0.55, 0.2), 4)
     # What the Harpy carried up here.
     skulls(static, bone, dark, 26, 4.9, 8.6, 1.8)
@@ -498,6 +493,8 @@ def aerie(static):
         banner(static, cloth, wood, (x, y, dice.uniform(2.4, 3.4)), 0.9, dice.uniform(1.4, 2.0), turn, stand=True)
     for x, y, z, h, w in ((-21, 56, -6, 24, 2.4), (-26, 62, -6, 18, 2.0), (15, 60, -6, 27, 2.5), (19, 66, -6, 20, 2.0), (17, 26, 12, 9, 1.5)):
         tower(static, stone, light, (x, y, z), h, w, 0.8)
+    black = plain("Raven", (0.012, 0.013, 0.018), 0, 0.42)
+    decor.flock("raven", ((0.0, 10.4, 3.9, 4.6, 0.95), (-0.5, 10.8, 4.8, 5.2, 1.0), (4.6, 14.0, 5.0, 3.0, 1.0), (-5.5, 18.0, 6.0, 4.5, 1.2), (6.0, 24.0, 7.5, 6.0, 1.4), (-7.0, 28.0, 8.5, 7.0, 1.5), (3.0, 34.0, 8.0, 9.0, 1.5)), black)
 
 
 def ossuary(static):
@@ -522,6 +519,8 @@ def ossuary(static):
         for x, y, z in ((3.0, 8.0, 4.3), (5.6, 9.4, 5.2), (8.4, 6.4, 4.4)):
             hanging(static, lantern(iron, flame), iron, (side * x, y, z), 12)
     rubble(static, stone, 80, 5.6, 9.8, (0.04, 0.28))
+    # Hours that were never lived.
+    decor.wisps(((-4.6, 7.5, 1.9, 1.5, 0.035), (4.8, 7.8, 2.2, 1.7, 0.04), (-1.5, 9.6, 2.7, 2.2, 0.03), (2.2, 9.2, 1.5, 1.8, 0.03), (0.0, 8.6, 4.0, 3.4, 0.035)), (0.25, 1.0, 0.55))
 
 
 def ninth(static):
@@ -546,6 +545,8 @@ def ninth(static):
     scenery.aside(lambda: scenery.lava_falls(static, ("cliff", "under"), falls, -1.2))
     for x, y, h, w in ((-9, 34, 22, 1.9), (9.5, 35, 25, 2.1), (-17, 42, 30, 2.8), (18, 43, 27, 2.6), (-27, 46, 22, 2.6), (28, 46, 24, 2.6)):
         tower(static, rock, ember, (x, y, -2), h, w, 1.4)
+    # Vermin of the ninth circle.
+    decor.flock("bat", ((-6.4, 15.0, 5.6, 3.6, 1.3), (6.8, 16.0, 6.2, 4.0, 1.4), (0.0, 23.0, 9.2, 7.0, 1.9), (-11.0, 24.0, 7.5, 5.0, 1.8), (12.0, 26.0, 8.5, 6.0, 1.9)), plain("Imp", (0.07, 0.028, 0.02), 0, 0.5), first=20)
 
 
 def dress(name, static):

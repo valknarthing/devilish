@@ -100,7 +100,7 @@ def worn(name, metal, dirt, amount=0.4, rough=0.35, seed=1, size=512):
                    np.clip(rough * (0.75 + 0.5 * lines) + 0.42 * old, 0.05, 1), 1 - 0.75 * old, 2.2)
 
 
-def gemstone(name, colour, light, power=1.0, seed=3, rough=0.13):
+def gemstone(name, colour, light, power=1.0, seed=3, rough=0.13, depth=0.35, tinted=False):
     """Cloudy crystal, brighter at its root. For meshes whose texture runs from root to tip."""
     h, w = 512, 512
     up = np.linspace(0, 1, h)[:, None] * np.ones((1, w))
@@ -110,7 +110,12 @@ def gemstone(name, colour, light, power=1.0, seed=3, rough=0.13):
     inner = np.clip((1 - up) ** 1.7 * 0.75 + 0.42 * veil * (1 - 0.5 * up) + 0.10, 0, 1)
     body = np.asarray(colour)[None, None] * (0.45 + 0.9 * veil[..., None] + 0.5 * crack[..., None])
     shine = np.asarray(light)[None, None] * (inner * (0.55 + 0.6 * fine) + 0.75 * crack)[..., None]
-    return surface(name, body, 0.4 * veil + 0.08 * fine, rough + 0.1 * veil, 0.0, 0.35, shine, power)
+    mat = surface(name, body, 0.4 * veil + 0.08 * fine, rough + 0.1 * veil, 0.0, depth, shine, power)
+    # Light that bounces off takes on some of the colour: otherwise flat sides turn white.
+    if tinted:
+        strong = max(light)
+        mat.node_tree.nodes["Principled BSDF"].inputs["Specular Tint"].default_value = (*(0.12 + 0.88 * c / strong for c in light), 1)
+    return mat
 
 
 # Shapes --------------------------------------------------------------------------------------

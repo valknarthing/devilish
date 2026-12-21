@@ -28,6 +28,11 @@
   (High and Ultra). In the Aerie rain falls into the puddles
 - Fuller arenas: fallen weapons, skulls, rubble, banners, books, tombs, coffins, laid tables, masks,
   lanterns and cages; behind them stranded longships, frozen waterfalls, lava falls and far towers
+- Life in the background: ravens circle around the tree of the Aerie, bats haunt the Cathedral, small
+  lights wander through Helheim and the Ossuary, and couples dance past behind the ball room windows
+- Richer arenas: a moonlit garden behind the ball room, woven banners and a carpet with emblems, carved
+  pews and arches in the Cathedral, an iron-bound gate in Helheim, towers with buttresses and lit
+  windows, worn brass in the floors, rubies without white sides and round stars that twinkle
 - Finer scenery: wrought fire bowls with real coals and an own crown in each arena, tongues of flame
   instead of soft dots, hewn steps before the throne, an engraved halo, lava with a crust, frozen
   waterfalls that cling to the rock, finer rubble, and open lamps in the cathedral

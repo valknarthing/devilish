@@ -49,6 +49,22 @@ fn clouds(start: vec3<f32>) -> f32 {
     return sum;
 }
 
+/// Round points of light of different size. Some of them twinkle.
+fn stars(d: vec3<f32>) -> f32 {
+    let cell = floor(d * 210.0);
+    let luck = hash(cell);
+    let middle = normalize(cell + 0.5) * 210.0;
+    // Only where the whole star lies in its cell.
+    let room = 0.5 - max(max(abs(middle.x - cell.x - 0.5), abs(middle.y - cell.y - 0.5)), abs(middle.z - cell.z - 0.5));
+    if luck < 0.994 || room < 0.2 {
+        return 0.0;
+    }
+    let kind = fract(luck * 7919.0);
+    let far = distance(d * 210.0, middle) / (0.14 + 0.16 * kind * kind);
+    let twinkle = 0.8 + 0.2 * sin(globals.time * (1.0 + 3.0 * kind) + kind * 40.0);
+    return exp(-far * far * 3.0) * (0.5 + 2.2 * kind * kind) * twinkle;
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let d = normalize(in.world_position.xyz - view.world_position);
@@ -88,7 +104,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let horizon = sky.horizon.rgb * smoothstep(sky.horizon.w, sky.horizon.w - 0.54, d.y) * (0.25 + density);
     let lit = sky.glow.rgb * sky.glow.w * glow * glow * (1.15 - cover) * 0.5
         + sky.glow.rgb * vec3(1.05, 2.1, 3.2) * glow * smoothstep(0.47, 0.5, density) * smoothstep(0.58, 0.5, density) * 0.3 * sky.glow.w;
-    let star = step(0.9972, hash(floor(d * 210.0))) * (1.0 - cover) * smoothstep(0.1, 0.5, d.y) * sky.night.w;
+    let star = stars(d) * (1.0 - cover) * smoothstep(0.1, 0.5, d.y) * sky.night.w;
     let light = mix(sky.glow.rgb, vec3(1.0, 0.95, 0.85), 0.35) * core * (4.5 - 3.6 * cover) * sky.glow.w;
     let bolt = vec3(0.55, 0.62, 0.9) * sky.motion.y * (0.1 + smoothstep(0.35, 0.7, density));
     let below = smoothstep(0.0, -0.5, d.y);

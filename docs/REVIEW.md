@@ -142,7 +142,7 @@ way for players to find each other (a room code over a small relay). Large.
 | Package | Gain | Effort | Credits |
 |---|---|---|---|
 | 1. Rules: findings 1 to 12: done | fights feel fair and reliable | | 0 |
-| 2. Older scenery: fire bowls, steps, golden ring, lava, ice, flames and the empty sky in two Damnations: done | even pictures | | 0 |
+| 2. Older scenery: fire bowls, steps, golden ring, lava, ice, flames and the empty sky in two Damnations; later also windows, cloth, pews, gate, towers, inlays and life in the background: done | even pictures | | 0 |
 | 3. Swinging cloth, blinking eyes: done | largest step towards a current console | | 0 |
 | 4. Compressed textures | a third to a quarter of the memory, smaller cards | medium | 0 |
 | 5. Smoothing over time with sharpening | calm edges in motion | medium, risk of ghost images | 0 |

@@ -11,6 +11,7 @@ import bpy
 from mathutils import Matrix, Vector, noise
 
 sys.path.insert(0, str(Path(__file__).parent))
+import decor
 import forge
 import scenery
 from clutter import dress
@@ -217,7 +218,8 @@ def helheim():
     ice = forge.gemstone("Ice", (0.34, 0.52, 0.62), (0.07, 0.26, 0.42), 0.5, 13)
     rune = plain("Rune", (0, 0, 0), 0, 1, (0.1, 0.62, 1.0), 6)
     static = slabs(stone, (1.4, 3.0, 4.7, 6.4))
-    static += [band("inlay", r, w, silver, 0.004) for r, w in ((1.4, 0.07), (4.7, 0.08))]
+    worn_silver = decor.inlay("InlaySilver", (0.55, 0.62, 0.7), (0.05, 0.07, 0.09), 0.5)
+    static += [band("inlay", r, w, worn_silver, 0.004) for r, w in ((1.4, 0.07), (4.7, 0.08))]
     for i in range(7):
         crack((-1.2, 3.8, 0), TAU * i / 7, random.uniform(2.5, 6), 0.02, rune, static, limit=6.2)
 
@@ -255,7 +257,9 @@ def helheim():
         brazier(number, (x, y, 0.03), "helheim")
     dress("helheim", static)
     join(static, "ground")
-    prop("helgate", 7.6, (0, 13.2, -0.1))
+    gate = prop("helgate", 7.6, (0, 13.2, -0.1))
+    frost = decor.inlay("GateIron", (0.17, 0.2, 0.25), (0.3, 0.38, 0.46), 0.45, 341)
+    scenery.aside(lambda: decor.gate_iron(gate, frost, 1.12, (0.75, 2.1, 3.45), 2.75))
     for i in range(12):
         a = random.uniform(0.2, math.pi - 0.2)
         shard = crystal(f"float_shard_{i}", random.uniform(0.3, 0.9), random.uniform(0.07, 0.16), ice)
@@ -267,8 +271,8 @@ def cathedral():
     """The nave of the Lord, seen towards the altar."""
     stone = textured("Stone", "medieval_blocks_02", (0.16, 0.13, 0.14))
     floor = textured("Floor", "monastery_stone_floor", (0.15, 0.12, 0.13), 0.6)
-    carpet = textured("Carpet", "velour_velvet", (0.36, 0.14, 0.12))
-    wood = textured("Wood", "bark_brown_02", (0.16, 0.1, 0.08))
+    carpet = decor.woven("Carpet", (0.16, 0.01, 0.012), (0.55, 0.36, 0.13), decor.bat, 331, 0.45, runner=True)
+    wood = decor.timber("Pew", (0.17, 0.085, 0.045))
     gold = plain("Gold", (0.45, 0.28, 0.1), 1.0, 0.38)
     iron = plain("Iron", (0.035, 0.03, 0.032), 0.9, 0.5)
     wax = plain("Wax", (0.62, 0.52, 0.38), 0, 0.5)
@@ -280,9 +284,7 @@ def cathedral():
     for i in range(-9, 10):
         for j in range(-4, 13):
             static.append(box("slab", (1.46, 1.46, 0.4), floor, (i * 1.5 + 0.75 * (j % 2), j * 1.5, -0.4 + random.uniform(-0.012, 0)), edge=0.014))
-    static.append(box("carpet", (2.8, 18, 0.012), carpet, (0, 8, 0.001)))
-    for side in (-1, 1):
-        static.append(box("hem", (0.1, 18, 0.016), gold, (side * 1.32, 8, 0.001)))
+    static.append(scenery.aside(lambda: decor.runner("carpet", 2.8, -1, 17, carpet), 6))
     # Piers with shafts, arcades and the ribs of the vault.
     rows = (4.6, 9.2, 13.8, 18.4)
     for side in (-1, 1):
@@ -324,6 +326,11 @@ def cathedral():
     static.append(box("back", (8.2, 0.8, 4.3), stone, (0, back, 0)))
     static.append(box("back", (8.2, 0.8, 4), stone, (0, back, 12.3)))
     middle = Vector((0, back - 0.2, 8.3))
+    carved = textured("Carved", "marble_01", (0.2, 0.15, 0.14), 0.75)
+    for side in (-1, 1):
+        for z, tall in ((0.6, 4.4), (5.4, 3.8)):
+            static += scenery.aside(lambda: decor.blind_arcade(carved, side * 6.3, back - 0.4, z, 4, 4.0, tall))
+    static += scenery.aside(lambda: decor.blind_arcade(carved, 0, back - 0.4, 0.6, 8, 8.0, 3.2))
 
     static += [place(part, middle) for part in forge.rose(stone, forge.stained("GlassRose"))]
     # Stone closes the corners around the window.
@@ -339,9 +346,7 @@ def cathedral():
             y = 5.2 + row * 1.5
             x = side * 4.0
             tilt = random.uniform(-0.12, 0.12) + (0.5 if row == 1 and side > 0 else 0)
-            parts = [box("seat", (2.6, 0.42, 0.07), wood, (0, 0, 0.46), edge=0.01), box("rest", (2.6, 0.07, 0.62), wood, (0, -0.24, 0.5), (0.12, 0, 0), edge=0.01)]
-            parts += [box("end", (0.09, 0.6, 1.05), wood, (t * 1.3, -0.05, 0), edge=0.02) for t in (-1, 1)]
-            static.append(place(join(parts, "pew"), (x, y, 0), (0, 0, tilt)))
+            static.append(place(scenery.aside(lambda: decor.pew(wood, gold), 8), (x, y, 0), (0, 0, tilt)))
     for x, y, n in ((-2.2, 4.2, 9), (2.3, 4.4, 9), (-5.4, 3.7, 8), (5.5, 3.6, 8), (-3.4, 12.2, 12), (3.4, 12.2, 12)):
         candles((x, y, 0), n, 0.42, wax, flame, static)
     for number, (x, y) in enumerate(((-2.25, 4.2), (2.3, 4.4), (-3.4, 12.2), (3.4, 12.2))):
@@ -375,10 +380,10 @@ def throne():
     """The hall of the Queen: black stone, veins and forests of ruby."""
     floor = textured("Floor", "marble_01", (0.12, 0.1, 0.11), 0.45)
     stone = textured("Stone", "volcanic_rock_tiles", (0.34, 0.26, 0.28), 0.9)
-    velvet = textured("Velvet", "velour_velvet", (0.5, 0.2, 0.16))
+    velvet = decor.woven("Velvet", (0.22, 0.008, 0.016), (0.62, 0.42, 0.18), decor.crown, 335, 0.35)
     gold = plain("Gold", (0.45, 0.28, 0.1), 1.0, 0.36)
     iron = plain("Iron", (0.03, 0.026, 0.03), 0.9, 0.45)
-    ruby = forge.gemstone("Ruby", (0.36, 0.008, 0.024), (1.0, 0.015, 0.05), 0.8)
+    ruby = forge.gemstone("Ruby", (0.36, 0.008, 0.024), (1.0, 0.015, 0.05), 0.8, rough=0.24, depth=0.5, tinted=True)
     vein = plain("Vein", (0, 0, 0), 0, 0.3, (1.0, 0.02, 0.06), 5)
     static = []
     # Hexagons.
@@ -422,7 +427,8 @@ def throne():
             for k in range(12):
                 for c in range(8):
                     faces.append((k * 9 + c, (k + 1) * 9 + c, (k + 1) * 9 + c + 1, k * 9 + c + 1))
-            static.append(build("banner", verts, faces, velvet, smooth=True))
+            cloth = build("banner", [(px - x, py, pz) for px, py, pz in verts], faces, velvet, smooth=True)
+            static.append(place(decor.hang(cloth, 1.6, 3.2, 8.2), (x, 0, 0)))
             static.append(box("pole", (2.0, 0.06, 0.06), gold, (x, y + 1.4, 8.2)))
     for number, (x, y) in enumerate(((-4.2, 5.0), (4.2, 5.0), (-3.3, 9.0), (3.3, 9.0))):
         brazier(number, (x, y, 0), "throne")
@@ -445,18 +451,19 @@ def masquerade():
     velvet = textured("Velvet", "velour_velvet", (0.3, 0.12, 0.34))
     gold = plain("Gold", (0.42, 0.28, 0.12), 1.0, 0.42)
     glass = plain("Mirror", (0.2, 0.2, 0.26), 1.0, 0.06)
-    moon = plain("Moon", (0, 0, 0), 0, 1, (0.34, 0.3, 0.75), 1.6)
+    night = decor.panorama()
+    brass = decor.inlay("InlayBrass")
     wax = plain("Wax", (0.62, 0.52, 0.42), 0, 0.5)
     flame = plain("Flame", (0, 0, 0), 0, 1, (1.0, 0.46, 0.14), 16)
     static = [box("floor", (30, 24, 0.3), parquet, (0, 4, -0.3), tile=2.4)]
     for r, w in ((2.2, 0.06), (2.4, 0.03), (4.9, 0.06)):
-        static.append(band("inlay", r, w, gold, 0.004, Vector((0, 1.4, 0))))
+        static.append(band("inlay", r, w, brass, 0.004, Vector((0, 1.4, 0))))
     for i in range(16):
         a = TAU * i / 16
         d, n = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
         size = 2.1 if i % 2 == 0 else 1.2
         points = [d * size, d * 0.2 + n * 0.16, d * 0.1, d * 0.2 - n * 0.16]
-        static.append(place(build("ray", [p + Vector((0, 0, 0.005)) for p in points], [(0, 1, 2, 3)], gold), (0, 1.4, 0)))
+        static.append(place(build("ray", [p + Vector((0, 0, 0.005)) for p in points], [(0, 1, 2, 3)], brass, tile=0.9), (0, 1.4, 0)))
 
     def bay(position, turn, kind):
         """Four metres of wall: panel, arch, pilaster."""
@@ -482,7 +489,13 @@ def masquerade():
                         parts.append(pane)
             parts.append(box("behind", (3.0, 0.05, 5.2), paper, (0, 0.26, 1.0)))
         else:
-            parts.append(box("night", (3.0, 0.03, 5.2), moon, (0, 0.5, 1.0)))
+            if turn:
+                # The windows at the sides have a piece of the garden each.
+                start = 0.1 if turn > 0 else 0.42
+                parts.append(scenery.aside(lambda: decor.view("night", 3.0, 1.0, 6.4, 0.5, night, start, start + 0.28), 2))
+            else:
+                for _ in range(2):
+                    random.random()
             parts += [box("bar", (0.06, 0.1, 5.1), gold, (x, 0.2, 1.0)) for x in (-0.72, 0, 0.72)]
             parts += [box("bar", (2.9, 0.1, 0.06), gold, (0, 0.2, z)) for z in (2.3, 3.6, 4.9)]
         for side in (-1, 1):
@@ -513,6 +526,8 @@ def masquerade():
             bay((side * (6.6 + math.cos(a) * t), 14.0 - abs(math.sin(a)) * t, 0), -a, "mirror" if k == 0 else "window")
         for k in range(2):
             bay((side * 12.9, 5.6 - 4.4 * k, 0), -side * math.pi / 2, "mirror")
+    # The garden behind the three windows, and those who still dance there.
+    static.append(scenery.aside(lambda: decor.view("night", 14.6, 0.2, 7.5, 15.6, night)))
     # Fallen plaster, overturned chairs, masks in the dust.
     for i in range(44):
         a, d = random.uniform(0.15, math.pi - 0.15), random.uniform(5.2, 9.5)
@@ -534,11 +549,12 @@ def masquerade():
     dress("masquerade", static)
     join(static, "ground")
     prop("dancers", 4.6, (0, 8.0, 0), turn=0.25)
+    scenery.aside(lambda: decor.ghosts(3, (0, 14.95, 0.15), 3.3))
     # The great chandelier. In a stage kill it falls.
-    brass = forge.worn("ChandelierBrass", (0.78, 0.56, 0.26), (0.2, 0.12, 0.06), 0.4, 0.26, 111)
+    lustre = forge.worn("ChandelierBrass", (0.78, 0.56, 0.26), (0.2, 0.12, 0.06), 0.4, 0.26, 111)
     drops = plain("Crystal", (0.36, 0.33, 0.44), 0.75, 0.06, (0.3, 0.2, 0.36), 0.12)
-    parts = forge.chandelier(brass, wax, flame, drops)
-    parts.append(chain("rope", [Vector((0, 0, 1.85)), Vector((0, 0, 6.0))], brass, link=0.13, thick=0.017))
+    parts = forge.chandelier(lustre, wax, flame, drops)
+    parts.append(chain("rope", [Vector((0, 0, 1.85)), Vector((0, 0, 6.0))], lustre, link=0.13, thick=0.017))
     whole = join(parts, "swing_kill_chandelier")
     whole.data.transform(Matrix.Translation((0, 0, -6)))
     whole.matrix_world = Matrix.Translation((0, 3.2, 10.9))
@@ -634,14 +650,15 @@ def ossuary():
     wax = plain("Wax", (0.6, 0.55, 0.42), 0, 0.5)
     flame = plain("Flame", (0, 0, 0), 0, 1, (0.25, 1.0, 0.55), 12)
     static = slabs(floor, (1.2, 2.6, 4.2, 5.9, 7.7, 9.6))
-    static += [band("inlay", r, w, brass, 0.004) for r, w in ((1.2, 0.08), (4.2, 0.1), (4.5, 0.03))]
+    worn_brass = decor.inlay("InlayBrass", (0.6, 0.45, 0.2), (0.045, 0.055, 0.04), 0.6)
+    static += [band("inlay", r, w, worn_brass, 0.004) for r, w in ((1.2, 0.08), (4.2, 0.1), (4.5, 0.03))]
     # The floor is a dial: twelve marks.
     for k in range(12):
         a = TAU * k / 12
         d, n = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
         w = 0.1 if k % 3 == 0 else 0.045
         mark = [d * 3.1 - n * w, d * 4.1 - n * w, d * 4.1 + n * w, d * 3.1 + n * w]
-        static.append(place(build("mark", [p + Vector((0, 0, 0.005)) for p in mark], [(0, 1, 2, 3)], brass), CENTRE))
+        static.append(place(build("mark", [p + Vector((0, 0, 0.005)) for p in mark], [(0, 1, 2, 3)], worn_brass, tile=0.9), CENTRE))
 
     def heaps(x, y):
         d = math.hypot(x, y - 2)

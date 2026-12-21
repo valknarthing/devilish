@@ -87,7 +87,8 @@ With gore off no scene severs anything: the loser burns to ash at the moment of 
 
 An arena is `assets/arenas/<id>.glb` with the scenery and `<id>.ron` with everything that moves or
 glows. `ARENAS` in `arena.rs` lists them with their owners. Names in the scenery have a meaning:
-`ground` must exist, `swing_*` hangs and swings, and `swing_kill_*` is moved by the stage kill.
+`ground` must exist, `fly_NUMBER_RADIUS` circles around its place (radius in decimetres) while its children
+`wing_*` beat, `pass_*` dances past behind windows, `swing_*` hangs and swings, and `swing_kill_*` is moved by the stage kill.
 
 `optics` in the file switches on reflections of the surroundings, shafts of light, a glossy floor and a lens that blurs the background. The reflections come from `<id>.probe`, a picture in
 all directions. Take it again after changing the scenery or the light. Shafts are the most expensive

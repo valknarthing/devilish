@@ -177,6 +177,30 @@ struct Spin {
     ticks: bool,
 }
 
+/// Circles around its place in the background.
+#[derive(Component)]
+struct Flight {
+    home: Vec3,
+    phase: f32,
+    radius: f32,
+}
+
+/// Beats while its owner flies: 1 for the right wing, -1 for the left one.
+#[derive(Component)]
+struct Wing {
+    side: f32,
+    phase: f32,
+    /// Small animals beat faster.
+    pace: f32,
+}
+
+/// Dances past behind the windows.
+#[derive(Component)]
+struct Waltz {
+    home: Vec3,
+    phase: f32,
+}
+
 /// Hangs and swings.
 #[derive(Component)]
 pub struct Swing {
@@ -226,8 +250,8 @@ pub fn plugin(app: &mut App) {
         .add_systems(
             Update,
             (
-                discover,
-                (drift, turn, swing, burn, weather, storm)
+                (discover, spare_shadows),
+                (drift, fly, waltz, turn, swing, burn, weather, storm)
                     .before(crate::fx::fade)
                     .run_if(resource_exists::<Venue>),
             ),
@@ -386,6 +410,29 @@ fn discover(
             let small = name.starts_with("float_s");
             let size = if small { 0.22 } else { 0.5 };
             part.insert(Drift { home, phase, size });
+        } else if let Some(way) = name.strip_prefix("fly_") {
+            // The radius stands at the end, in decimetres.
+            let radius = way.rsplit('_').next().and_then(|r| r.parse().ok());
+            part.insert(Flight {
+                home: home.translation,
+                phase,
+                radius: radius.unwrap_or(40.0) / 10.0,
+            });
+        } else if let Some(way) = name.strip_prefix("wing_") {
+            let (side, number) = way.split_at(1);
+            let number = number.trim_start_matches('_').parse().unwrap_or(0.0);
+            part.insert(Wing {
+                side: if side == "r" { 1.0 } else { -1.0 },
+                phase: number * 1.9,
+                // Bats have the numbers from 20.
+                pace: if number >= 20.0 { 13.0 } else { 6.5 },
+            });
+        } else if name.starts_with("pass_") {
+            let number = name.bytes().last().map_or(0, |digit| digit - b'0');
+            part.insert(Waltz {
+                home: home.translation,
+                phase: f32::from(number) / 3.0,
+            });
         } else if name.starts_with("spin_") {
             let (speed, ticks) = match name.as_str() {
                 "spin_hand_minute" => (-0.1047, true),
@@ -412,6 +459,18 @@ fn discover(
             });
         } else if name.as_str() == "ground" {
             part.insert(Landmark);
+        }
+    }
+}
+
+/// What moves in the background casts no shadows: nobody would see them, but every fire would draw them.
+fn spare_shadows(mut commands: Commands, parts: Query<(Entity, &Name), Added<Mesh3d>>) {
+    for (entity, name) in &parts {
+        if ["fly_", "wing_", "pass_"]
+            .iter()
+            .any(|kind| name.starts_with(kind))
+        {
+            commands.entity(entity).insert(NotShadowCaster);
         }
     }
 }
@@ -505,6 +564,51 @@ fn drift(time: Res<Time>, mut parts: Query<(&Drift, &mut Transform)>) {
         let sway = (t * 0.23 + part.phase * 1.7).cos() * part.size * 0.06;
         transform.translation = part.home.translation + Vec3::new(sway, rise, 0.0);
         transform.rotation = part.home.rotation * Quat::from_rotation_z(sway * 0.6);
+    }
+}
+
+/// Where somebody is on their way around, `t` seconds after the start.
+fn circle(part: &Flight, t: f32) -> Vec3 {
+    // Large circles take longer, and every second animal flies the other way.
+    let way = if part.phase.fract() < 0.5 { 1.0 } else { -1.0 };
+    let angle = part.phase + way * t * 2.6 / part.radius.max(2.0);
+    let rise = 0.12 * (angle * 2.0 + part.phase).sin() + 0.06 * (t * 0.31 + part.phase).sin();
+    let shape = 1.0 + 0.18 * (angle * 3.0 + part.phase).cos();
+    part.home + Vec3::new(angle.cos() * shape, rise, angle.sin() * shape * 0.6) * part.radius
+}
+
+fn fly(
+    time: Res<Time>,
+    mut parts: Query<(&Flight, &mut Transform), Without<Wing>>,
+    mut wings: Query<(&Wing, &mut Transform), Without<Flight>>,
+) {
+    let t = time.elapsed_secs();
+    for (part, mut transform) in &mut parts {
+        let here = circle(part, t);
+        let (before, after) = (circle(part, t - 0.15), circle(part, t + 0.15));
+        let ahead = (after - before).normalize_or(Vec3::X);
+        // Leans into the curve.
+        let bend = (after - here).cross(here - before).y;
+        *transform = Transform::from_translation(here).looking_to(ahead, Vec3::Y);
+        transform.rotate_local_z((bend * 9.0).clamp(-0.6, 0.6));
+    }
+    for (wing, mut transform) in &mut wings {
+        // Beats for a while, then glides.
+        let effort = ((t * 0.43 + wing.phase).sin() * 2.0 + 1.2).clamp(0.08, 1.0);
+        let beat = 0.16 + effort * 0.62 * (t * wing.pace + wing.phase * 3.0).sin();
+        transform.rotation = Quat::from_rotation_z(wing.side * beat);
+    }
+}
+
+fn waltz(time: Res<Time>, mut parts: Query<(&Waltz, &mut Transform)>) {
+    let t = time.elapsed_secs();
+    for (part, mut transform) in &mut parts {
+        // From wall to wall, then again from the start, out of sight.
+        let way = (t / 46.0 + part.phase).fract();
+        let step = t * 1.15 + part.phase * 20.0;
+        let place = Vec3::new(way * 18.0 - 9.0, 0.03 * (step * 3.0).sin(), 0.0);
+        transform.translation = part.home + place;
+        transform.rotation = Quat::from_rotation_y(-step);
     }
 }
 
@@ -657,6 +761,23 @@ fn weather(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn animals_stay_near_their_place_and_never_jump() {
+        for number in 0..40u8 {
+            let part = Flight {
+                home: Vec3::new(1.0, 4.0, -10.0),
+                phase: f32::from(number) * 0.83,
+                radius: 1.5 + f32::from(number) * 0.2,
+            };
+            for tick in 0..3600u16 {
+                let t = f32::from(tick) / 60.0;
+                let here = circle(&part, t);
+                assert!(here.distance(part.home) < part.radius * 1.25);
+                assert!(here.distance(circle(&part, t + 1.0 / 60.0)) < 0.15);
+            }
+        }
+    }
 
     #[test]
     fn every_fighter_has_an_arena_and_every_arena_loads() {

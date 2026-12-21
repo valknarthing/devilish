@@ -191,7 +191,7 @@ def band(name, radius, width, mat, z, centre=None):
     for i in range(steps):
         j = (i + 1) % steps
         faces.append((2 * i, 2 * i + 1, 2 * j + 1, 2 * j))
-    return place(build(name, verts, faces, mat), CENTRE if centre is None else centre)
+    return place(build(name, verts, faces, mat, tile=0.9), CENTRE if centre is None else centre)
 
 
 def lamp(name, position):

@@ -11,6 +11,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
+import decor
 import scenery
 from clutter import dress
 from kit import CENTRE, band, bevel, boulder, build, column, export, join, lathe, place, plain, prism, prop, textured
@@ -20,6 +21,7 @@ MARBLE = textured("Marble", "marble_rock_02", (0.30, 0.29, 0.33))
 ROCK = textured("Rock", "dark_rock", (0.3, 0.27, 0.3))
 GOLD = plain("Gold", (0.52, 0.33, 0.10), 1.0, 0.34)
 IRON = plain("Iron", (0.035, 0.032, 0.036), 0.9, 0.5)
+INLAY = decor.inlay("Inlay", (0.7, 0.45, 0.17), (0.09, 0.055, 0.03), 0.5)
 CRACK = plain("Crack", (0, 0, 0), 0, 1, (1.0, 0.25, 0.04), 7)
 
 
@@ -55,19 +57,19 @@ for number, (inner, outer, count) in enumerate(rings):
         static.append(place(slab, CENTRE))
 
 
-static += [band("inlay", r, w, GOLD, 0.004) for r, w in ((1.3, 0.09), (2.9, 0.05), (4.7, 0.12), (6.7, 0.05))]
+static += [band("inlay", r, w, INLAY, 0.004) for r, w in ((1.3, 0.09), (2.9, 0.05), (4.7, 0.12), (6.7, 0.05))]
 # An eight-pointed star in the medallion and rays through the second ring.
 star = []
 for i in range(16):
     a = math.pi * i / 8
     r = (1.12 if i % 4 == 0 else 0.8) if i % 2 == 0 else 0.3
     star.append((r * math.cos(a), r * math.sin(a), 0.005))
-static.append(place(build("star", star + [(0, 0, 0.005)], [(i, (i + 1) % 16, 16) for i in range(16)], GOLD), CENTRE))
+static.append(place(build("star", star + [(0, 0, 0.005)], [(i, (i + 1) % 16, 16) for i in range(16)], INLAY, tile=0.9), CENTRE))
 for i in range(8):
     a = math.pi * i / 4 + math.pi / 8
     d, n = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
     ray = [d * 3.1 + n * 0.09, d * 4.5, d * 3.1 - n * 0.09, d * 2.95]
-    static.append(place(build("ray", [v + Vector((0, 0, 0.005)) for v in ray], [(3, 2, 1, 0)], GOLD), CENTRE))
+    static.append(place(build("ray", [v + Vector((0, 0, 0.005)) for v in ray], [(3, 2, 1, 0)], INLAY, tile=0.9), CENTRE))
 
 # Glowing cracks run outwards from the place where the star fell.
 impact = Vector((0.8, 5.4, 0))
