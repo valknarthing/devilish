@@ -6,7 +6,12 @@ use std::path::Path;
 
 use bevy::app::AnimationSystems;
 use bevy::gltf::Gltf;
+use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
+use bevy::render::render_resource::AsBindGroup;
+use bevy::shader::ShaderRef;
+use bevy::tasks::ComputeTaskPool;
+use devilish_sim::data::MAX_METER;
 use devilish_sim::{Action, FighterDef, MoveDef, Phase, World as Sim};
 use serde::Deserialize;
 
@@ -15,6 +20,7 @@ use devilish_sim::fighter::RISE_TIME;
 use crate::arena::Venue;
 use crate::bridge::{Match, to_scene};
 use crate::cli::{Gore, Options};
+use crate::save::{Quality, Save};
 
 /// Seconds to blend from one clip to the next.
 const FADE: f32 = 0.08;
@@ -415,6 +421,15 @@ struct Dye {
 }
 
 impl Dye {
+    /// Recolours a whole picture on all cores.
+    fn dye(&self, pixels: &mut [u8]) {
+        ComputeTaskPool::get_or_init(Default::default).scope(|scope| {
+            for part in pixels.chunks_mut(1 << 20) {
+                scope.spawn(async move { self.apply(part) });
+            }
+        });
+    }
+
     /// Recolours RGBA pixels. Skin, bone and gold stay as they are.
     fn apply(&self, pixels: &mut [u8]) {
         let (sin, cos) = self.hue.to_radians().sin_cos();
@@ -551,13 +566,38 @@ pub struct Body {
     gltf: Handle<Gltf>,
 }
 
+/// Material of all parts of a fighter.
+pub type Surface = ExtendedMaterial<StandardMaterial, Fabric>;
+
+/// What cloth, skin, feathers and glowing parts do with light, see `fighter.wesl`.
+#[derive(Asset, AsBindGroup, TypePath, Clone, Default)]
+pub struct Fabric {
+    /// Brightness of the glow, 1 with a map of materials, start of the pulse, 1 with a glow.
+    #[uniform(100)]
+    glow: Vec4,
+    /// How open a place lies, cloth, how much light shines through.
+    #[texture(101)]
+    #[sampler(102)]
+    kinds: Option<Handle<Image>>,
+    /// Colour of the parts that shine by themselves.
+    #[texture(103)]
+    #[sampler(104)]
+    shine: Option<Handle<Image>>,
+}
+
+impl MaterialExtension for Fabric {
+    fn fragment_shader() -> ShaderRef {
+        "shaders/fighter.wesl".into()
+    }
+}
+
 /// Added when the model has appeared.
 #[derive(Component)]
 pub struct Animator {
     player: Entity,
     clips: HashMap<String, (AnimationNodeIndex, f32)>,
     /// Materials with their own colour and roughness.
-    materials: Vec<(Handle<StandardMaterial>, LinearRgba, f32)>,
+    materials: Vec<(Handle<Surface>, LinearRgba, f32)>,
     limbs: HashMap<Limb, [Entity; 3]>,
     neck: Entity,
     /// Middle of the body.
@@ -618,6 +658,7 @@ struct Pose<'a> {
 
 /// Shows the fighters of the running match.
 pub fn plugin(app: &mut App) {
+    app.add_plugins(MaterialPlugin::<Surface>::default());
     app.add_systems(
         PreUpdate,
         spawn
@@ -634,6 +675,7 @@ pub fn plugin(app: &mut App) {
             animate,
             flash,
             change_skin,
+            shine,
             move_wings,
             move_tail,
             show_parts,
@@ -707,7 +749,8 @@ fn bind(
     clips: Res<Assets<AnimationClip>>,
     mut players: Query<&mut AnimationPlayer>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    plain: Res<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<Surface>>,
     mut images: ResMut<Assets<Image>>,
     looks: Res<Looks>,
 ) {
@@ -737,7 +780,7 @@ fn bind(
             .entity(player_entity)
             .insert(AnimationGraphHandle(graphs.add(graph)));
         // Own materials, so that only the fighter who was hit flashes.
-        let mut own: HashMap<AssetId<StandardMaterial>, Handle<StandardMaterial>> = HashMap::new();
+        let mut own: HashMap<AssetId<StandardMaterial>, Handle<Surface>> = HashMap::new();
         let mut names = HashMap::new();
         for part in children.iter_descendants(entity) {
             if let Ok((Some(name), ..)) = parts.get(part) {
@@ -755,23 +798,48 @@ fn bind(
                 }
             }
             if let Ok(surface) = surfaces.get(part)
-                && let Some(material) = materials.get(&surface.0).cloned()
+                && let Some(material) = plain.get(&surface.0).cloned()
             {
                 let copy = own.entry(surface.0.id()).or_insert_with(|| {
-                    let mut material = material;
-                    let picture = material.base_color_texture.as_ref();
-                    let look = &looks.0[body.who];
-                    if twins
-                        && body.who == 1
-                        && let Some(mut image) = picture.and_then(|it| images.get(it)).cloned()
-                        && let Some(pixels) = &mut image.data
-                    {
-                        look.second.apply(pixels);
-                        material.base_color_texture = Some(images.add(image));
+                    let mut base = material;
+                    let mut shine = base.emissive_texture.take();
+                    base.emissive = LinearRgba::BLACK;
+                    // The map of materials takes the place of the occlusion in the file.
+                    let kinds = base.occlusion_texture.take();
+                    if kinds.is_some() {
+                        // Lets the shader decide for every pixel.
+                        base.diffuse_transmission = 0.01;
                     }
-                    materials.add(material)
+                    if twins && body.who == 1 {
+                        let dye = &looks.0[body.who].second;
+                        let mut dyed = |picture: &mut Option<Handle<Image>>| {
+                            let own = picture.as_ref().and_then(|it| images.get(it)).cloned();
+                            if let Some(mut image) = own
+                                && let Some(pixels) = &mut image.data
+                            {
+                                dye.dye(pixels);
+                                *picture = Some(images.add(image));
+                            }
+                        };
+                        // Eyes have no map: they keep their colour.
+                        if kinds.is_some() {
+                            dyed(&mut base.base_color_texture);
+                            dyed(&mut shine);
+                        }
+                    }
+                    let maps = f32::from(u8::from(kinds.is_some()));
+                    let glows = f32::from(u8::from(shine.is_some()));
+                    let extension = Fabric {
+                        glow: Vec4::new(0.0, maps, body.who as f32 * 2.0, glows),
+                        kinds,
+                        shine,
+                    };
+                    materials.add(Surface { base, extension })
                 });
-                commands.entity(part).insert(MeshMaterial3d(copy.clone()));
+                commands
+                    .entity(part)
+                    .remove::<MeshMaterial3d<StandardMaterial>>()
+                    .insert(MeshMaterial3d(copy.clone()));
             }
             if let Ok((Some(name), transform, _)) = parts.get(part)
                 && let Some(Ok(index)) = name.strip_prefix("Tail").map(str::parse)
@@ -801,10 +869,11 @@ fn bind(
             // A ghostly glow.
             for part in children.iter_descendants(weapon).chain([weapon]) {
                 if let Ok(surface) = surfaces.get(part)
-                    && let Some(mut material) = materials.get(&surface.0).cloned()
+                    && let Some(copy) = own.get(&surface.0.id())
+                    && let Some(mut material) = materials.get(copy).cloned()
                 {
-                    material.emissive = LinearRgba::rgb(0.10, 1.5, 1.05);
-                    material.emissive_texture = material.base_color_texture.clone();
+                    material.base.emissive = LinearRgba::rgb(0.10, 1.5, 1.05);
+                    material.base.emissive_texture = material.base.base_color_texture.clone();
                     let glowing = MeshMaterial3d(materials.add(material));
                     commands.entity(part).insert(glowing);
                 }
@@ -816,7 +885,7 @@ fn bind(
             materials: own
                 .into_values()
                 .filter_map(|handle| {
-                    let found = materials.get(&handle)?;
+                    let found = &materials.get(&handle)?.base;
                     let (color, rough) = (found.base_color.to_linear(), found.perceptual_roughness);
                     Some((handle, color, rough))
                 })
@@ -1347,7 +1416,7 @@ fn place_limbs(
 fn flash(
     time: Res<Time>,
     mut bodies: Query<(&mut Body, &Animator)>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<Surface>>,
 ) {
     for (mut body, animator) in &mut bodies {
         if body.flash <= 0.0 {
@@ -1356,7 +1425,7 @@ fn flash(
         body.flash = (body.flash - time.delta_secs() * 7.0).max(0.0);
         for (handle, ..) in &animator.materials {
             if let Some(mut material) = materials.get_mut(handle) {
-                material.emissive = LinearRgba::rgb(1.0, 0.25, 0.08) * (body.flash * 0.13);
+                material.base.emissive = LinearRgba::rgb(1.0, 0.25, 0.08) * (body.flash * 0.13);
             }
         }
     }
@@ -1367,7 +1436,7 @@ fn change_skin(
     fight: Res<Match>,
     looks: Res<Looks>,
     bodies: Query<(&Body, &Animator)>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<Surface>>,
     mut before: Local<f32>,
 ) {
     let scene = current_scene(&fight.sim, &looks);
@@ -1390,11 +1459,37 @@ fn change_skin(
         for (handle, color, rough) in &animator.materials {
             if let Some(mut material) = materials.get_mut(handle) {
                 let mix = |own: f32, i: usize| own * ramp(1.0, tone[i], strength);
-                material.base_color =
+                material.base.base_color =
                     LinearRgba::rgb(mix(color.red, 0), mix(color.green, 1), mix(color.blue, 2))
                         .into();
-                material.perceptual_roughness = ramp(*rough, smooth, strength);
-                material.emissive = LinearRgba::rgb(glow[0], glow[1], glow[2]) * strength;
+                material.base.perceptual_roughness = ramp(*rough, smooth, strength);
+                material.base.emissive = LinearRgba::rgb(glow[0], glow[1], glow[2]) * strength;
+            }
+        }
+    }
+}
+
+/// Eyes, gems and runes: the more Sin a fighter has gathered, the brighter. The dead go dark.
+fn shine(
+    fight: Res<Match>,
+    bodies: Query<(&Body, &Animator)>,
+    mut materials: ResMut<Assets<Surface>>,
+) {
+    for (body, animator) in &bodies {
+        let fighter = &fight.sim.state.fighters[body.who];
+        let gathered = fighter.meter as f32 / MAX_METER as f32;
+        let wanted = match fighter.action {
+            Action::Damned(_) => 0.25,
+            _ if fighter.health <= 0 => 0.25,
+            _ => 2.6 + 5.0 * gathered,
+        };
+        for (handle, ..) in &animator.materials {
+            let shown = materials.get(handle).map(|it| it.extension.glow.x);
+            // Changing a material costs time, so do it in steps.
+            if shown.is_some_and(|shown| (shown - wanted).abs() > 0.1)
+                && let Some(mut material) = materials.get_mut(handle)
+            {
+                material.extension.glow.x = wanted;
             }
         }
     }
@@ -1475,7 +1570,7 @@ fn throw_weapon(
     old: Query<Entity, With<Flying>>,
     parts: Query<(Entity, &Part)>,
     children: Query<&Children>,
-    surfaces: Query<(&Mesh3d, &MeshMaterial3d<StandardMaterial>)>,
+    surfaces: Query<(&Mesh3d, &MeshMaterial3d<Surface>)>,
 ) {
     for entity in &old {
         commands.entity(entity).despawn();
@@ -1508,7 +1603,12 @@ fn throw_weapon(
 }
 
 /// Textures come without smaller versions and would flicker at a distance.
-fn add_mipmaps(mut events: MessageReader<AssetEvent<Image>>, mut images: ResMut<Assets<Image>>) {
+/// The largest version is only worth its memory on the higher qualities.
+fn add_mipmaps(
+    mut events: MessageReader<AssetEvent<Image>>,
+    mut images: ResMut<Assets<Image>>,
+    save: Res<Save>,
+) {
     use bevy::image::{ImageFilterMode, ImageSampler};
     use bevy::render::render_resource::{TextureDimension, TextureFormat};
     for event in events.read() {
@@ -1540,6 +1640,14 @@ fn add_mipmaps(mut events: MessageReader<AssetEvent<Image>>, mut images: ResMut<
             append_mipmaps(data, side);
         }
         image.texture_descriptor.mip_level_count = side.ilog2() + 1;
+        if side > 2048 && save.settings.quality < Quality::High {
+            if let Some(data) = &mut image.data {
+                data.drain(..side * side * 4);
+            }
+            image.texture_descriptor.size.width /= 2;
+            image.texture_descriptor.size.height /= 2;
+            image.texture_descriptor.mip_level_count -= 1;
+        }
         if let ImageSampler::Descriptor(sampler) = &mut image.sampler {
             sampler.mipmap_filter = ImageFilterMode::Linear;
             sampler.anisotropy_clamp = 8;
@@ -1547,27 +1655,40 @@ fn add_mipmaps(mut events: MessageReader<AssetEvent<Image>>, mut images: ResMut<
     }
 }
 
-/// Appends all smaller versions of a square RGBA image.
+/// Appends all smaller versions of a square RGBA image, on all cores.
 fn append_mipmaps(data: &mut Vec<u8>, mut side: usize) {
     let mut start = 0;
     while side > 1 {
         let half = side / 2;
-        let next = data.len();
-        data.reserve(half * half * 4);
-        for y in 0..half {
-            for x in 0..half {
-                for channel in 0..4 {
-                    let at = |dx: usize, dy: usize| {
-                        let pixel = (2 * y + dy) * side + 2 * x + dx;
-                        u16::from(data[start + pixel * 4 + channel])
-                    };
-                    let sum = at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1);
-                    data.push((sum / 4) as u8);
-                }
+        let end = data.len();
+        data.resize(end + half * half * 4, 0);
+        let (large, small) = data.split_at_mut(end);
+        let large = &large[start..];
+        ComputeTaskPool::get_or_init(Default::default).scope(|scope| {
+            for (band, rows) in small.chunks_mut(half * 4 * ROWS).enumerate() {
+                scope.spawn(async move { halve(large, side, band * ROWS, rows) });
+            }
+        });
+        start = end;
+        side = half;
+    }
+}
+
+/// Rows of a picture that one task makes smaller.
+const ROWS: usize = 64;
+
+/// Fills rows of the picture of half the size, starting with row `first`.
+fn halve(large: &[u8], side: usize, first: usize, rows: &mut [u8]) {
+    for (y, row) in rows.chunks_exact_mut(side * 2).enumerate() {
+        let upper = 2 * (first + y) * side * 4;
+        let (above, below) = large[upper..upper + side * 8].split_at(side * 4);
+        let pairs = above.chunks_exact(8).zip(below.chunks_exact(8));
+        for (pixel, (a, b)) in row.chunks_exact_mut(4).zip(pairs) {
+            for i in 0..4 {
+                let sum = [a[i], a[i + 4], b[i], b[i + 4]].map(u16::from);
+                pixel[i] = (sum.iter().sum::<u16>() / 4) as u8;
             }
         }
-        start = next;
-        side = half;
     }
 }
 
@@ -1630,6 +1751,19 @@ mod tests {
         append_mipmaps(&mut data, 2);
         assert_eq!(data.len(), 20);
         assert_eq!(data[16..], [60; 4]);
+    }
+
+    #[test]
+    fn mipmaps_keep_every_row_in_place() {
+        // More rows than one task handles; each pixel holds the number of its row.
+        let side = 256;
+        let mut data: Vec<u8> = (0..side).flat_map(|y| vec![y as u8; side * 4]).collect();
+        append_mipmaps(&mut data, side);
+        let half = &data[side * side * 4..];
+        for y in 0..side / 2 {
+            assert_eq!(usize::from(half[y * side * 2]), 2 * y);
+            assert_eq!(usize::from(half[(y + 1) * side * 2 - 1]), 2 * y);
+        }
     }
 
     #[test]

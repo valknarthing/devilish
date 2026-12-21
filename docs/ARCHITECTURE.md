@@ -39,7 +39,7 @@ computer, dummy, random inputs, replay ─┤
 | `save` | Progress, settings, highscores as JSON, with a backup. Damaged files are kept, not overwritten |
 | `training` | Dummy, recorder, measured frame advantage |
 | `loading` | Black curtain until models, arena and shaders are ready. The match waits for it |
-| `model` | Fighters: clips, limb placement, weapons, wings, severed heads |
+| `model` | Fighters: clips, limb placement, weapons, wings, severed heads, and their material (`fighter.wesl`): velvet, light through skin and feathers, glow that grows with the Sin meter |
 | `stage` | Camera, shake, slow motion, image effects, picture quality |
 | `arena` | Scenery, sky, light, fog, fire, weather, from `assets/arenas/*.ron` |
 | `finisher` | What happens to the loser of a Damnation: cut, burnt, frozen, dissolved, taken |

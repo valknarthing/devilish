@@ -1,6 +1,6 @@
 # Asset pipeline
 
-How a character sheet becomes a fighter. Needs `ffmpeg`, Python with `numpy`, and the Meshy MCP
+How a character sheet becomes a fighter. Needs Python with `numpy`, `scipy` and Pillow, and the Meshy MCP
 for the generating steps. Only arenas need Blender.
 
 | Step | Tool | Result |
@@ -30,6 +30,15 @@ for. The build also cuts the head off and caps the wound. The result holds the p
 The list `paint` in a recipe gives every material its own colour: `tools/paint.py` tells metal,
 engraved edges, cloth, leather, skin and hair apart by the metal map, the original colours, the
 bones and the place on the body. It starts from the raw textures, so change a colour and build again.
+The raw normal maps are almost flat, so the script carves the drawn engravings into them. It also
+writes two maps for `assets/shaders/fighter.wesl`: the kinds of material (red: how open a place
+lies, green: cloth, blue: how much light shines through; stored as the occlusion) and the glow.
+Bodies have 4K colours and relief; qualities below High load half of that.
+
+`eyes` in a recipe replaces the crumpled eyes of the model with round ones: `at` holds the places of
+the pupils in metres, measured in a front view with `VIEW_PORTRAIT=0 VIEW_FOCUS=0,HEIGHT,0.12`,
+`radius` and `open` (half width and height between the lids) are millimetres. `ember` makes burning
+points for empty sockets.
 Then renew the pictures: `tools/build_portraits.sh` and `tools/build_busts.sh`.
 
 ## Arena, interface, sound

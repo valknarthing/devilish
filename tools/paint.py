@@ -15,7 +15,12 @@ numbers are two ramps, for a band.
     bones               share of these bones, their names
 
 `to` is the average colour of the painted parts. `contrast` (1) strengthens or softens the details,
-`strength` (1) mixes with what is below, `polish` changes the roughness: 0.6 shines more.
+`strength` (1) mixes with what is below, `polish` changes the roughness: 0.6 shines more. Without `to`
+a layer only marks its place: `kind` is "cloth" (velvet), "skin" or "feather" (light shines through),
+`glow` (0 to 1) lets the place shine by itself in the colour `shine` or `to`.
+
+The original textures are almost flat: their engravings are only drawn. `relief` turns bright lines
+into raised ones and darkens the cavities.
 """
 
 import io
@@ -86,26 +91,71 @@ def mask(layer, found):
     return amount
 
 
-def paint(layers, base, surface, uv, triangles, points, weights):
-    """New JPEG files of the colours and of the surface. `weights` maps bones to vertex weights."""
-    picture = np.asarray(Image.open(io.BytesIO(base)).convert("RGB"), np.float32) / 255
-    rough = np.asarray(Image.open(io.BytesIO(surface)).convert("RGB"), np.float32) / 255
+def carve(light, metal, skin):
+    """Slope of the surface along x and y, and how open every pixel lies, from the drawn details."""
+    unit = light.shape[0] / 2048
+    height = np.log(light + 0.06)
+    fine, broad = gaussian_filter(height, 0.7 * unit), gaussian_filter(height, 7 * unit)
+    raised = np.clip(fine - broad, -0.9, 0.9)
+    # Faces stay smooth, metal is engraved.
+    depth = (0.55 + 0.85 * metal) * (1 - 0.8 * skin)
+    down, along = np.gradient(raised)
+    slope = np.stack([along, down], -1) * (depth * 2.6 * unit)[..., None]
+    limit = np.sqrt((slope ** 2).sum(-1, keepdims=True))
+    slope /= np.maximum(1, limit / 0.9)
+    wide = np.clip(gaussian_filter(np.minimum(fine - broad, 0), 1.5 * unit), -1, 0)
+    return slope, np.clip(1 + 1.1 * wide * depth, 0.25, 1)
+
+
+def jpeg(image, quality=92, size=None):
+    picture = Image.fromarray((np.clip(image, 0, 1) * 255 + 0.5).astype(np.uint8))
+    if size and size < picture.width:
+        picture = picture.resize((size, size), Image.BOX)
+    file = io.BytesIO()
+    picture.save(file, "JPEG", quality=quality, subsampling=0)
+    return file.getvalue()
+
+
+def load(data, size):
+    picture = Image.open(io.BytesIO(data)).convert("RGB")
+    if picture.width != size:
+        picture = picture.resize((size, size), Image.BOX if picture.width > size else Image.BICUBIC)
+    return np.asarray(picture, np.float32) / 255
+
+
+def paint(layers, files, size, uv, triangles, points, weights):
+    """New JPEG files: relief, colours, surface, kinds of material and, if anything glows, the glow.
+
+    `files` are the original relief, colours and surface. `weights` maps bones to vertex weights.
+    The kinds are how open a pixel lies (red), cloth (green) and how much light shines through (blue).
+    """
+    relief, picture, rough = (load(data, size) for data in files)
     bones = sorted({bone for layer in layers for bone in layer.get("bones", [])})
     columns = [points] + [weights[bone][:, None] for bone in bones]
-    size = picture.shape[0]
     values = raster(uv, triangles, np.hstack(columns).astype(np.float32), size)
     shares = {bone: values[..., 3 + i] for i, bone in enumerate(bones)}
     found = features(picture, rough, values[..., :3], shares)
     light = picture @ np.array([0.299, 0.587, 0.114], np.float32)
     out, rough = picture.copy(), rough.copy()
+    cloth, skin, feather, metal = (np.zeros(light.shape, np.float32) for _ in range(4))
+    metal += ramp(found["metal"], [0.15, 0.4])
+    glow = np.zeros_like(out)
     for layer in layers:
         amount = mask(layer, found)
         chosen = amount > 0.5
         if not chosen.any():
             print(f"  nothing to paint for {layer}")
             continue
+        if "kind" in layer:
+            for name, map_ in (("cloth", cloth), ("skin", skin), ("feather", feather)):
+                map_ += (float(name == layer["kind"]) - map_) * amount
+        if "glow" in layer:
+            shine = np.array(rgb(layer.get("shine", layer.get("to"))), np.float32)
+            glow += (shine * layer["glow"] - glow) * amount[..., None]
+        if "to" not in layer:
+            continue
         middle = max(float(light[chosen].mean()), 0.02)
-        to = np.array([int(layer["to"][i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
+        to = np.array(rgb(layer["to"]), np.float32)
         detail = np.clip(light / middle, 0.05, 3.5) ** layer.get("contrast", 1.0)
         # Highlights lose a little colour instead of clipping.
         fresh = to * detail[..., None]
@@ -113,10 +163,48 @@ def paint(layers, base, surface, uv, triangles, points, weights):
         fresh = np.clip(fresh, 0, 1) * (1 - 0.35 * np.clip(over, 0, 1)) + 0.35 * np.clip(over, 0, 1)
         out += (fresh - out) * amount[..., None]
         rough[..., 1] *= 1 + (layer.get("polish", 1.0) - 1) * amount
-    files = []
-    for image in (out, rough):
-        file = io.BytesIO()
-        Image.fromarray((np.clip(image, 0, 1) * 255 + 0.5).astype(np.uint8)).save(
-            file, "JPEG", quality=93, subsampling=0)
-        files.append(file.getvalue())
-    return files
+    slope, openness = carve(light, metal, skin)
+    # Green points up in the picture, rows count downwards.
+    normal = relief * 2 - 1
+    normal[..., 0] -= slope[..., 0] * normal[..., 2]
+    normal[..., 1] += slope[..., 1] * normal[..., 2]
+    normal /= np.sqrt((normal ** 2).sum(-1, keepdims=True))
+    kinds = np.stack([openness, cloth * (1 - metal), (0.35 * skin + feather) * (1 - metal)], -1)
+    made = [jpeg(normal * 0.5 + 0.5), jpeg(out), jpeg(rough, size=2048), jpeg(kinds, 90, 2048)]
+    return made + ([jpeg(glow, 92, 1024)] if glow.any() else [])
+
+
+def rgb(text):
+    return [int(text[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+
+
+def eye(iris, shine, size=512):
+    """Colours, glow and surface of an eyeball seen from the front. `shine` 0 to 1."""
+    y, x = (np.mgrid[:size, :size] + 0.5) / size * 2 - 1
+    away, turn = np.hypot(x, y), np.arctan2(y, x)
+    noise = np.random.default_rng(7)
+    ray = sum(np.sin(turn * n + noise.uniform(0, 6.3)) / 3 for n in (17, 31, 44))
+    white = np.array([0.50, 0.45, 0.42]) * (1 - 0.45 * ramp(away, [0.5, 1.0]))[..., None]
+    white *= 1 - np.array([0.0, 0.25, 0.25]) * ramp(away, [0.6, 0.95])[..., None]
+    fibre = np.array(rgb(iris)) * (0.85 + 0.3 * ray * ramp(away, [0.15, 0.4]))[..., None]
+    fibre *= (0.95 - 0.8 * ramp(away, [0.26, 0.44]))[..., None]
+    inside = ramp(away, [0.46, 0.42])[..., None]
+    hole = ramp(away, [0.15, 0.19])[..., None]
+    # The upper lid throws a shadow.
+    white *= ramp(y, [-0.75, 0.05])[..., None] * 0.8 + 0.2
+    colour = white * (1 - inside) + fibre * inside
+    glow = fibre * inside * hole * shine
+    surface = np.zeros_like(colour)
+    surface[..., 1] = 0.12
+    return jpeg(colour * hole), jpeg(glow), jpeg(surface, size=16)
+
+
+def ember(tone, size=256):
+    """A burning point in an empty socket."""
+    y, x = (np.mgrid[:size, :size] + 0.5) / size * 2 - 1
+    away = np.hypot(x, y)
+    heat = ramp(away, [1.0, 0.0])[..., None]
+    glow = np.array(rgb(tone)) * heat + np.array([1.0, 0.9, 0.7]) * ramp(away, [0.45, 0.1])[..., None]
+    surface = np.zeros_like(glow)
+    surface[..., 1] = 1
+    return jpeg(glow * 0.1), jpeg(glow), jpeg(surface, size=16)

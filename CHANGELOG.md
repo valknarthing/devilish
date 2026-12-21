@@ -10,6 +10,9 @@
 - Menus keep their size after changing the picture quality
 - Repainted fighters: metal, engraved edges, cloth, leather, skin and feathers have their own
   colours instead of one tint; paler outline lights, new portraits and colours for mirror matches
+- Finer fighters: 4K textures, engravings with real depth, velvet that shines at its edges, light
+  through skin and feathers, and real eyes. Eyes, gems, runes and the Queen's blade glow, the brighter
+  the more Sin is gathered
 - Upstyled effects: star flares, shock rings, light streaks, embers and smoke on every hit; cold
   sparks on blocks; ember trails and white-hot edges on weapons; a burst for Infernal Wrath
 - Tools for generated music (MusicGen) and sound effects (Stable Audio Open) in `tools/audio/`

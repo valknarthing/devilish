@@ -87,7 +87,8 @@
         0.4,
         0.55
       ],
-      "contrast": 1.2
+      "contrast": 1.2,
+      "kind": "cloth"
     },
     {
       "to": "#e01818",
@@ -103,7 +104,47 @@
         0.55,
         0.7
       ],
-      "polish": 0.4
+      "polish": 0.4,
+      "glow": 0.8,
+      "kind": "none"
+    },
+    {
+      "kind": "skin",
+      "bones": [
+        "Head",
+        "headfront",
+        "head_end",
+        "neck",
+        "LeftHand",
+        "RightHand"
+      ],
+      "value": [
+        0.45,
+        0.58
+      ],
+      "metal": [
+        0.25,
+        0.1
+      ]
     }
-  ]
+  ],
+  "eyes": {
+    "at": [
+      [
+        -0.033,
+        1.8086
+      ],
+      [
+        0.031,
+        1.8086
+      ]
+    ],
+    "radius": 12.5,
+    "open": [
+      10,
+      5
+    ],
+    "iris": "#d01410",
+    "glow": 0.9
+  }
 }

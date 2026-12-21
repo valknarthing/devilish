@@ -3,7 +3,7 @@
 
     python3 tools/build_fighter.py art/fighters/lucifer.json assets/models/lucifer.glb
 
-Needs numpy and ffmpeg. The recipe (JSON) names the rigged body, the clips and the attachments:
+Needs numpy, scipy and Pillow. The recipe (JSON) names the rigged body, the clips and the attachments:
 
 - Clips made for another rig are retargeted. Rotations are transferred in world space, after
   turning the limbs of the rest pose into the rest pose of the source rig.
@@ -11,18 +11,18 @@ Needs numpy and ffmpeg. The recipe (JSON) names the rigged body, the clips and t
 - Open hands are bent into fists, because the rig has no finger bones.
 - Attachments become children of bones. They can be mirrored. With `joints` they get a chain of
   bones of their own and can bend, like a tail.
-- Textures are scaled down and stored as JPEG.
+- Textures are painted, get relief and are stored as JPEG, see tools/paint.py.
+- Uneven eyes are replaced with round ones (`eyes`).
 """
 
 import json
 import struct
-import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from paint import paint
+from paint import ember, eye, paint
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "art" / "raw"
@@ -85,27 +85,26 @@ class Writer:
         self.json["accessors"].append(acc)
         return len(self.json["accessors"]) - 1
 
-    def material(self, source, index, size, painter=None):
-        """Copies a material with smaller textures, painted by `painter(colours, surface)`."""
-        material = json.loads(json.dumps(source.json["materials"][index]))
-        slots = [material.get("normalTexture"), material.get("emissiveTexture")]
-        pbr = material.get("pbrMetallicRoughness", {})
-        slots += [pbr.get("baseColorTexture"), pbr.get("metallicRoughnessTexture")]
-        slots = [slot for slot in slots if slot]
-        files = []
-        for slot in slots:
-            image = source.json["images"][source.json["textures"][slot["index"]]["source"]]
-            small = subprocess.run(
-                ["ffmpeg", "-loglevel", "error", "-i", "-", "-vf", f"scale={size}:{size}:flags=area",
-                 "-pix_fmt", "yuvj444p", "-q:v", "2", "-f", "mjpeg", "-"],
-                input=source.view(image["bufferView"]), capture_output=True, check=True).stdout
-            files.append(small)
-        if painter:
-            files[-2:] = painter(*files[-2:])
-        for slot, small in zip(slots, files):
-            self.json["images"].append({"bufferView": self.view(small), "mimeType": "image/jpeg"})
-            self.json["textures"].append({"source": len(self.json["images"]) - 1, "sampler": 0})
-            slot["index"] = len(self.json["textures"]) - 1
+    def texture(self, data):
+        """Stores a JPEG file and returns the number of its texture."""
+        self.json["images"].append({"bufferView": self.view(data), "mimeType": "image/jpeg"})
+        self.json["textures"].append({"source": len(self.json["images"]) - 1, "sampler": 0})
+        return len(self.json["textures"]) - 1
+
+    def material(self, name, files):
+        """Adds a material: relief, colours, surface, kinds of material and glow. The kinds take the
+        place of the occlusion: red means the same there, the game reads green and blue as well."""
+        relief, colours, surface, kinds, glow = (*files, *[None] * (5 - len(files)))
+        material = {"name": name, "doubleSided": True, "pbrMetallicRoughness": {
+            "baseColorTexture": {"index": self.texture(colours)},
+            "metallicRoughnessTexture": {"index": self.texture(surface)}}}
+        if relief:
+            material["normalTexture"] = {"index": self.texture(relief)}
+        if kinds:
+            material["occlusionTexture"] = {"index": self.texture(kinds)}
+        if glow:
+            material["emissiveTexture"] = {"index": self.texture(glow)}
+            material["emissiveFactor"] = [0.4, 0.4, 0.4]
         self.json["materials"].append(material)
         return len(self.json["materials"]) - 1
 
@@ -348,19 +347,66 @@ def add_chain(out, nodes, index_of, skeleton, armature, part, source, material, 
     armature.setdefault("children", []).append(len(nodes) - 1)
 
 
-def painter(layers, source, points, weights):
-    """Paints the textures of a mesh, see tools/paint.py."""
-    if not layers:
-        return None
+def painted(layers, source, points, weights, size):
+    """The textures of a mesh in new colours, see tools/paint.py."""
     primitive = source.json["meshes"][0]["primitives"][0]
     uv = source.array(primitive["attributes"]["TEXCOORD_0"]).astype(float)
     triangles = source.array(primitive["indices"]).reshape(-1, 3)
-    return lambda base, surface: paint(layers, base, surface, uv, triangles, points, weights)
+    material = source.json["materials"][primitive["material"]]
+    pbr = material["pbrMetallicRoughness"]
+    files = []
+    for slot in (material["normalTexture"], pbr["baseColorTexture"], pbr["metallicRoughnessTexture"]):
+        image = source.json["images"][source.json["textures"][slot["index"]]["source"]]
+        files.append(source.view(image["bufferView"]))
+    return paint(layers, files, size, uv, triangles, points, weights)
+
+
+def depth_at(points, triangles, x, y):
+    """The foremost surface at a place of the face."""
+    corners = points[triangles]
+    a, b, c = corners[:, 0], corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]
+    px, py = x - a[:, 0], y - a[:, 1]
+    area = b[:, 0] * c[:, 1] - b[:, 1] * c[:, 0]
+    area = np.where(np.abs(area) < 1e-9, np.inf, area)
+    v, w = (px * c[:, 1] - py * c[:, 0]) / area, (b[:, 0] * py - b[:, 1] * px) / area
+    hit = (v >= 0) & (w >= 0) & (v + w <= 1) & np.isfinite(area)
+    return (a[:, 2] + v * b[:, 2] + w * c[:, 2])[hit].max()
+
+
+def eyeballs(points, triangles, eyes):
+    """Round eyes for the uneven ones of the model, which are pushed back. Works in centimetres."""
+    radius = eyes["radius"] / 10
+    wide, high = (side / 10 for side in eyes.get("open", [14, 7]))
+    rings, spokes = 12, 28
+    angle = np.linspace(0, np.pi / 2, rings + 1)[:, None]
+    turn = np.linspace(0, 2 * np.pi, spokes, endpoint=False)[None]
+    ball = np.stack([np.sin(angle) * np.cos(turn), np.sin(angle) * np.sin(turn),
+                     np.cos(angle) * np.ones_like(turn)], -1).reshape(-1, 3)
+    faces = []
+    for i in range(rings):
+        for k in range(spokes):
+            a, b = i * spokes + k, i * spokes + (k + 1) % spokes
+            faces += [[a, a + spokes, b + spokes], [a, b + spokes, b]]
+    parts = []
+    for x, y in eyes["at"]:
+        x, y = x * 100, y * 100
+        near = [depth_at(points, triangles, x + dx, y + dy) for dx in (-0.4, 0, 0.4) for dy in (-0.2, 0.2)]
+        front = np.median(near) + eyes.get("forward", 1.0) / 10
+        middle = np.array([x, y, front - radius])
+        parts.append(ball * radius + middle)
+        flat = np.hypot((points[:, 0] - x) / wide, (points[:, 1] - y) / high)
+        height = np.sqrt(np.clip(radius ** 2 - (points[:, 0] - x) ** 2 - (points[:, 1] - y) ** 2, 0, None))
+        level = points[:, 2] - (middle[2] + height)
+        points[(flat < 1) & (np.abs(level) < 0.45), 2] -= 0.7
+    shape = np.vstack(parts)
+    index = np.vstack([np.array(faces) + n * len(ball) for n in range(len(parts))])
+    uv = np.vstack([ball[:, :2] * [0.5, -0.5] + 0.5] * len(parts))
+    return shape, np.vstack([ball] * len(parts)), uv, index
 
 
 def build(recipe_path, target):
     recipe = json.loads(Path(recipe_path).read_text())
-    size = recipe.get("texture_size", 2048)
+    size = recipe.get("texture_size", 4096)
     body = Glb(RAW / recipe["body"])
     skeleton = Skeleton(body)
     out = Writer()
@@ -387,9 +433,9 @@ def build(recipe_path, target):
     mesh_node = next(n for n in nodes if "mesh" in n)
     names = [nodes[joint].get("name") for joint in skin["joints"]]
     shares = {name: (weights * (joints == i)).sum(1) for i, name in enumerate(names)}
-    surface = out.material(body, primitive["material"], size,
-                           painter(recipe.get("paint"), body, points / 100, shares))
+    surface = out.material("Body", painted(recipe["paint"], body, points / 100, shares, size))
     triangles = body.array(primitive["indices"]).reshape(-1, 3)
+    eyes = eyeballs(points, triangles, recipe["eyes"]) if "eyes" in recipe else None
     head_bones = [skin["joints"].index(index_of[b]) for b in ("Head", "head_end", "headfront")]
     on_head = (weights * np.isin(joints, head_bones)).sum(1) > 0.5
     inside = on_head[triangles].sum(1) >= 2
@@ -400,6 +446,10 @@ def build(recipe_path, target):
         "baseColorFactor": [0.16, 0.004, 0.006, 1], "metallicFactor": 0, "roughnessFactor": 0.25}})
     flesh = len(out.json["materials"]) - 1
     wound = cut(points, triangles, inside)
+    if eyes:
+        tone, shine = recipe["eyes"]["iris"], recipe["eyes"].get("glow", 0.5)
+        colours, glow, wet = ember(tone) if recipe["eyes"].get("ember") else eye(tone, shine)
+        gaze = out.material("Eyes", [None, colours, wet, None, glow])
     head = skeleton.place["Head"][0]
     up = np.array([0, 1.0, 0])
 
@@ -415,19 +465,35 @@ def build(recipe_path, target):
         return {"attributes": attributes, "indices": out.array(f.reshape(-1, 1).astype("<u4")),
                 "material": flesh}
 
+    def add_eyes(offset, scale, bone):
+        """The eyes, moving with the skeleton or rigid, like the caps."""
+        p, n, uv, f = eyes
+        attributes = {"POSITION": out.array(((p - offset) / scale).astype("<f4"), True),
+                      "NORMAL": out.array(n.astype("<f4")), "TEXCOORD_0": out.array(uv.astype("<f4"))}
+        if bone:
+            number = skin["joints"].index(index_of[bone])
+            attributes["JOINTS_0"] = out.array(np.tile([number, 0, 0, 0], (len(p), 1)).astype("u1"))
+            attributes["WEIGHTS_0"] = out.array(np.tile([1, 0, 0, 0], (len(p), 1)).astype("<f4"))
+        return {"attributes": attributes, "indices": out.array(f.reshape(-1, 1).astype("<u4")),
+                "material": gaze}
+
     def add_node(name, mesh, parent, **extra):
         nodes.append({"name": name, "mesh": mesh, **extra})
         parent.setdefault("children", []).append(len(nodes) - 1)
 
     # The head on the shoulders, the stump below it, and a loose head that is hidden at first.
-    add_node("Head_on", add_mesh(out, body, surface, points / unit, normals, skin=True,
-                                 indices=triangles[inside]), armature, skin=0)
+    face = add_mesh(out, body, surface, points / unit, normals, skin=True, indices=triangles[inside])
+    if eyes:
+        out.json["meshes"][face]["primitives"].append(add_eyes(np.zeros(3), unit, "Head"))
+    add_node("Head_on", face, armature, skin=0)
     out.json["meshes"].append({"primitives": [add_cap(up, np.zeros(3), "neck")]})
     add_node("Stump", len(out.json["meshes"]) - 1, armature, skin=0)
     used = np.unique(triangles[inside])
     middle = points[used].mean(0)
     loose = add_mesh(out, body, surface, points - middle, normals, indices=triangles[inside])
     out.json["meshes"][loose]["primitives"].append(add_cap(-up, middle, None))
+    if eyes:
+        out.json["meshes"][loose]["primitives"].append(add_eyes(middle, 1, None))
     world = skeleton.world["Head"][0]
     add_node("Head_loose", loose, nodes[index_of["Head"]],
              translation=(world.T @ (middle - head)).tolist(),
@@ -438,10 +504,11 @@ def build(recipe_path, target):
         attributes = source.json["meshes"][0]["primitives"][0]["attributes"]
         points, normals = (source.array(attributes[a]).astype(float) for a in ("POSITION", "NORMAL"))
         low = points.min(0)
-        brush = painter(part.get("paint"), source, (points - low) / np.ptp(points, axis=0), {})
+        material = out.material(Path(part["file"]).stem.title(), painted(
+            part.get("paint", []), source, (points - low) / np.ptp(points, axis=0), {},
+            part.get("texture_size", 2048)))
         points -= part["origin"]
         points *= 100.0 * part["height"] / np.ptp(points[:, 1])
-        material = out.material(source, 0, part.get("texture_size", 1024), brush)
         if "joints" in part:
             add_chain(out, nodes, index_of, skeleton, armature, part, source, material, points, normals)
             continue

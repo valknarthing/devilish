@@ -73,6 +73,9 @@
             0.2
           ],
           "contrast": 1.4
+        },
+        {
+          "kind": "feather"
         }
       ]
     }
@@ -113,7 +116,63 @@
         0.4,
         0.55
       ],
-      "contrast": 1.2
+      "contrast": 1.2,
+      "kind": "cloth"
+    },
+    {
+      "kind": "skin",
+      "bones": [
+        "Head",
+        "headfront",
+        "head_end",
+        "neck",
+        "LeftHand",
+        "RightHand"
+      ],
+      "value": [
+        0.45,
+        0.58
+      ],
+      "metal": [
+        0.25,
+        0.1
+      ]
+    },
+    {
+      "shine": "#ffb23a",
+      "glow": 0.3,
+      "bones": [
+        "Head",
+        "headfront",
+        "head_end"
+      ],
+      "metal": [
+        0.15,
+        0.35
+      ],
+      "y": [
+        1.84,
+        1.88
+      ]
     }
-  ]
+  ],
+  "eyes": {
+    "at": [
+      [
+        -0.0337,
+        1.7684
+      ],
+      [
+        0.0344,
+        1.7684
+      ]
+    ],
+    "radius": 12.5,
+    "open": [
+      11,
+      5
+    ],
+    "iris": "#f0b030",
+    "glow": 0.8
+  }
 }

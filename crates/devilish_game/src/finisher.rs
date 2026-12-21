@@ -207,7 +207,7 @@ fn perform(
     bodies: Query<(&Body, &Transform, &GlobalTransform, &Animator)>,
     places: Query<&GlobalTransform>,
     children: Query<&Children>,
-    pieces: Query<(&Mesh3d, &MeshMaterial3d<StandardMaterial>)>,
+    pieces: Query<(&Mesh3d, &MeshMaterial3d<crate::model::Surface>)>,
     old: Query<Entity, With<Debris>>,
     stores: (Res<Stock>, Res<Bones>, Res<Rubies>),
     mut particles: ResMut<Particles>,
