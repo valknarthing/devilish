@@ -145,7 +145,7 @@
             id: "falling_star_ex", name: "Falling Star, enhanced", total: 40, kind: Special, stance: Air, cost: 100,
             clip: "falling_star",
             motion: [(from: 1, to: 7, x: 0, y: 10), (from: 8, to: 40, x: 115, y: -105)],
-            hits: [(from: 8, to: 36, area: (320, 0, 800, 800), damage: 115, level: Overhead, hit_stun: 32, block_stun: 20, push: 60, hit_stop: 12, reaction: Launch(30, 95))],
+            hits: [(from: 8, to: 36, area: (320, 0, 800, 800), damage: 115, level: Overhead, hit_stun: 32, block_stun: 16, push: 60, hit_stop: 12, reaction: Launch(30, 95))],
         ),
         (
             id: "wing_guard", name: "Wing Guard", total: 44, kind: Special,

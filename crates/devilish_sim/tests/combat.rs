@@ -290,6 +290,42 @@ fn time_out_compares_life_bars_not_points() {
 }
 
 #[test]
+fn attacks_of_the_loser_end_with_the_time() {
+    for wins in [[0, 0], [1, 0]] {
+        for (button, gap, clock) in [(HP, 900, 6), (THROW, 700, 14)] {
+            let mut world = duel("lucifer", "reaper", gap);
+            world.state.wins = wins;
+            world.state.fighters[1].health = 100;
+            world.state.clock = clock;
+            play(&mut world, &[(1, 0)], button);
+            let events = play(&mut world, &[(80, 0)], 0);
+            assert!(events.iter().any(|e| matches!(e, Event::RoundEnd { .. })));
+            assert_eq!(hits(&events), [], "wins {wins:?}, button {button}");
+        }
+    }
+}
+
+#[test]
+fn a_round_is_untouched_only_without_any_loss() {
+    for hurt in [false, true] {
+        let mut world = duel("lucifer", "reaper", 900);
+        if hurt {
+            play(&mut world, &[(40, 0)], LP);
+            assert!(world.state.fighters[0].health < world.defs[0].health);
+            // Healed since.
+            world.state.fighters[0].health = world.defs[0].health;
+        }
+        world.state.fighters[1].health = 0;
+        let events = play(&mut world, &[(1, 0)], 0);
+        let end = events.iter().find_map(|e| match e {
+            Event::RoundEnd { perfect, .. } => Some(*perfect),
+            _ => None,
+        });
+        assert_eq!(end, Some(!hurt));
+    }
+}
+
+#[test]
 fn the_falling_loser_always_gets_up_for_judgment() {
     let mut world = duel("lucifer", "reaper", 900);
     world.state.wins = [1, 0];

@@ -391,6 +391,7 @@ impl World {
     fn advance_fighters(&mut self, events: &mut Vec<Event>) {
         let positions = [self.state.fighters[0].x, self.state.fighters[1].x];
         let mut broke = [false; 2];
+        let shots = [0, 1].map(|who| self.state.projectiles.iter().any(|p| p.owner == who));
         for who in 0..2 {
             let control = self.has_control(who);
             let phase = self.state.phase;
@@ -399,7 +400,7 @@ impl World {
             fighter.advance(def, events, who);
             fighter.face(positions[1 - who]);
             if control {
-                broke[who] = fighter.decide(def, events, who);
+                broke[who] = fighter.decide(def, shots[who], events, who);
             } else if fighter.neutral() {
                 let rest = match phase {
                     Phase::Judgment(winner) if winner != who => Action::Dazed,
@@ -563,6 +564,9 @@ impl World {
             let Some(def) = &defs[owner].moves[move_index].projectile else {
                 continue;
             };
+            if matches!(s.phase, Phase::Judgment(winner) if winner != owner) {
+                continue;
+            }
             // One projectile per fighter at a time.
             if fighter.frame == def.spawn && s.projectiles.iter().all(|p| p.owner != owner) {
                 s.projectiles.push(Projectile {
@@ -652,6 +656,7 @@ impl World {
                 other.throwable(&self.defs[1 - who])
             }
             && !matches!(self.state.phase, Phase::RoundOver(_) | Phase::MatchOver(_))
+            && self.state.phase != Phase::Judgment(1 - who)
     }
 
     fn break_throw(&mut self, events: &mut Vec<Event>) {
@@ -698,6 +703,7 @@ impl World {
                 target.juggle = MAX_JUGGLE;
                 target.combo_hits = 1;
                 target.combo_damage = throw.damage;
+                target.hurt = true;
                 target.health = (target.health - throw.damage).max(0);
                 let at = (target.x, target.y + 900);
                 let thief = &mut self.state.fighters[attacker];
@@ -793,6 +799,10 @@ impl World {
     /// Contact point if `hit` at `area` reaches the fighter `victim`.
     fn touches(&self, victim: usize, hit: &HitDef, area: &Rect) -> Option<(i32, i32)> {
         let (fighter, def) = (&self.state.fighters[victim], &self.defs[victim]);
+        // Attacks of the loser come too late.
+        if self.state.phase == Phase::Judgment(victim) {
+            return None;
+        }
         let falling = matches!(self.state.phase, Phase::Judgment(winner) if winner != victim)
             && (fighter.action != Action::Dazed || fighter.frame < MERCY);
         if falling
@@ -856,6 +866,7 @@ impl World {
                 hit.damage / 8
             };
             f[victim].health = (f[victim].health - chip).max(1);
+            f[victim].hurt |= chip > 0;
             f[victim].set(Action::BlockStun {
                 time: hit.block_stun,
                 low,
@@ -865,6 +876,7 @@ impl World {
             events.push(Event::Blocked { attacker, at });
         } else if armored {
             f[victim].armor_used = true;
+            f[victim].hurt = true;
             f[victim].health = (f[victim].health - hit.damage / 2).max(1);
             events.push(Event::Armored { attacker, at });
             return;
@@ -907,6 +919,7 @@ impl World {
                 }
             }
             target.combo_hits = hits;
+            target.hurt = true;
             target.combo_damage = total;
             target.juggle = juggle;
             target.gain_meter(damage / 10);
@@ -993,14 +1006,17 @@ impl World {
             std::cmp::Ordering::Less => Some(1),
             std::cmp::Ordering::Equal => None,
         };
-        let full = |w: usize| enter(&self.defs[w], &self.rules, w).health;
-        let perfect = winner.is_some_and(|w| health[w] >= full(w));
+        let perfect = winner.is_some_and(|who| !self.state.fighters[who].hurt);
         events.push(Event::RoundEnd {
             winner,
             perfect,
             time_out: !knockout,
         });
         self.state.projectiles.clear();
+        if time_out && self.state.fighters.iter().any(|f| f.action == Action::Held) {
+            // Time also ends a hold.
+            self.break_throw(events);
+        }
         if let Some(winner) = winner {
             self.state.wins[winner] += 1;
             if self.state.wins[winner] >= self.rules.rounds_to_win {

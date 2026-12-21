@@ -404,6 +404,7 @@ impl Ai {
     fn exploit(&mut self, world: &World, who: usize, seen: &Glimpse, distance: i32) -> bool {
         let me = &world.state.fighters[who];
         let def = &*world.defs[who];
+        let shot = world.state.projectiles.iter().any(|p| p.owner == who);
         let now = i32::from(seen.frame) + self.skill.delay as i32;
         let (left, high) = match seen.action {
             Action::Attack(index) => {
@@ -429,7 +430,9 @@ impl Ai {
             return false;
         }
         let options: Vec<(usize, u32)> = tools(def)
-            .filter(|tool| usable(me, def, tool) && !tool.shot && !tool.grab)
+            .filter(|tool| {
+                usable(me, def, tool) && !(shot && tool.shot) && !tool.shot && !tool.grab
+            })
             .filter(|tool| tool.near <= distance && distance <= tool.far && tool.top >= high)
             // Commands take a few frames to enter.
             .filter(|tool| tool.startup + 4 <= left)
@@ -447,6 +450,7 @@ impl Ai {
         let me = &world.state.fighters[who];
         let def = &*world.defs[who];
         let style = def.style;
+        let shot = world.state.projectiles.iter().any(|p| p.owner == who);
         self.pause = self.skill.pace / 2 + self.rng.below(self.skill.pace) + 3;
         self.mood = Mood::Wait;
         if matches!(seen.action, Action::Down | Action::GetUp | Action::Rise) {
@@ -467,7 +471,7 @@ impl Ai {
         let ducking = matches!(seen.action, Action::Crouch) || blocking == Some(true);
         let smart = self.rng.chance(self.skill.wit);
         let mut options: Vec<(usize, u32)> = Vec::new();
-        for tool in tools(def).filter(|tool| usable(me, def, tool)) {
+        for tool in tools(def).filter(|tool| usable(me, def, tool) && !(shot && tool.shot)) {
             if distance < tool.near || distance > tool.far {
                 continue;
             }

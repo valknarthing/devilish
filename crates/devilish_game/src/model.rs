@@ -1096,7 +1096,7 @@ fn pose<'a>(sim: &Sim, who: usize, looks: &'a Looks, clock: f32, now: Moment) ->
         Action::Dash(_) => at("jump", ramp(0.62, 1.2, frame / 20.0)),
         Action::Crouch => at("crouch", swing(1.0, 2.2, clock * 0.4)),
         Action::JumpSquat(_) => at("jump", ramp(0.2, 0.5, frame / 4.0)),
-        Action::Land => at("jump", 1.35),
+        Action::Land(_) => at("jump", 1.35),
         // Legs tuck on the way up and reach for the floor on the way down.
         Action::Jump if fighter.vy > 0 => {
             let speed = now.vy / def.jump_speed as f32;

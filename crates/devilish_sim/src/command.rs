@@ -96,10 +96,15 @@ impl InputBuffer {
             return false;
         }
         // Walk back in time through the motion.
-        for dir in trigger.motion.iter().rev() {
+        for (index, dir) in trigger.motion.iter().enumerate().rev() {
             let bits = dir_bits(*dir, facing);
-            let Some(found) = (age..=age + MOTION_GAP).find(|a| self.pressed_at(bits, *a)) else {
-                return false;
+            let window = age..=age + MOTION_GAP;
+            let Some(found) = window.clone().find(|a| self.pressed_at(bits, *a)) else {
+                // Whoever was crouching before the command need not press Down again.
+                return index == 0
+                    && *dir == Dir::Down
+                    && !self.now().has(bits)
+                    && window.skip(1).any(|a| a < HISTORY && self.at(a).has(bits));
             };
             age = found;
         }
@@ -190,6 +195,22 @@ mod tests {
             buffer.pressed(Button::HP).is_none(),
             "holding is not pressing"
         );
+    }
+
+    #[test]
+    fn crouching_counts_as_the_first_down() {
+        let mut inputs = vec![D; 40];
+        inputs.extend([D | R, R, R | HP]);
+        assert!(feed(&inputs).matches(&fireball(), 1));
+        // Still crouching: that is a crouching punch.
+        let mut inputs = vec![D; 40];
+        inputs.extend([D | R, D | R | HP]);
+        assert!(!feed(&inputs).matches(&fireball(), 1));
+        // Down must have been held just before.
+        let mut inputs = vec![D; 40];
+        inputs.extend([0; 20]);
+        inputs.extend([R, R | HP]);
+        assert!(!feed(&inputs).matches(&fireball(), 1));
     }
 
     #[test]

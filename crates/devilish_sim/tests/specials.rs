@@ -225,6 +225,67 @@ fn trades_at_the_wall_push_both_sides_alike() {
 }
 
 #[test]
+fn blocked_dives_never_leave_the_attacker_first_to_act() {
+    for (id, dive) in [
+        ("lucifer", "falling_star"),
+        ("lucifer", "falling_star_ex"),
+        ("harpy", "dive"),
+        ("harpy", "dive_ex"),
+    ] {
+        let mut tested = 0;
+        for gap in [900, 1300, 1700] {
+            for wait in [8, 14, 20, 26] {
+                let mut world = duel(id, "reaper", gap);
+                play(&mut world, &[(5, I::UP), (wait, 0)], I::BLOCK);
+                if world.state.fighters[0].action != Action::Jump {
+                    continue;
+                }
+                let index = world.defs[0].find(dive).unwrap();
+                world.state.fighters[0].set(Action::Attack(index));
+                let mut blocked = false;
+                for _ in 0..120 {
+                    let events = world.step([I::NONE, I(I::BLOCK)]);
+                    blocked |= events.iter().any(|e| matches!(e, Event::Blocked { .. }));
+                    let [attacker, defender] = &world.state.fighters;
+                    if blocked && defender.neutral() {
+                        tested += 1;
+                        break;
+                    }
+                    assert!(!(blocked && attacker.neutral()), "{dive}: {gap}, {wait}");
+                }
+            }
+        }
+        assert!(tested > 4, "{dive} was blocked {tested} times");
+    }
+}
+
+#[test]
+fn a_second_projectile_waits_for_the_first() {
+    let mut world = duel("lucifer", "reaper", 5000);
+    world.state.fighters[0].meter = 300;
+    let index = world.defs[0].find("morningstar").unwrap();
+    let cast = [(2, I::DOWN), (1, 0), (2, I::RIGHT), (1, I::RIGHT | I::LP)];
+    let started = |events: Vec<Event>| events.contains(&Event::MoveStart { who: 0, index });
+    assert!(started(play(&mut world, &cast, 0)));
+    while !world.state.fighters[0].neutral() {
+        world.step([I::NONE; 2]);
+    }
+    if world.state.projectiles.is_empty() {
+        // Keeps one in flight, whatever its speed.
+        play(&mut world, &cast, 0);
+        play(&mut world, &[(16, 0)], 0);
+    }
+    assert_eq!(world.state.projectiles.len(), 1);
+    world.state.projectiles[0].x = -5000;
+    world.state.fighters[0].set(Action::Idle);
+    let meter = world.state.fighters[0].meter;
+    let mut events = play(&mut world, &cast, 0);
+    events.extend(play(&mut world, &[(2, I::BLOCK)], 0));
+    assert!(!started(events), "the punch comes out instead");
+    assert_eq!(world.state.fighters[0].meter, meter);
+}
+
+#[test]
 fn only_the_harpy_jumps_again_in_the_air() {
     let jumps = |id: &str| {
         let mut world = duel(id, "reaper", 3000);

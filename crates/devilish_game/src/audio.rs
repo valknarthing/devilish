@@ -389,7 +389,7 @@ fn lines(fight: &Match) -> Vec<String> {
         Phase::Fight => vec![],
         Phase::RoundOver(None) | Phase::MatchOver(None) => vec!["say_draw".into()],
         Phase::RoundOver(Some(who)) => {
-            let perfect = state.fighters[who].health == fight.sim.defs[who].health;
+            let perfect = !state.fighters[who].hurt;
             let praise = perfect.then(|| "say_untouched".into());
             std::iter::once(wins(who)).chain(praise).collect()
         }

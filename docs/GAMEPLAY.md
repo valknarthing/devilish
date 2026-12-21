@@ -38,7 +38,7 @@ When the Devil would lose the match, they stand up once more with 70% health, hi
 | Damage | 10 per point |
 | Combos from three hits on | 60 x number of hits, for every further hit |
 | First blood, per round | 500 |
-| Round won untouched | 5,000 |
+| Round won without losing any health | 5,000 |
 | Time left in won rounds | 50 per second |
 | Damnation | 5,000 |
 | Victory | 2,000 |
@@ -52,13 +52,16 @@ There is a table of ten for every difficulty and one for Survival.
   high, mid and low ones. Nothing stops a throw except a throw.
 - **High attacks** miss crouching fighters.
 - **Dash** by tapping forward or back twice.
+- **Commands** that begin with Down also work after crouching: let go of Down before the button.
+- **Projectiles:** one per fighter. While it flies, the command gives a normal attack and costs nothing.
+- **Dives** out of the air need a moment after landing. A blocked one gives the defender the first move.
 - **Throws** work against blocking fighters. Press Throw within 10 frames to break free.
 - **Getting up:** hold down to stay on the floor a little longer. You cannot be hit there.
 
 ## Combos
 
-- Some normals cancel into follow-ups. After touching the opponent, normals cancel into specials,
-  and specials into Infernal Wrath where the move allows it.
+- Some normals cancel into follow-ups. After touching the opponent, normals cancel into specials
+  or straight into Infernal Wrath. Specials do not cancel into Infernal Wrath.
 - Whatever is pressed while an impact freezes the picture comes out right after it.
 - From the third hit on, each hit does 10% less damage, down to 30%. Stun shrinks too.
 - Launched opponents fall faster with every further hit and cannot be hit more than 8 times.

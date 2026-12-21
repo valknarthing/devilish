@@ -394,7 +394,7 @@ fn announcement(fight: &Match, looks: &Looks, hidden: bool) -> (String, String) 
         }
         Phase::RoundOver(None) | Phase::MatchOver(None) => line("Draw", ""),
         Phase::RoundOver(Some(who)) => {
-            let perfect = state.fighters[who].health == fight.sim.defs[who].health;
+            let perfect = !state.fighters[who].hurt;
             let praise = if perfect { "Untouched" } else { "" };
             (format!("{} wins", name(who)), praise.into())
         }

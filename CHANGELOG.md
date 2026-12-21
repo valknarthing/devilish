@@ -37,6 +37,10 @@
   presses during the freeze of an impact are kept, so combos are reliable; on a time-out the fuller
   life bar wins; the Devil also takes his second life when time runs out; computer fighters break
   out of combos. Older replays do not play any more
+- Rules: attacks and throws of the loser end with the time; blocked dives of Lucifer and the Harpy no
+  longer leave the attacker first to act; a second projectile no longer starts and costs nothing;
+  "Untouched" needs a round without any loss of health, healed or not; commands that begin with Down
+  also work after crouching
 - Living eyes: they blink, look at the opponent, narrow in pain and close when a fighter is beaten
 - Fixed: three of the seven splinters of the Queen's ruby shot were missing, and development builds
   stopped with an error when she cast it

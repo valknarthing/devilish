@@ -126,7 +126,7 @@
             clip: "dive",
             invincible: (1, 12),
             motion: [(from: 1, to: 5, x: -10, y: 18), (from: 6, to: 44, x: 100, y: -135)],
-            hits: [(from: 7, to: 40, area: (260, -60, 760, 820), damage: 128, level: Overhead, hit_stun: 32, block_stun: 18, push: 50, hit_stop: 12, reaction: Launch(30, 98))],
+            hits: [(from: 7, to: 40, area: (260, -60, 760, 820), damage: 128, level: Overhead, hit_stun: 32, block_stun: 14, push: 50, hit_stop: 12, reaction: Launch(30, 98))],
         ),
         // Hardly hurts, but carries the opponent away.
         (

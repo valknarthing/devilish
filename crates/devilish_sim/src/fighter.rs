@@ -10,6 +10,8 @@ use crate::world::{Event, STAGE_HALF};
 const JUMP_SQUAT: u16 = 4;
 /// Recovery after an empty jump.
 const LANDING: u16 = 3;
+/// Recovery after an air special, or a blocked dive would leave the attacker first to act.
+const DIVE_LANDING: u16 = 15;
 /// Time on the floor after a knockdown.
 const DOWN_TIME: u16 = 28;
 /// Extra time on the floor while holding down.
@@ -42,8 +44,8 @@ pub enum Action {
     JumpSquat(i32),
     /// In the air and able to attack.
     Jump,
-    /// Landing recovery.
-    Land,
+    /// Landing recovery of this many frames.
+    Land(u16),
     /// Holding block.
     Block {
         /// Crouching.
@@ -127,6 +129,8 @@ pub struct Fighter {
     pub air_jumps: u8,
     /// Remaining frames at half speed.
     pub slowed: u16,
+    /// Lost health in this round, even if it was healed since.
+    pub hurt: bool,
     /// The endboss lives for the second time.
     pub enraged: bool,
     /// Input history.
@@ -155,6 +159,7 @@ impl Fighter {
             juggle: 0,
             air_jumps: 0,
             slowed: 0,
+            hurt: false,
             enraged: false,
             input: InputBuffer::default(),
         }
@@ -349,7 +354,7 @@ impl Fighter {
                 self.set(Action::Jump);
                 events.push(Event::Jump { who });
             }
-            Action::Land if frame >= LANDING => self.set(Action::Idle),
+            Action::Land(time) if frame >= time => self.set(Action::Idle),
             Action::Attack(i) if frame >= def.moves[i].total => self.rest(),
             Action::Throwing(i) if def.moves[i].throw.is_none_or(|t| frame >= t.total) => {
                 self.rest();
@@ -378,14 +383,21 @@ impl Fighter {
 
     /// Turns towards the opponent if the feet are free.
     pub(crate) fn face(&mut self, other_x: i32) {
-        let free = self.neutral() || matches!(self.action, Action::Land | Action::GetUp);
+        let free = self.neutral() || matches!(self.action, Action::Land(_) | Action::GetUp);
         if free && self.y == 0 && other_x != self.x {
             self.facing = (other_x - self.x).signum();
         }
     }
 
     /// Reads input and picks the next action. Returns true if a breaker was triggered.
-    pub(crate) fn decide(&mut self, def: &FighterDef, events: &mut Vec<Event>, who: usize) -> bool {
+    /// `shot` is true while an own projectile is in flight.
+    pub(crate) fn decide(
+        &mut self,
+        def: &FighterDef,
+        shot: bool,
+        events: &mut Vec<Event>,
+        who: usize,
+    ) -> bool {
         if self.stunned()
             && self.meter >= BREAKER_COST
             && self.input.pressed(Button::Block).is_some()
@@ -400,10 +412,10 @@ impl Fighter {
             events.push(Event::Breaker { who });
             return true;
         }
-        if self.try_enhance(def, events, who) {
+        if self.try_enhance(def, shot, events, who) {
             return false;
         }
-        if let Some(index) = self.choose_move(def) {
+        if let Some(index) = self.choose_move(def, shot) {
             let mv = &def.moves[index];
             self.meter -= mv.cost;
             self.input.consume();
@@ -455,7 +467,13 @@ impl Fighter {
     }
 
     /// Upgrades a special that just started.
-    fn try_enhance(&mut self, def: &FighterDef, events: &mut Vec<Event>, who: usize) -> bool {
+    fn try_enhance(
+        &mut self,
+        def: &FighterDef,
+        shot: bool,
+        events: &mut Vec<Event>,
+        who: usize,
+    ) -> bool {
         let Action::Attack(i) = self.action else {
             return false;
         };
@@ -466,6 +484,7 @@ impl Fighter {
         if self.frame > ENHANCE_WINDOW
             || self.contact
             || self.meter < cost
+            || (shot && def.moves[index].projectile.is_some())
             || def.moves[i]
                 .startup()
                 .is_some_and(|startup| self.frame >= startup)
@@ -482,7 +501,7 @@ impl Fighter {
     }
 
     /// The most specific move whose command matches and that is allowed now.
-    fn choose_move(&self, def: &FighterDef) -> Option<usize> {
+    fn choose_move(&self, def: &FighterDef, shot: bool) -> Option<usize> {
         let current = match self.action {
             Action::Attack(i) => {
                 if !def.moves[i].cancel.is_some_and(|w| w.contains(self.frame)) {
@@ -496,7 +515,7 @@ impl Fighter {
         };
         let crouching = self.input.held(Dir::Down, self.facing);
         let allowed = |mv: &crate::data::MoveDef| {
-            if mv.cost > self.meter {
+            if mv.cost > self.meter || (shot && mv.projectile.is_some()) {
                 return false;
             }
             let stance = match mv.stance {
@@ -591,7 +610,7 @@ impl Fighter {
             self.y += self.vy;
             self.vy -= gravity;
             if self.y <= 0 && self.vy <= 0 {
-                self.land(events, who);
+                self.land(def, events, who);
             }
         }
         self.y = self.y.max(0);
@@ -600,7 +619,7 @@ impl Fighter {
             .clamp(-STAGE_HALF + def.push_half, STAGE_HALF - def.push_half);
     }
 
-    fn land(&mut self, events: &mut Vec<Event>, who: usize) {
+    fn land(&mut self, def: &FighterDef, events: &mut Vec<Event>, who: usize) {
         self.y = 0;
         self.air_jumps = 0;
         self.vx = 0;
@@ -615,7 +634,9 @@ impl Fighter {
                 events.push(Event::Crash { who });
             }
             Action::Jump | Action::Attack(_) => {
-                self.set(Action::Land);
+                let dived = matches!(self.action, Action::Attack(i)
+                    if def.moves[i].kind == Kind::Special && def.moves[i].stance == Stance::Air);
+                self.set(Action::Land(if dived { DIVE_LANDING } else { LANDING }));
                 events.push(Event::Land { who });
             }
             _ => {}
