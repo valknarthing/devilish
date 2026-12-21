@@ -5,6 +5,7 @@
 
 use bevy::input::keyboard::KeyCode;
 use devilish_sim::campaign::{DEVIL, ROSTER, Record};
+use devilish_sim::rng::Rng;
 use devilish_sim::{Difficulty, Ladder, Rules, Tally};
 
 use crate::arena::{ARENAS, home};
@@ -431,6 +432,8 @@ pub struct Flow {
     freed: bool,
     health: i32,
     seed: u64,
+    /// Who has not been in a demo fight for a while.
+    waiting_list: Vec<usize>,
     orders: Vec<Order>,
 }
 
@@ -472,6 +475,7 @@ impl Flow {
             freed: false,
             health: 100,
             seed,
+            waiting_list: Vec::new(),
             orders: Vec::new(),
         }
     }
@@ -1044,10 +1048,17 @@ impl Flow {
     fn demo(&mut self) {
         self.mode = Mode::Demo;
         let rules = self.rules(99);
-        let pick = |n: u64| {
-            ROSTER[(n.wrapping_mul(2_654_435_761) >> 9) as usize % ROSTER.len()].to_string()
-        };
-        let fighters = [pick(self.seed), pick(self.seed + 5)];
+        // Everybody has their turn before somebody comes back.
+        if self.waiting_list.len() < 2 {
+            let mut rng = Rng::new(self.seed.wrapping_mul(2));
+            let mut all: Vec<usize> = (0..ROSTER.len()).collect();
+            for last in (1..all.len()).rev() {
+                all.swap(last, rng.below(last as u32 + 1) as usize);
+            }
+            self.waiting_list = all;
+        }
+        let mut next = || ROSTER[self.waiting_list.pop().unwrap_or(0)].to_string();
+        let fighters = [next(), next()];
         self.fight(fighters, rules, [Side::Computer(75); 2]);
         self.show(Screen::Fight);
     }
@@ -1716,6 +1727,28 @@ mod tests {
         player.wait(31.0);
         player.right(1);
         assert_eq!(player.flow.screen, Screen::Title);
+    }
+
+    #[test]
+    fn demos_show_everybody() {
+        for seed in 0..50 {
+            let mut flow = Flow::new(seed);
+            let mut seen = std::collections::BTreeSet::new();
+            for _ in 0..4 {
+                flow.demo();
+                assert_ne!(flow.fighters[0], flow.fighters[1]);
+                seen.extend(flow.fighters.clone());
+            }
+            assert_eq!(seen.len(), ROSTER.len());
+        }
+        // Another start begins with other fighters.
+        let first = |seed| {
+            let mut flow = Flow::new(seed);
+            flow.demo();
+            flow.fighters
+        };
+        let pairs: std::collections::BTreeSet<_> = (0..50).map(first).collect();
+        assert!(pairs.len() > 20, "{}", pairs.len());
     }
 
     #[test]

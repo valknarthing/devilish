@@ -142,15 +142,13 @@ fn load(assets: &Path, id: &str) -> Result<Arc<FighterDef>, String> {
 
 impl Source {
     fn sides(sides: [Side; 2], seed: u64) -> Self {
+        let [first, second] = two_seeds(seed);
         let skill = |side| match side {
             Side::Computer(skill) => skill,
             Side::Player | Side::Dummy => 60,
         };
         let [a, b] = sides.map(skill);
-        Self::Sides(
-            sides,
-            Box::new([Ai::new(a, 2 * seed), Ai::new(b, 2 * seed + 1)]),
-        )
+        Self::Sides(sides, Box::new([Ai::new(a, first), Ai::new(b, second)]))
     }
 }
 
@@ -238,7 +236,7 @@ impl Match {
                     return Ok(Self::new(sim, Source::Replay(script.into_iter())));
                 }
                 Some(seed) => {
-                    Source::Mash([seed, seed + 1].map(|s| (Rng::new(s), InputFrame::NONE)))
+                    Source::Mash(two_seeds(seed).map(|s| (Rng::new(s), InputFrame::NONE)))
                 }
                 None => {
                     let first = if options.autoplay {
@@ -408,6 +406,13 @@ impl Match {
         });
         old.map_or(at, |old| to_scene(old.x, old.y).lerp(at, blend))
     }
+}
+
+/// Seeds for two players. The generator treats an even number and the odd one after it alike, so
+/// these must not form such a pair: both would do exactly the same.
+fn two_seeds(seed: u64) -> [u64; 2] {
+    let first = seed.wrapping_mul(2).wrapping_add(1);
+    [first, first.wrapping_add(1)]
 }
 
 /// The command of a special chosen by the held direction: none, forward and back for the first
@@ -728,6 +733,26 @@ mod tests {
         let fighter = &fight.sim.state.fighters[0];
         assert!(matches!(fighter.action, Action::Attack(_)));
         assert_eq!(fight.moment(0, 0.0).frame, f32::from(fighter.frame));
+    }
+
+    #[test]
+    fn two_computers_do_not_mirror_each_other() {
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let def = load(&assets, "lucifer").unwrap();
+        for seed in 0..10 {
+            let mut sim = ring([def.clone(), def.clone()], Rules::default(), 1800);
+            let Source::Sides(_, mut ais) = Source::sides([Side::Computer(75); 2], seed) else {
+                unreachable!()
+            };
+            let mut mirrored_frames = 0;
+            for _ in 0..600 {
+                let inputs = [0, 1].map(|who| ais[who].next(&sim, who));
+                sim.step(inputs);
+                let [a, b] = &sim.state.fighters;
+                mirrored_frames += u32::from(a.x == -b.x && a.action == b.action);
+            }
+            assert!(mirrored_frames < 300, "seed {seed}: {mirrored_frames}");
+        }
     }
 
     /// Every move of every fighter can be performed with the inputs made for it.

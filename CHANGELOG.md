@@ -82,6 +82,8 @@
   judgment and the Damnations; music steps back while it speaks
 - First steps: fourteen short lessons that show the real keys or gamepad buttons and wait until it works
 - Combo trials: 48 combos, six for every fighter, with "Show me" and a memory for what was mastered
+- Demo fights: always two different fighters, everybody gets a turn, and the two computers no longer
+  make the same decisions at the same time
 
 ## 0.9.0 (2026-12-20)
 
