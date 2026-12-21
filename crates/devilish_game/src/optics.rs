@@ -14,7 +14,7 @@ use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::gltf::GltfMaterialName;
 use bevy::light::{
     CascadeShadowConfigBuilder, EnvironmentMapLight, FogVolume, GeneratedEnvironmentMapLight,
-    NotShadowCaster, VolumetricFog, VolumetricLight,
+    NotShadowCaster, PointLightShadowMap, VolumetricFog, VolumetricLight,
 };
 use bevy::pbr::{
     ContactShadows, DistanceFog, ScreenSpaceAmbientOcclusion,
@@ -155,6 +155,10 @@ fn tune(
     for entity in &haze {
         commands.entity(entity).despawn();
     }
+    // The fires stand far away: nobody sees the pixels of their shadows.
+    commands.insert_resource(PointLightShadowMap {
+        size: if quality == Quality::Ultra { 1024 } else { 512 },
+    });
     let mut camera = commands.entity(*camera);
     camera.remove::<Everything>().insert(Smaa {
         preset: match quality {
@@ -193,7 +197,10 @@ fn tune(
                 ..default()
             });
     }
-    camera.insert(ContactShadows::default());
+    camera.insert(ContactShadows {
+        linear_steps: if quality == Quality::Ultra { 16 } else { 8 },
+        ..default()
+    });
     for (_, flare, mut light) in &mut beams {
         light.contact_shadows_enabled = flare.main;
     }
@@ -210,7 +217,7 @@ fn tune(
     if let Some((number, (r, g, b), density)) = optics.shafts {
         camera.insert(VolumetricFog {
             ambient_intensity: 0.0,
-            step_count: if quality == Quality::Ultra { 16 } else { 12 },
+            step_count: if quality == Quality::Ultra { 16 } else { 8 },
             jitter: 0.25,
             ..default()
         });
@@ -246,18 +253,19 @@ fn tune(
     }
 }
 
-/// The two fires next to the fighters cast shadows.
+/// The two fires next to the fighters cast shadows. On Ultra they also light the haze.
 fn torches(
     mut commands: Commands,
     venue: Option<Res<Venue>>,
     save: Res<Save>,
     options: Res<Options>,
-    mut fires: Query<(Entity, &Name, &mut PointLight), With<Fire>>,
+    mut fires: Query<(Entity, &Name, &mut PointLight, Has<VolumetricLight>), With<Fire>>,
 ) {
+    let quality = save.settings.quality;
     let wanted = venue.is_some_and(|venue| venue.def.optics.is_some())
-        && save.settings.quality >= Quality::High
+        && quality >= Quality::High
         && options.probe.is_none();
-    for (entity, name, mut light) in &mut fires {
+    for (entity, name, mut light, hazy) in &mut fires {
         let wanted = wanted
             && matches!(
                 name.as_str(),
@@ -265,11 +273,12 @@ fn torches(
             );
         if light.shadow_maps_enabled != wanted {
             light.shadow_maps_enabled = wanted;
-            if wanted {
-                commands.entity(entity).insert(VolumetricLight);
-            } else {
-                commands.entity(entity).remove::<VolumetricLight>();
-            }
+        }
+        let glows = wanted && quality == Quality::Ultra;
+        if glows && !hazy {
+            commands.entity(entity).insert(VolumetricLight);
+        } else if hazy && !glows {
+            commands.entity(entity).remove::<VolumetricLight>();
         }
     }
 }

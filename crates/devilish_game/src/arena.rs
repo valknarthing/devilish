@@ -190,7 +190,8 @@ pub struct Swing {
 pub struct Fire {
     phase: f32,
     due: f32,
-    candle: bool,
+    /// Only a small flame.
+    pub candle: bool,
 }
 
 /// Everything that belongs to the arena.
@@ -508,6 +509,16 @@ fn burn(
         if fire.candle {
             continue;
         }
+        // The air around the flames glows.
+        let [r, g, b, _] = flame;
+        particles.add(Particle {
+            position: place.translation() + Vec3::Y * 0.25,
+            life: 0.0001,
+            size: (1.5, 1.5),
+            color: [r, g, b, 0.035 * (1.0 + flicker)],
+            soft: 0.6,
+            ..default()
+        });
         fire.due += time.delta_secs() * 46.0;
         while fire.due >= 1.0 {
             fire.due -= 1.0;

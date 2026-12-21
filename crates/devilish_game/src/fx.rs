@@ -8,13 +8,16 @@ use std::f32::consts::FRAC_1_SQRT_2;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::NoFrustumCulling;
-use bevy::light::{NotShadowCaster, NotShadowReceiver};
+use bevy::image::{ImageSampler, ImageSamplerDescriptor};
+use bevy::light::NotShadowCaster;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use devilish_sim::data::Kind;
 use devilish_sim::{Action, Event};
 
+use crate::air::Vapour;
+use crate::arena::Fire;
 use crate::bridge::{FightEvent, Fleeting, Match, to_scene};
 use crate::cli::{Gore, Options};
 use crate::flow::Flow;
@@ -26,14 +29,16 @@ const MAX_PARTICLES: usize = 2600;
 /// Positions remembered for a weapon trail.
 const TRAIL: usize = 14;
 
-/// How a particle is drawn.
+/// How a particle is drawn, from the first layer to the last.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Layer {
+    /// Wet and shining: reflects the lights around it.
+    Blood,
+    /// Covers what is behind: smoke, dust, ash.
+    Matter,
     /// Adds light: fire, sparks, magic.
     #[default]
     Glow,
-    /// Covers what is behind: blood, smoke, ash.
-    Matter,
 }
 
 /// One particle.
@@ -64,6 +69,19 @@ pub struct Particle {
     pub sprite: Sprite,
     /// Turn at the start and per second, in radians.
     pub turn: (f32, f32),
+    /// Fades within this many metres in front of a surface, 0 for a hard edge.
+    pub soft: f32,
+}
+
+/// A shock wave that bends the picture.
+#[derive(Clone, Copy, Debug)]
+#[allow(missing_docs)]
+pub struct Wave {
+    pub at: Vec3,
+    pub age: f32,
+    pub life: f32,
+    /// Radius at the end, in metres.
+    pub size: f32,
 }
 
 /// Shapes in the particle atlas, from left to right.
@@ -102,9 +120,18 @@ impl Sprite {
 
     /// Texture corners of the shape.
     fn corners(self) -> [[f32; 2]; 4] {
-        let index = Self::ALL.iter().position(|&s| s == self).unwrap_or(0) as f32;
-        let (left, right) = (index / 8.0, (index + 1.0) / 8.0);
-        [[left, 1.0], [right, 1.0], [right, 0.0], [left, 0.0]]
+        let index = Self::ALL.iter().position(|&s| s == self).unwrap_or(0);
+        strip(index, Self::ALL.len())
+    }
+
+    /// Brightness at a point: clouds are light above and dark below.
+    fn shade(self, x: f32, y: f32) -> f32 {
+        if self != Self::Smoke {
+            return 1.0;
+        }
+        let cloud = |x: f32, y: f32| fractal(x * 2.2 + 3.1, y * 2.2 - 1.7);
+        let slope = cloud(x, y) - cloud(x + 0.10, y + 0.16);
+        (0.74 + 1.5 * slope + 0.12 * y).clamp(0.35, 1.0)
     }
 
     /// Opacity of the shape at a point from -1 to 1; `x` across, `y` up.
@@ -146,6 +173,15 @@ impl Sprite {
             }
         }
     }
+}
+
+/// Corners of one of `count` pictures that stand side by side.
+fn strip(index: usize, count: usize) -> [[f32; 2]; 4] {
+    let (left, right) = (
+        index as f32 / count as f32,
+        (index + 1) as f32 / count as f32,
+    );
+    [[left, 1.0], [right, 1.0], [right, 0.0], [left, 0.0]]
 }
 
 /// Smooth random values around 0.5 for clouds and flames, the same on every start.
@@ -190,6 +226,7 @@ impl Default for Particle {
             flat: false,
             sprite: Sprite::Dot,
             turn: (0.0, 0.0),
+            soft: 0.0,
         }
     }
 }
@@ -203,6 +240,10 @@ pub struct Particles {
     pub glare: Option<(Vec3, f32)>,
     /// The calm setting: flares and rings stay dim and small.
     pub calm: bool,
+    /// Shock waves on their way.
+    pub waves: Vec<Wave>,
+    /// Place and strength of a hit that smears the picture.
+    pub blow: Option<(Vec3, f32)>,
 }
 
 impl Default for Particles {
@@ -212,6 +253,8 @@ impl Default for Particles {
             seed: 0x9E37_79B9,
             glare: None,
             calm: false,
+            waves: Vec::new(),
+            blow: None,
         }
     }
 }
@@ -223,6 +266,21 @@ impl Particles {
             self.list.pop_front();
         }
         self.list.push_back(particle);
+    }
+
+    /// All particles, oldest first.
+    pub fn iter(&self) -> impl Iterator<Item = &Particle> {
+        self.list.iter()
+    }
+
+    /// Sends a shock wave through the air.
+    pub fn wave(&mut self, at: Vec3, size: f32, life: f32) {
+        self.waves.push(Wave {
+            at,
+            age: 0.0,
+            life,
+            size,
+        });
     }
 
     /// Random number between `from` and `to`.
@@ -276,31 +334,37 @@ impl Particles {
     pub fn blood(&mut self, at: Vec3, along: Vec3, count: usize, speed: f32) {
         for _ in 0..count * 2 {
             let velocity = (self.any() * 0.6 + along) * self.range(0.1, 1.0) * speed;
-            let size = self.range(0.003, 0.014);
+            let share = self.range(0.0, 1.0);
+            // Many fine drops and a few big ones.
+            let size = 0.0025 + 0.0105 * share * share;
             self.add(Particle {
                 position: at + velocity * 0.01,
                 velocity,
                 life: 2.5,
                 size: (size, size),
-                color: [0.16, 0.004, 0.006, 0.96],
+                color: [0.17, 0.001, 0.003, 1.0],
                 gravity: 9.8,
                 drag: 0.6,
-                stretch: 0.012,
-                layer: Layer::Matter,
+                stretch: 0.018,
+                layer: Layer::Blood,
                 stains: true,
                 ..default()
             });
         }
-        for _ in 0..count / 8 {
+        for _ in 0..count / 6 {
             let velocity = (self.any() * 0.5 + along) * speed * 0.25;
+            let (turn, life) = (self.range(0.0, 6.3), self.range(0.3, 0.55));
             self.add(Particle {
                 position: at,
                 velocity,
-                life: 0.35,
-                size: (0.1, 0.42),
-                color: [0.12, 0.004, 0.006, 0.45],
+                life,
+                size: (0.1, 0.46),
+                color: [0.16, 0.005, 0.007, 0.6],
                 drag: 3.0,
                 layer: Layer::Matter,
+                sprite: Sprite::Smoke,
+                turn: (turn, 0.8),
+                soft: 0.15,
                 ..default()
             });
         }
@@ -321,8 +385,29 @@ impl Particles {
             size: (0.16 * force, 0.03),
             color: [5.0, 1.0, 0.12, 0.6],
             stretch: 0.07,
+            soft: 0.5,
+            sprite: Sprite::Flame,
             ..default()
         });
+        // Above the flames it smokes.
+        if self.chance(0.15) {
+            let (turn, spin) = (self.range(0.0, 6.3), self.range(-0.8, 0.8));
+            let life = self.range(0.9, 1.7);
+            self.add(Particle {
+                position: at + Vec3::Y * 0.55 * force,
+                velocity: velocity * 0.35 + Vec3::Y * 0.5,
+                life,
+                size: (0.14 * force, 0.6 * force),
+                color: [0.06, 0.05, 0.047, 0.5],
+                drag: 0.5,
+                drift: 0.5,
+                layer: Layer::Matter,
+                sprite: Sprite::Smoke,
+                turn: (turn, spin),
+                soft: 0.4,
+                ..default()
+            });
+        }
     }
 
     /// A star of light that turns while it fades.
@@ -368,8 +453,8 @@ impl Particles {
         for _ in 0..count {
             let out = self.any();
             let (turn, spin) = (self.range(0.0, 6.3), self.range(-0.9, 0.9));
-            let life = self.range(0.5, 1.0);
-            let size = self.range(0.12, 0.2);
+            let life = self.range(0.7, 1.7);
+            let size = self.range(0.14, 0.24);
             self.add(Particle {
                 position: at + out * 0.08,
                 velocity: out * speed + Vec3::Y * 0.4,
@@ -380,6 +465,7 @@ impl Particles {
                 layer: Layer::Matter,
                 sprite: Sprite::Smoke,
                 turn: (turn, spin),
+                soft: 0.3,
                 ..default()
             });
         }
@@ -435,6 +521,8 @@ impl Particles {
         self.flare(front, 0.6 * s, tint(0.5), 0.2);
         self.ring(at, 0.7 * s, tint(0.35), 0.16);
         if s > 0.8 {
+            self.wave(at, 1.3 * s, 0.32);
+            self.blow = Some((at, 0.034 * s.min(1.5)));
             self.ring(at, 1.15 * s, tint(0.14), 0.24);
         }
         self.streaks(at, along, (16.0 * s) as usize, 14.0 * s + 4.0, tint(1.0));
@@ -448,8 +536,8 @@ impl Particles {
         self.embers(at, (10.0 * s) as usize, tint(0.5), 1.6 * s);
         self.smoke(
             at,
-            (3.0 * s) as usize + 1,
-            [0.05, 0.04, 0.04, 0.28],
+            (6.0 * s) as usize + 2,
+            [0.075, 0.065, 0.065, 0.42],
             0.8 * s,
         );
     }
@@ -520,15 +608,19 @@ impl Particles {
     pub fn dust(&mut self, at: Vec3, count: usize, speed: f32) {
         for _ in 0..count {
             let away = self.flat(1.0);
-            let life = self.range(0.5, 1.1);
+            let life = self.range(0.7, 1.6);
+            let (turn, spin) = (self.range(0.0, 6.3), self.range(-0.7, 0.7));
             self.add(Particle {
-                position: at + away * 0.15 + Vec3::Y * 0.06,
+                position: at + away * 0.15 + Vec3::Y * 0.08,
                 velocity: away * speed + Vec3::Y * 0.35,
                 life,
-                size: (0.16, 0.62),
-                color: [0.10, 0.085, 0.085, 0.26],
+                size: (0.16, 0.7),
+                color: [0.13, 0.11, 0.105, 0.4],
                 drag: 3.2,
                 layer: Layer::Matter,
+                sprite: Sprite::Smoke,
+                turn: (turn, spin),
+                soft: 0.3,
                 ..default()
             });
         }
@@ -577,54 +669,145 @@ pub fn plugin(app: &mut App) {
         );
 }
 
+/// A texture made by hand.
+fn picture([width, height]: [u32; 2], pixels: Vec<u8>, format: TextureFormat) -> Image {
+    let size = Extent3d {
+        width,
+        height,
+        depth_or_array_layers: 1,
+    };
+    Image::new(
+        size,
+        TextureDimension::D2,
+        pixels,
+        format,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+}
+
+/// Shapes of blood side by side: a round drop and splashes. Colours with opacity, and relief.
+const SPLATS: usize = 8;
+
+/// Height of blood at a point from -1 to 1, 0 where the floor is dry.
+fn splat(kind: usize, x: f32, y: f32) -> f32 {
+    let far = x.hypot(y);
+    if kind == 0 {
+        return (1.0 - far * far).max(0.0).sqrt();
+    }
+    let seed = kind as f32 * 7.3;
+    // A pool with fingers, and drops that flew on.
+    let angle = y.atan2(x);
+    let rim = fractal(angle.cos() * 1.9 + seed, angle.sin() * 1.9 - seed);
+    let finger = fractal(angle.cos() * 5.0 - seed, angle.sin() * 5.0 + seed);
+    let mut height = (0.24 + 0.34 * rim + 0.5 * (finger - 0.45).max(0.0)) - far;
+    for drop in 0..9 {
+        let turn = drop as f32 * 2.4 + seed;
+        let reach = 0.55 + 0.38 * (turn * 3.7).sin().abs();
+        let size = 0.03 + 0.07 * (turn * 5.1).cos().abs();
+        let (dx, dy) = (x - turn.cos() * reach, y - turn.sin() * reach);
+        height = height.max(size - dx.hypot(dy));
+    }
+    (height.clamp(0.0, 0.09) / 0.09).sqrt()
+}
+
+/// Colours and relief of all splashes, with smaller versions: stains are mostly seen from the side.
+fn splats() -> (Image, Image) {
+    const SIDE: usize = 128;
+    const LEVELS: u32 = 5;
+    let (mut color, mut relief) = (Vec::new(), Vec::new());
+    for level in 0..LEVELS {
+        let side = SIDE >> level;
+        let step = 2.0 / side as f32;
+        let at = |v: usize| (v as f32 + 0.5) * step - 1.0;
+        for (row, column) in (0..side).flat_map(|y| (0..side * SPLATS).map(move |x| (y, x))) {
+            let (kind, x, y) = (column / side, at(column % side), -at(row));
+            let height = splat(kind, x, y);
+            let opacity = (height * 1.6).min(1.0);
+            // Thin blood is brighter than a deep pool.
+            let tone = 255.0 - 70.0 * height;
+            color.extend([tone as u8, tone as u8, tone as u8, (opacity * 255.0) as u8]);
+            let steep = if kind == 0 { 0.9 } else { 0.16 };
+            let slope = |dx: f32, dy: f32| {
+                (splat(kind, x - dx, y - dy) - splat(kind, x + dx, y + dy)) / (2.0 * step) * steep
+            };
+            let normal = Vec3::new(slope(step, 0.0), slope(0.0, step), 1.0).normalize();
+            let byte = |v: f32| ((v * 0.5 + 0.5) * 255.0) as u8;
+            relief.extend([byte(normal.x), byte(normal.y), byte(normal.z), 255]);
+        }
+    }
+    let image = |mut pixels: Vec<u8>, format| {
+        let smaller = pixels.split_off(SIDE * SIDE * SPLATS * 4);
+        let mut image = picture([(SIDE * SPLATS) as u32, SIDE as u32], pixels, format);
+        if let Some(data) = &mut image.data {
+            data.extend(smaller);
+            image.texture_descriptor.mip_level_count = LEVELS;
+        }
+        image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+            anisotropy_clamp: 8,
+            ..ImageSamplerDescriptor::linear()
+        });
+        image
+    };
+    (
+        image(color, TextureFormat::Rgba8UnormSrgb),
+        image(relief, TextureFormat::Rgba8Unorm),
+    )
+}
+
 fn spawn(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut vapours: ResMut<Assets<Vapour>>,
 ) {
-    // All shapes side by side, white with their opacity.
-    const SIDE: u32 = 128;
+    // All shapes side by side: opacity, and brightness for shapes with their own shading.
+    const SIDE: u32 = 256;
     let count = Sprite::ALL.len() as u32;
     let mut pixels = Vec::with_capacity((SIDE * SIDE * count * 4) as usize);
+    let at = |v: u32| (v as f32 + 0.5) / SIDE as f32 * 2.0 - 1.0;
     for y in 0..SIDE {
         for x in 0..SIDE * count {
             let sprite = Sprite::ALL[(x / SIDE) as usize];
-            let at = |v: u32| (v as f32 + 0.5) / SIDE as f32 * 2.0 - 1.0;
-            let alpha = sprite.alpha(at(x % SIDE), -at(y));
-            pixels.extend([255, 255, 255, (alpha.clamp(0.0, 1.0) * 255.0) as u8]);
+            let (x, y) = (at(x % SIDE), -at(y));
+            let byte = |value: f32| (value.clamp(0.0, 1.0) * 255.0) as u8;
+            let shade = byte(sprite.shade(x, y));
+            pixels.extend([shade, shade, shade, byte(sprite.alpha(x, y))]);
         }
     }
-    let dot = images.add(Image::new(
-        Extent3d {
-            width: SIDE * count,
-            height: SIDE,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
+    let shapes = images.add(picture(
+        [SIDE * count, SIDE],
         pixels,
         TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::RENDER_WORLD,
     ));
-    for (layer, alpha_mode) in [
-        (Layer::Matter, AlphaMode::Blend),
-        (Layer::Glow, AlphaMode::Add),
-    ] {
-        commands.spawn((
+    let (color, relief) = splats();
+    let wet = materials.add(StandardMaterial {
+        base_color_texture: Some(images.add(color)),
+        normal_map_texture: Some(images.add(relief)),
+        perceptual_roughness: 0.2,
+        reflectance: 0.45,
+        // Its reflections are red as well, otherwise the sky makes it grey.
+        specular_tint: Color::linear_rgb(1.0, 0.12, 0.1),
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        ..default()
+    });
+    for layer in [Layer::Blood, Layer::Matter, Layer::Glow] {
+        let mut canvas = commands.spawn((
             Canvas(layer),
             Mesh3d(meshes.add(Quads::default().mesh())),
-            MeshMaterial3d(materials.add(StandardMaterial {
-                base_color_texture: Some(dot.clone()),
-                unlit: true,
-                fog_enabled: false,
-                cull_mode: None,
-                alpha_mode,
-                ..default()
-            })),
             NoFrustumCulling,
             NotShadowCaster,
-            NotShadowReceiver,
         ));
+        if layer == Layer::Blood {
+            canvas.insert(MeshMaterial3d(wet.clone()));
+        } else {
+            let adds = f32::from(u8::from(layer == Layer::Glow));
+            canvas.insert(MeshMaterial3d(vapours.add(Vapour {
+                shapes: shapes.clone(),
+                adds: Vec4::splat(adds),
+            })));
+        }
     }
     commands.insert_resource(Rubies(
         meshes.add(ruby()),
@@ -700,7 +883,7 @@ fn react(
                 particles.impact(at, Vec3::ZERO, 1.5, [8.0, 5.0, 3.0, 1.0]);
                 glow(at, 1.5);
             }
-            Event::Crash { who } => particles.dust(fight.position(who, 1.0), 12, 2.2),
+            Event::Crash { who } => particles.dust(fight.position(who, 1.0), 16, 2.4),
             Event::Land { who } | Event::Jump { who } => {
                 particles.dust(fight.position(who, 1.0), 4, 1.2);
             }
@@ -740,6 +923,7 @@ fn react(
                 let color = looks.0[who].magic.color();
                 particles.impact(at, Vec3::ZERO, 1.2, color);
                 particles.ring(at, 2.2, color.map(|c| c * 0.2), 0.4);
+                particles.wave(at, 2.2, 0.4);
                 glow(at, 1.2);
             }
             Event::MoveStart { who, index }
@@ -750,6 +934,7 @@ fn react(
                 let color = looks.0[who].magic.color();
                 particles.flare(at, 2.4, color.map(|c| c * 0.5), 0.45);
                 particles.ring(at, 4.0, color.map(|c| c * 0.25), 0.55);
+                particles.wave(at, 4.5, 0.7);
                 let feet = fight.position(who, 1.0) + Vec3::Y * 0.03;
                 for (size, life) in [(3.5, 0.6), (5.5, 0.9)] {
                     particles.add(Particle {
@@ -1130,10 +1315,23 @@ fn fade(
         impact.0 = (impact.0 - delta * 6.0).max(0.0);
         light.intensity = impact.0 * impact.0 * 170_000.0 * bright;
     }
+    for wave in &mut particles.waves {
+        wave.age += delta;
+    }
+    particles.waves.retain(|wave| wave.age < wave.life);
+    particles.blow = particles.blow.and_then(|(at, force)| {
+        let force = force - delta * 0.24;
+        (force > 0.002).then_some((at, force))
+    });
     let now = time.elapsed_secs();
     let floor = |p: Vec3| p.x.abs() < 11.0 && p.z > -9.0;
     for (index, particle) in particles.list.iter_mut().enumerate() {
-        particle.age += delta;
+        // Everything is drawn once, also what is made anew for every frame.
+        particle.age += if particle.age == 0.0 {
+            f32::MIN_POSITIVE
+        } else {
+            delta
+        };
         if particle.flat {
             continue;
         }
@@ -1147,15 +1345,17 @@ fn fade(
         particle.position += particle.velocity * delta;
         if particle.gravity > 0.0 && particle.position.y < 0.012 && floor(particle.position) {
             if particle.stains {
-                let size = particle.size.0 * 5.0;
+                // Every ninth drop is a gush that leaves a pool.
+                let size = particle.size.0 * if index % 9 == 0 { 24.0 } else { 9.0 };
                 particle.position.y = 0.010 + (index % 16) as f32 * 0.0004;
                 *particle = Particle {
                     position: particle.position,
                     life: 22.0,
-                    size: (size, size * 1.25),
-                    color: [0.09, 0.002, 0.004, 0.9],
-                    layer: Layer::Matter,
+                    size: (size, size * 1.15),
+                    color: [0.09, 0.0006, 0.0014, 1.0],
+                    layer: Layer::Blood,
                     flat: true,
+                    turn: (index as f32 * 2.4, 0.0),
                     ..default()
                 };
             } else {
@@ -1461,12 +1661,28 @@ fn record_trails(
 struct Quads {
     positions: Vec<[f32; 3]>,
     uvs: Vec<[f32; 2]>,
+    /// How far it has dissolved and how softly it touches things, see `vapour.wesl`.
+    airs: Vec<[f32; 2]>,
     colors: Vec<[f32; 4]>,
+    normals: Vec<[f32; 3]>,
+    tangents: Vec<[f32; 4]>,
     indices: Vec<u32>,
 }
 
 impl Quads {
-    fn quad(&mut self, corners: [Vec3; 4], uvs: [[f32; 2]; 4], colors: [[f32; 4]; 4]) {
+    fn quad(
+        &mut self,
+        corners: [Vec3; 4],
+        uvs: [[f32; 2]; 4],
+        colors: [[f32; 4]; 4],
+        air: [f32; 2],
+    ) {
+        let right = (corners[1] - corners[0]).normalize_or(Vec3::X);
+        let up = (corners[3] - corners[0]).normalize_or(Vec3::Y);
+        let normal = right.cross(up).normalize_or(Vec3::Y);
+        self.airs.extend([air; 4]);
+        self.normals.extend([normal.to_array(); 4]);
+        self.tangents.extend([right.extend(1.0).to_array(); 4]);
         let first = self.positions.len() as u32;
         self.positions.extend(corners.map(|c| c.to_array()));
         self.uvs.extend(uvs);
@@ -1478,16 +1694,17 @@ impl Quads {
     fn mesh(mut self) -> Mesh {
         if self.positions.is_empty() {
             // An empty mesh cannot be drawn.
-            self.quad([Vec3::ZERO; 4], [[0.0; 2]; 4], [[0.0; 4]; 4]);
+            self.quad([Vec3::ZERO; 4], [[0.0; 2]; 4], [[0.0; 4]; 4], [0.0; 2]);
         }
-        let normals = vec![[0.0, 1.0, 0.0]; self.positions.len()];
         Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::RENDER_WORLD,
         )
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, self.tangents)
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, self.airs)
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)
         .with_inserted_indices(Indices::U32(self.indices))
     }
@@ -1532,10 +1749,20 @@ fn draw(
     looks: Res<Looks>,
     camera: Single<&GlobalTransform, With<Camera3d>>,
     canvases: Query<(&Canvas, &Mesh3d)>,
+    lights: Query<(&PointLight, &GlobalTransform), Without<Fire>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let eye = camera.translation();
-    let mut layers = [Quads::default(), Quads::default()];
+    let mut layers = [Quads::default(), Quads::default(), Quads::default()];
+    // Flashes and flames also light the smoke around them.
+    let near: Vec<_> = lights
+        .iter()
+        .filter(|(light, _)| light.intensity > 1000.0)
+        .map(|(light, place)| {
+            let color = light.color.to_linear().to_vec3() * light.intensity / 60_000.0;
+            (place.translation(), color)
+        })
+        .collect();
     for particle in &particles.list {
         let part = (particle.age / particle.life).clamp(0.0, 1.0);
         let size = particle.size.0 + (particle.size.1 - particle.size.0) * part;
@@ -1546,10 +1773,21 @@ fn draw(
         } else {
             1.0 - part * part
         };
+        if particle.layer == Layer::Matter {
+            let light: Vec3 = near
+                .iter()
+                .map(|(at, tone)| *tone / (1.0 + 5.0 * at.distance_squared(particle.position)))
+                .sum();
+            for (value, more) in color.iter_mut().zip(light.to_array()) {
+                *value *= 1.0 + more.min(5.0);
+            }
+        }
         let view = (eye - particle.position).normalize_or(Vec3::Z);
         let streak = particle.velocity * particle.stretch;
         let (right, up) = if particle.flat {
-            (Vec3::X * size, Vec3::Z * size)
+            let (sin, cos) = particle.turn.0.sin_cos();
+            let right = Vec3::new(cos, 0.0, sin);
+            (right * size, Vec3::Y.cross(right) * size)
         } else if streak.length() > size {
             let side = streak.cross(view).normalize_or(Vec3::X) * size;
             (side, streak)
@@ -1559,20 +1797,34 @@ fn draw(
             let (right, up) = (camera.right() * size, camera.up() * size);
             (right * cos + up * sin, up * cos - right * sin)
         };
-        let sprite = match particle.sprite {
-            Sprite::Dot if particle.stains || particle.flat => Sprite::Drop,
-            other => other,
+        let uvs = if particle.layer == Layer::Blood {
+            // Stains are splashes of different shapes, what flies are round drops.
+            let kind = if particle.flat {
+                1 + particle.turn.0 as usize % (SPLATS - 1)
+            } else {
+                0
+            };
+            strip(kind, SPLATS)
+        } else {
+            particle.sprite.corners()
+        };
+        // Clouds and flames tear into shreds before they are gone.
+        let gone = match particle.sprite {
+            Sprite::Smoke => part * 0.75,
+            Sprite::Flame => part * 0.6,
+            _ => 0.0,
         };
         let p = particle.position;
-        layers[usize::from(particle.layer == Layer::Glow)].quad(
+        layers[particle.layer as usize].quad(
             [
                 p - right - up,
                 p + right - up,
                 p + right + up,
                 p - right + up,
             ],
-            sprite.corners(),
+            uvs,
             [color; 4],
+            [gone, particle.soft],
         );
     }
     for (trail, look) in trails.0.iter().zip(&looks.0) {
@@ -1587,7 +1839,12 @@ fn draw(
             let (a, b) = (tone(i as f32), tone(i as f32 + 1.0));
             // Bright in the middle of the dot, dark at its rim.
             let uvs = [[0.0625, 0.55], [0.0625, 0.0], [0.0625, 0.0], [0.0625, 0.55]];
-            layers[1].quad([new.0, new.1, old.1, old.0], uvs, [a, a, b, b]);
+            layers[Layer::Glow as usize].quad(
+                [new.0, new.1, old.1, old.0],
+                uvs,
+                [a, a, b, b],
+                [0.0; 2],
+            );
             // A level swing is seen from its edge: a ribbon at the tip faces the camera.
             let view = (eye - new.0).normalize_or(Vec3::Z);
             let side = (new.0 - old.0).cross(view).normalize_or_zero() * 0.05;
@@ -1595,10 +1852,11 @@ fn draw(
             let (w, v) = (wide(i), wide(i + 1));
             let uvs = [[0.0625, 1.0], [0.0625, 0.0], [0.0625, 0.0], [0.0625, 1.0]];
             let [a, b] = [a, b].map(|c| [c[0], c[1], c[2], c[3] * 1.1]);
-            layers[1].quad(
+            layers[Layer::Glow as usize].quad(
                 [new.0 - w, new.0 + w, old.0 + v, old.0 - v],
                 uvs,
                 [a, a, b, b],
+                [0.0; 2],
             );
             // A white-hot core along the edge, short-lived.
             let hot = |c: [f32; 4]| {
@@ -1611,16 +1869,19 @@ fn draw(
             };
             let (w, v) = (w * 0.3, v * 0.3);
             if (i as f32) < count * 0.5 {
-                layers[1].quad(
+                layers[Layer::Glow as usize].quad(
                     [new.0 - w, new.0 + w, old.0 + v, old.0 - v],
                     uvs,
                     [hot(a), hot(a), hot(b), hot(b)],
+                    [0.0; 2],
                 );
             }
         }
     }
-    let [matter, glow] = layers;
-    for (quads, layer) in [(matter, Layer::Matter), (glow, Layer::Glow)] {
+    for (quads, layer) in layers
+        .into_iter()
+        .zip([Layer::Blood, Layer::Matter, Layer::Glow])
+    {
         let canvas = canvases.iter().find(|(canvas, _)| canvas.0 == layer);
         if let Some((_, mesh)) = canvas {
             // Replacing an asset that exists cannot fail.
@@ -1655,6 +1916,29 @@ mod tests {
         }
         assert_eq!(particles.list.len(), MAX_PARTICLES);
         assert_eq!(particles.list[0].age, 5.0);
+    }
+
+    #[test]
+    fn splashes_have_all_their_smaller_versions() {
+        let (color, relief) = splats();
+        for image in [color, relief] {
+            let size = image.texture_descriptor.size;
+            let levels = image.texture_descriptor.mip_level_count;
+            let pixels: u32 = (0..levels)
+                .map(|level| (size.width >> level) * (size.height >> level))
+                .sum();
+            assert_eq!(image.data.unwrap().len(), pixels as usize * 4);
+        }
+        // Nothing reaches into the shape next to it.
+        for kind in 0..SPLATS {
+            for step in 0..=20 {
+                let along = step as f32 / 10.0 - 1.0;
+                for side in [-1.0, 1.0] {
+                    assert_eq!(splat(kind, side, along), 0.0);
+                    assert_eq!(splat(kind, along, side), 0.0);
+                }
+            }
+        }
     }
 
     #[test]

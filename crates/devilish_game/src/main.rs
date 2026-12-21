@@ -7,6 +7,7 @@
 // Windows: no console window beside the game.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod air;
 mod arena;
 mod audio;
 mod bridge;
@@ -130,7 +131,7 @@ fn main() -> AppExit {
             model::plugin,
             finisher::plugin,
             fx::plugin,
-            (loading::plugin, logo::plugin, optics::plugin),
+            (loading::plugin, logo::plugin, optics::plugin, air::plugin),
             audio::plugin,
             hud::plugin,
             debug::plugin,

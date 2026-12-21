@@ -44,7 +44,8 @@ computer, dummy, random inputs, replay ─┤
 | `arena` | Scenery, sky, light, fog, fire, weather, from `assets/arenas/*.ron` |
 | `finisher` | What happens to the loser of a Damnation: cut, burnt, frozen, dissolved, taken |
 | `quit` | Ends the program only when no shader is being compiled any more: the NVIDIA driver crashes otherwise |
-| `fx` | Blood, sparks, dust, trails, projectiles. One mesh per layer, rebuilt every frame on the CPU |
+| `fx` | Blood, sparks, dust, trails, projectiles. One mesh per layer (blood, smoke, light), rebuilt every frame on the CPU |
+| `air` | What effects do to their surroundings: lights that follow bright particles, the material of smoke and fire (`vapour.wesl`), and hot air, shock waves and smears in the finished picture (`ripple.wesl`) |
 | `hud` | Bars, clock, seals, announcements |
 | `logo` | The logo of the menus: entrance, then movement to the beat of the title theme |
 | `optics` | Reflections, contact shadows, shafts of light and depth blur, for arenas with `optics` in their file and as the quality allows |
