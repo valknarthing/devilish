@@ -29,11 +29,12 @@ cools to iron, then the thorns burst from it. After that sparks rise, red light 
 thorns, and they flex to the beat of the title theme. The calm setting removes the flash and most of
 the pulse.
 
-The program icon shows the whole logo at 128 pixels and more, and a red D with black thorns below
-that, where the script cannot be read and a black letter would vanish on a dark taskbar. The horned D stays the sigil of the interface.
+The program icon is the D of the logo at every size: black iron with red thorns and a red rim that gets
+wider at small sizes, so that the letter can be read on a dark taskbar. The same D is the mark of the
+wax seals in the fight display.
 
 - Keep free space around it of at least the height of the "l".
-- Not smaller than 128 pixels wide; below that, use the thorned D.
+- Not smaller than 128 pixels wide; below that, use the D.
 - Never recolour or stretch it, and keep the dark halo on busy backgrounds.
 
 ## Fighter colours
@@ -63,7 +64,7 @@ Both fonts are under the SIL Open Font License, with the licence text in `assets
 ## Shapes
 
 Forged iron plates with gold corners, wax seals for the Sin meter, candles for won rounds and broken
-chains, and the horned D as sigil. `tools/build_ui.py` draws all of them.
+chains, and the D of the logo on the seals. `tools/build_ui.py` draws all of them.
 
 ## Words
 

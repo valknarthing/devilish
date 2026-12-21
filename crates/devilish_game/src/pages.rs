@@ -236,6 +236,13 @@ impl Pen<'_> {
         self.line(parent, (0.0, 1012.0, 1920.0), 0, text, 30.0, color, false);
     }
 
+    /// Two red lines around what is chosen. `middle` is the height between them.
+    fn band(&self, parent: Parent, (left, middle, width): (f32, f32, f32), height: f32) {
+        let mut band = self.picture("band", false);
+        band.color = Color::srgb(1.6, 0.35, 0.2).with_alpha(0.75);
+        parent.spawn((Pulse, at(left, middle - height / 2.0, width, height), band));
+    }
+
     /// A list of choices with an optional value on the right.
     fn list(
         &self,
@@ -251,9 +258,8 @@ impl Pen<'_> {
             let y = top + step * index as f32;
             let chosen = index == cursor;
             if chosen {
-                let mut band = self.picture("band", false);
-                band.color = Color::srgb(1.6, 0.35, 0.2).with_alpha(0.75);
-                parent.spawn((Pulse, at(left - 40.0, y - 4.0, width + 80.0, step), band));
+                // Capitals have their middle a bit below half of the size.
+                self.band(parent, (left - 40.0, y + size * 0.485, width + 80.0), step);
             }
             let color = if chosen { BONE } else { BONE.with_alpha(0.55) };
             let align = if plain { 0 } else { -1 };
@@ -1191,9 +1197,7 @@ fn controls(pen: &Pen, page: Parent, flow: &Flow, save: &Save, signs: [Option<Si
                 }
             };
             if here {
-                let mut band = pen.picture("band", false);
-                band.color = Color::srgb(1.6, 0.35, 0.2).with_alpha(0.75);
-                page.spawn((Pulse, at(left - 24.0, y - 3.0, 340.0, step), band));
+                pen.band(page, (left - 24.0, y + 21.0, 340.0), step);
             }
             let color = match (here, flow.waiting) {
                 (true, true) => EMBER,

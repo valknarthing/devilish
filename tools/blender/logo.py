@@ -2,7 +2,7 @@
 
     blender -b -P tools/blender/logo.py -- OUT.png WIDTH LAYER [square]
 
-LAYER is `thorns`, `word` or `emblem`, the D alone for small icons. The field is 1000 units wide with
+LAYER is `thorns` or `word`, or for the icon `crown` and `letter`, the D of the word alone. The field is 1000 units wide with
 0,0 in the middle and y pointing down; 720 units high for the screen, or as high as wide with
 `square`. All layers of one field fit on top of each other. The word is set in New Rocker.
 """
@@ -20,7 +20,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 args = sys.argv[sys.argv.index("--") + 1:]
 OUT, WIDTH, LAYER = Path(args[0]).resolve(), int(args[1]), args[2]
-SQUARE = "square" in args or LAYER == "emblem"
+SQUARE = "square" in args or LAYER in ("crown", "letter")
 # Thorns are shorter on the wide field.
 TALL = 1.0 if SQUARE else 0.72
 U = 1 / 300                                                # field units to Blender units
@@ -326,11 +326,11 @@ def thorns():
 
 
 def crown():
-    """thorns of the emblem"""
+    """thorns of the icon"""
     rng = random.Random(9)
-    grown = [d for x, tx, ty, w, b in ((-150, -250, -440, 34, -60), (-60, -84, -470, 26, -16), (40, 90, -470, 24, 16), (150, 270, -400, 30, 60))
+    grown = [d for x, tx, ty, w, b in ((-105, -245, -410, 34, -60), (-60, -84, -430, 26, -16), (40, 90, -430, 24, 16), (105, 265, -380, 30, 60))
              for d in root(rng, x, -180, tx, ty, w, b, 2)]
-    grown += [d for x, tx, ty, w, b in ((-150, -240, 440, 32, 60), (-50, -60, 480, 30, 10), (60, 110, 450, 24, -16), (160, 290, 370, 28, -60))
+    grown += [d for x, tx, ty, w, b in ((-105, -240, 405, 32, 60), (-50, -60, 425, 30, 10), (60, 110, 415, 24, -16), (105, 270, 360, 28, -60))
               for d in root(rng, x, 200, tx, ty, w, b, 2)]
     return grown
 
@@ -343,8 +343,11 @@ def drawing():
         # Tall at both ends, low in the middle.
         side = lambda f: .82 + .5 * abs(2 * f - 1) ** 1.6
         return [("iron", "crimson", letters("Devilish", 930, 0, 112 if SQUARE else 104, 1.2, stretch=side))]
-    # Small icons need the light on the letter: black would vanish on a dark taskbar.
-    return [("iron", "iron", spiky(crown(), -45)), ("crimson", "crimson", letters("D", 430, 0, 290, 1.2))]
+    if LAYER == "crown":
+        return [("blood", "blood", spiky(crown()))]
+    # The D as it stands in the logo: taller on its left side.
+    side = lambda f: .82 + .5 * abs(.38 * f - 1) ** 1.6
+    return [("iron", "crimson", letters("D", 390, 0, 262, 1.02, stretch=side))]
 
 
 def main():

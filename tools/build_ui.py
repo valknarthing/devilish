@@ -1,4 +1,4 @@
-"""Draws the interface artwork: frames, seals, candles and the sigil.
+"""Draws the interface artwork: frames, seals, candles and the like.
 
 Usage: python3 tools/build_ui.py    (needs rsvg-convert)
 
@@ -33,15 +33,27 @@ def points(list_of_points):
     return " ".join(f"{x:.1f},{y:.1f}" for x, y in list_of_points)
 
 
+# The D of the logo: New Rocker, taller on its left side as in `blender/logo.py`.
+LETTER = (
+    "M27.4,-27.0 Q27.7,-22.0 28.3,-18.5 Q28.9,-15.0 29.7,-11.8 Q30.6,-8.6 31.8,-5.0 Q32.9,-1.3 34.4,4.0 "
+    "Q33.3,5.9 32.5,8.9 Q31.8,11.9 31.2,15.3 Q30.6,18.6 30.3,21.9 Q30.1,25.2 30.1,27.7 Q30.1,29.6 "
+    "30.2,31.5 Q30.4,33.4 30.9,35.0 Q24.7,36.0 20.2,40.0 Q15.6,44.1 11.1,50.0 Q2.5,46.2 -8.8,44.5 "
+    "Q-20.2,42.9 -33.0,42.8 Q-31.9,42.1 -30.1,40.0 Q-28.2,37.9 -26.5,35.3 Q-24.8,32.7 -23.6,29.9 "
+    "Q-22.4,27.0 -22.4,24.6 Q-22.4,22.1 -22.4,19.1 Q-22.5,16.0 -22.9,12.8 Q-23.2,9.5 -24.0,6.4 Q-24.8,3.3 "
+    "-26.2,0.9 Q-25.1,-0.5 -24.3,-3.4 Q-23.6,-6.3 -23.2,-9.8 Q-22.8,-13.4 -22.7,-17.2 Q-22.6,-21.1 "
+    "-22.6,-24.3 Q-22.6,-28.2 -23.1,-31.2 Q-23.7,-34.1 -25.0,-36.9 Q-26.3,-39.7 -28.6,-42.7 Q-30.9,-45.7 "
+    "-34.4,-50.0 Q-26.9,-47.7 -20.8,-45.9 Q-14.8,-44.2 -9.7,-42.9 Q-4.6,-41.6 -0.2,-40.7 Q4.3,-39.9 "
+    "8.8,-39.4 Q12.1,-36.4 17.2,-33.0 Q22.3,-29.6 27.4,-27.0 Z M15.5,28.5 Q15.5,26.1 15.8,22.2 Q16.1,18.3 "
+    "16.7,14.3 Q17.3,10.3 18.1,6.9 Q18.9,3.4 19.8,1.8 Q19.1,-0.4 18.1,-3.8 Q17.2,-7.2 16.2,-11.0 "
+    "Q15.3,-14.8 14.5,-18.6 Q13.8,-22.4 13.5,-25.3 Q11.8,-25.7 9.1,-26.1 Q6.5,-26.5 3.5,-26.9 Q0.5,-27.2 "
+    "-2.6,-27.3 Q-5.6,-27.3 -8.1,-27.0 Q-8.4,-21.8 -8.5,-15.0 Q-8.6,-8.1 -8.6,-0.4 Q-8.6,7.1 -8.3,15.3 "
+    "Q-8.0,23.6 -7.4,32.4 Q-6.3,32.8 -4.6,33.3 Q-2.8,33.9 -0.9,34.4 Q1.0,34.9 2.9,35.3 Q4.7,35.8 6.1,36.0 "
+    "Q7.6,33.5 10.2,31.5 Q12.7,29.6 15.5,28.5 Z ")
+
+
 def sigil(cx, cy, size, fill, extra=""):
-    """The horned D."""
-    k = size / 100
-    letter = ("M-26,-34 L10,-34 C42,-34 48,-12 48,6 C48,34 30,50 0,50 L-26,50 L-18,42 L-18,-26 Z"
-              "M-2,-22 L-2,38 C20,38 30,24 30,6 C30,-12 22,-22 6,-22 Z")
-    horns = ("M-20,-32 C-44,-36 -50,-58 -38,-78 C-38,-58 -30,-48 -8,-44 Z"
-             "M18,-33 C44,-34 58,-56 46,-80 C46,-60 34,-50 8,-45 Z")
-    spike = "M-18,50 L-30,74 L-8,50 Z M-40,4 L-18,-4 L-18,12 Z"
-    return f'<g transform="translate({cx} {cy}) scale({k})" fill="{fill}" fill-rule="evenodd" {extra}><path d="{letter}"/><path d="{horns}"/><path d="{spike}"/></g>'
+    """The D of the logo, `size` high."""
+    return f'<g transform="translate({cx} {cy}) scale({size / 100})" fill="{fill}" fill-rule="evenodd" {extra}><path d="{LETTER}"/></g>'
 
 
 def rivet(x, y, r=7):
@@ -101,14 +113,13 @@ for name, fill, mark, rim in (("seal_lit", "wax", "#f3b46a", "#ff8a5a"), ("seal_
          f'<polygon points="{points(blob)}" fill="url(#{fill})" stroke="#0a0506" stroke-width="3" stroke-linejoin="round"/>'
          f'<circle cx="84" cy="84" r="52" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="7"/>'
          f'<circle cx="84" cy="85" r="50" fill="none" stroke="{rim}" stroke-opacity=".35" stroke-width="2.5"/>'
-         + sigil(82, 92, 56, "#000", 'opacity=".5"') + sigil(80, 90, 56, mark))
+         + sigil(86, 87, 70, "#000", 'opacity=".5"') + sigil(84, 85, 70, mark))
 
 # Candles count won rounds, 34 x 62 on screen.
 wax = '<path d="M18,62 C18,56 50,56 50,62 L52,112 L16,112 Z" fill="#d9cdb4"/><path d="M24,60 v30 a4,4 0 0 0 8,0 v-30 Z" fill="#b9aa8a"/><path d="M42,60 v18 a3,3 0 0 0 6,0 v-16 Z" fill="#f1e7d0"/><path d="M8,110 H60 L52,122 H16 Z" fill="url(#gold)"/><path d="M34,60 V48" stroke="#1a1206" stroke-width="3"/>'
 save("candle_lit", 68, 124, '<ellipse cx="34" cy="34" rx="24" ry="28" fill="#ff6a1c" opacity=".5" filter="url(#soft)"/>' + wax + '<path d="M34,4 C48,26 46,50 34,52 C22,50 20,28 34,4 Z" fill="url(#flame)"/><path d="M34,24 C40,36 39,48 34,49 C29,48 28,36 34,24 Z" fill="#fff6d8"/>')
 save("candle_cold", 68, 124, f'<g opacity=".55">{wax}</g>')
 
-save("sigil", 512, 512, sigil(250, 300, 290, "url(#gold)", 'stroke="#1a1206" stroke-width="2"'))
 # Dark band behind announcements.
 save("band", 1024, 256, '<defs><linearGradient id="fade"><stop offset="0" stop-opacity="0"/><stop offset=".3" stop-opacity=".8"/><stop offset=".7" stop-opacity=".8"/><stop offset="1" stop-opacity="0"/></linearGradient><linearGradient id="line"><stop offset="0" stop-color="#b08a3e" stop-opacity="0"/><stop offset=".5" stop-color="#f0d08a"/><stop offset="1" stop-color="#b08a3e" stop-opacity="0"/></linearGradient></defs><rect y="30" width="1024" height="196" fill="url(#fade)"/><rect y="28" width="1024" height="4" fill="url(#line)"/><rect y="224" width="1024" height="4" fill="url(#line)"/>')
 print("\n".join(sorted(p.name for p in OUT.glob("*.png"))))

@@ -78,7 +78,8 @@
 - Tools for generated music (MusicGen) and sound effects (Stable Audio Open) in `tools/audio/`
 - New sound effects for hits, swings, blocks, throws, falls, every magic and the Damnations,
   generated with Stable Audio Open and chosen by ear; each sound varies in pitch and loudness
-- A new program icon: the thorn logo, and a thorned D for small sizes
+- A new program icon at every size, also on the seals of the Sin meter: the D of the logo
+- Menu entries stand in the middle between their red lines
 - A metal soundtrack, generated with MusicGen and chosen by ear: a theme for the menus and each of
   the eight arenas, and for the judgment
 - A fanfare when a player wins and a ballad for the Arcade endings
