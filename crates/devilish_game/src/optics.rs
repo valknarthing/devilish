@@ -1,0 +1,444 @@
+//! Light and lens: reflections of the arena, soft contact shadows, light shafts and depth blur.
+//!
+//! An arena asks for them with `optics` in its file. How much of it is drawn depends on the chosen
+//! quality. The reflections are a picture of the arena in all directions, `arenas/<id>.probe`,
+//! taken with `--arena ID --probe FILE`.
+
+use std::path::Path;
+
+use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::RenderTarget;
+use bevy::core_pipeline::prepass::{DepthPrepass, NormalPrepass};
+use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::gltf::GltfMaterialName;
+use bevy::light::{
+    CascadeShadowConfigBuilder, EnvironmentMapLight, FogVolume, GeneratedEnvironmentMapLight,
+    VolumetricFog, VolumetricLight,
+};
+use bevy::pbr::{
+    ContactShadows, DistanceFog, ScreenSpaceAmbientOcclusion,
+    ScreenSpaceAmbientOcclusionQualityLevel,
+};
+use bevy::post_process::bloom::Bloom;
+use bevy::post_process::dof::{DepthOfField, DepthOfFieldMode};
+use bevy::post_process::effect_stack::Vignette;
+use bevy::prelude::*;
+use bevy::render::gpu_readback::{Readback, ReadbackComplete};
+use bevy::render::render_resource::{
+    Extent3d, TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor,
+    TextureViewDimension,
+};
+use bevy::render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection};
+use serde::Deserialize;
+
+use crate::arena::{Fire, Flare, Landmark, Scenery, Venue};
+use crate::bridge::{AssetFolder, Fleeting, Match};
+use crate::cli::Options;
+use crate::flow::Flow;
+use crate::loading::Ready;
+use crate::quit::Leave;
+use crate::save::{Quality, Save};
+use crate::stage::Aim;
+
+/// Edge of the probe in pixels.
+const PROBE: u32 = 256;
+/// Bytes of one side: four half floats per pixel.
+const SIDE: usize = (PROBE * PROBE * 8) as usize;
+/// Frames for each side, so that lights, shadows and fire follow the camera.
+const SETTLE: u32 = 36;
+/// Where the probe stands: between the fighters, at the height of the chest.
+const STAND: Vec3 = Vec3::new(0.0, 1.3, 0.6);
+
+/// What an arena wants to look like.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Optics {
+    /// Strength of the reflections and of the light from all around.
+    reflections: f32,
+    /// Number of the beam that draws shafts into the haze, colour of the haze and its density.
+    shafts: Option<(usize, (f32, f32, f32), f32)>,
+    /// Aperture of the lens: a small number blurs the background more.
+    aperture: f32,
+    /// Contrast and strength of the colours, 1 leaves them alone.
+    grade: (f32, f32),
+    /// Brightness of the plain light in front of the fighters, 1 is as in other arenas.
+    pub key: f32,
+    /// Roughness of the floor: a small number makes it look wet.
+    floor: f32,
+}
+
+/// The haze in which shafts of light are visible.
+#[derive(Component)]
+struct Haze;
+
+/// Applies what the arena wants and the quality allows.
+pub fn plugin(app: &mut App) {
+    app.add_systems(
+        Update,
+        (
+            tune,
+            torches,
+            polish,
+            focus.run_if(resource_exists::<Venue>),
+        )
+            .chain()
+            .after(crate::stage::follow),
+    )
+    .add_systems(
+        PostUpdate,
+        probe
+            .before(TransformSystems::Propagate)
+            .before(bevy::camera::CameraUpdateSystems)
+            .run_if(|options: Res<Options>| options.probe.is_some()),
+    );
+}
+
+/// Reads a probe: six sides after another, half floats.
+fn cube(path: &Path) -> Option<Image> {
+    let data = std::fs::read(path).ok()?;
+    if data.len() != 6 * SIDE {
+        warn!("{}: not a probe", path.display());
+        return None;
+    }
+    let size = Extent3d {
+        width: PROBE,
+        height: PROBE,
+        depth_or_array_layers: 6,
+    };
+    let mut image = Image::new(
+        size,
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba16Float,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    image.texture_view_descriptor = Some(TextureViewDescriptor {
+        dimension: Some(TextureViewDimension::Cube),
+        ..default()
+    });
+    Some(image)
+}
+
+type Everything = (
+    ScreenSpaceAmbientOcclusion,
+    ContactShadows,
+    DepthPrepass,
+    NormalPrepass,
+    VolumetricFog,
+    DepthOfField,
+    ColorGrading,
+);
+
+/// Sets up the camera and the lights for an arena or after a change of the quality.
+fn tune(
+    mut commands: Commands,
+    venue: Option<Res<Venue>>,
+    save: Res<Save>,
+    options: Res<Options>,
+    folder: Res<AssetFolder>,
+    camera: Single<Entity, With<Camera3d>>,
+    mut beams: Query<(Entity, &Flare, &mut DirectionalLight)>,
+    haze: Query<Entity, With<Haze>>,
+    mut images: ResMut<Assets<Image>>,
+    mut last: Local<Option<Quality>>,
+) {
+    let Some(venue) = venue else { return };
+    let quality = save.settings.quality;
+    if last.replace(quality) == Some(quality) && !venue.is_changed() {
+        return;
+    }
+    for (entity, _, mut light) in &mut beams {
+        light.contact_shadows_enabled = false;
+        commands.entity(entity).remove::<VolumetricLight>();
+    }
+    for entity in &haze {
+        commands.entity(entity).despawn();
+    }
+    let mut camera = commands.entity(*camera);
+    camera.remove::<Everything>().insert(Smaa {
+        preset: match quality {
+            Quality::Low => SmaaPreset::Medium,
+            Quality::Ultra => SmaaPreset::Ultra,
+            _ => SmaaPreset::High,
+        },
+    });
+    // Generated reflections would go on replacing the plain ones of the next arena.
+    camera.remove::<GeneratedEnvironmentMapLight>();
+    let Some(optics) = &venue.def.optics else {
+        return;
+    };
+    if options.probe.is_some() || quality == Quality::Low {
+        return;
+    }
+    let (contrast, colour) = optics.grade;
+    let global = ColorGradingGlobal {
+        post_saturation: colour,
+        ..default()
+    };
+    let section = ColorGradingSection {
+        contrast,
+        ..default()
+    };
+    let grading = ColorGrading::with_identical_sections(global, section);
+    camera.insert(grading);
+    let file = folder.0.join(format!("arenas/{}.probe", venue.id));
+    if let Some(image) = cube(&file) {
+        // The engine makes new textures only if there are none; it cannot write to the plain ones.
+        camera
+            .remove::<EnvironmentMapLight>()
+            .insert(GeneratedEnvironmentMapLight {
+                environment_map: images.add(image),
+                intensity: optics.reflections,
+                ..default()
+            });
+    }
+    camera.insert(ContactShadows::default());
+    for (_, flare, mut light) in &mut beams {
+        light.contact_shadows_enabled = flare.main;
+    }
+    if quality == Quality::Medium {
+        return;
+    }
+    camera.insert(ScreenSpaceAmbientOcclusion {
+        quality_level: match quality {
+            Quality::Ultra => ScreenSpaceAmbientOcclusionQualityLevel::High,
+            _ => ScreenSpaceAmbientOcclusionQualityLevel::Medium,
+        },
+        ..default()
+    });
+    if let Some((number, (r, g, b), density)) = optics.shafts {
+        camera.insert(VolumetricFog {
+            ambient_intensity: 0.0,
+            step_count: if quality == Quality::Ultra { 16 } else { 12 },
+            jitter: 0.25,
+            ..default()
+        });
+        commands.spawn((
+            Scenery,
+            Haze,
+            FogVolume {
+                fog_color: Color::srgb(r, g, b),
+                density_factor: density,
+                // The distance fog already darkens what is far away.
+                absorption: 0.0,
+                scattering_asymmetry: 0.6,
+                light_intensity: 0.55,
+                ..default()
+            },
+            Transform::from_xyz(0.0, 4.0, -8.0).with_scale(Vec3::new(40.0, 14.0, 26.0)),
+        ));
+        for (entity, flare, mut light) in &mut beams {
+            if flare.number == number {
+                light.shadow_maps_enabled = true;
+                commands.entity(entity).insert((
+                    VolumetricLight,
+                    CascadeShadowConfigBuilder {
+                        num_cascades: 2,
+                        maximum_distance: 34.0,
+                        first_cascade_far_bound: 12.0,
+                        ..default()
+                    }
+                    .build(),
+                ));
+            }
+        }
+    }
+}
+
+/// The two fires next to the fighters cast shadows.
+fn torches(
+    mut commands: Commands,
+    venue: Option<Res<Venue>>,
+    save: Res<Save>,
+    options: Res<Options>,
+    mut fires: Query<(Entity, &Name, &mut PointLight), With<Fire>>,
+) {
+    let wanted = venue.is_some_and(|venue| venue.def.optics.is_some())
+        && save.settings.quality >= Quality::High
+        && options.probe.is_none();
+    for (entity, name, mut light) in &mut fires {
+        let wanted = wanted && matches!(name.as_str(), "lamp_0" | "lamp_1");
+        if light.shadow_maps_enabled != wanted {
+            light.shadow_maps_enabled = wanted;
+            if wanted {
+                commands.entity(entity).insert(VolumetricLight);
+            } else {
+                commands.entity(entity).remove::<VolumetricLight>();
+            }
+        }
+    }
+}
+
+/// Makes the floor as smooth as the arena wants it.
+fn polish(
+    venue: Option<Res<Venue>>,
+    floors: Query<Entity, Added<Landmark>>,
+    children: Query<&Children>,
+    surfaces: Query<(&MeshMaterial3d<StandardMaterial>, &GltfMaterialName)>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let Some(optics) = venue.as_ref().and_then(|venue| venue.def.optics.as_ref()) else {
+        return;
+    };
+    for floor in &floors {
+        for part in children.iter_descendants(floor).chain([floor]) {
+            if let Ok((surface, name)) = surfaces.get(part)
+                && name.0 == "Floor"
+                && let Some(mut material) = materials.get_mut(&surface.0)
+            {
+                material.perceptual_roughness = optics.floor;
+            }
+        }
+    }
+}
+
+/// Keeps the fighters sharp and blurs what is far behind them.
+fn focus(
+    mut commands: Commands,
+    venue: Res<Venue>,
+    save: Res<Save>,
+    fight: Res<Match>,
+    aim: Res<Aim>,
+    flow: Res<Flow>,
+    options: Res<Options>,
+    camera: Single<(Entity, &Transform, Option<&mut DepthOfField>), With<Camera3d>>,
+) {
+    let (entity, place, lens) = camera.into_inner();
+    let Some(optics) = &venue.def.optics else {
+        return;
+    };
+    if save.settings.quality < Quality::High || options.probe.is_some() || options.empty {
+        return;
+    }
+    let bodies = [0, 1].map(|who| fight.position(who, 0.0) + Vec3::Y);
+    let nearest = bodies
+        .map(|body| (body - place.translation).dot(*place.forward()))
+        .into_iter()
+        .fold(f32::MAX, f32::min)
+        .max(1.0);
+    let distance = aim.0.unwrap_or(nearest);
+    // Film scenes and menus use a wider aperture than the fight.
+    let close = flow.in_menus() || aim.0.is_some();
+    let stops = optics.aperture * if close { 0.55 } else { 1.0 };
+    let wanted = DepthOfField {
+        mode: if save.settings.quality == Quality::Ultra {
+            DepthOfFieldMode::Bokeh
+        } else {
+            DepthOfFieldMode::Gaussian
+        },
+        focal_distance: distance,
+        aperture_f_stops: stops,
+        max_circle_of_confusion_diameter: 24.0,
+        max_depth: 40.0,
+        ..default()
+    };
+    match lens {
+        Some(mut lens) => *lens = wanted,
+        None => {
+            commands.entity(entity).insert(wanted);
+        }
+    }
+}
+
+/// Directions of the sides and what is up there, in the order of the graphics card.
+const SIDES: [(Vec3, Vec3); 6] = [
+    (Vec3::X, Vec3::Y),
+    (Vec3::NEG_X, Vec3::Y),
+    (Vec3::Y, Vec3::Z),
+    (Vec3::NEG_Y, Vec3::NEG_Z),
+    (Vec3::NEG_Z, Vec3::Y),
+    (Vec3::Z, Vec3::Y),
+];
+
+/// Sides of the probe that have arrived.
+#[derive(Resource, Default)]
+struct Collected(Vec<Vec<u8>>);
+
+/// Takes the picture for `--probe`: the camera looks in six directions, one after another.
+fn probe(
+    mut commands: Commands,
+    ready: Res<Ready>,
+    camera: Single<
+        (
+            Entity,
+            &mut Transform,
+            &mut Projection,
+            &mut RenderTarget,
+            &mut Tonemapping,
+        ),
+        With<Camera3d>,
+    >,
+    mut images: ResMut<Assets<Image>>,
+    collected: Option<Res<Collected>>,
+    mut others: Query<&mut Visibility, (With<PointLight>, With<Fleeting>)>,
+    mut frame: Local<u32>,
+    mut image: Local<Handle<Image>>,
+) {
+    if !ready.0 {
+        return;
+    }
+    let (entity, mut place, mut lens, mut target, mut tone) = camera.into_inner();
+    if *frame == 0 {
+        let mut fresh = Image::new_target_texture(PROBE, PROBE, TextureFormat::Rgba16Float, None);
+        fresh.texture_descriptor.usage |= TextureUsages::COPY_SRC;
+        *image = images.add(fresh);
+        *target = RenderTarget::Image(image.clone().into());
+        *tone = Tonemapping::None;
+        // The lens must not add anything, and the fog is drawn again in front of the reflection.
+        commands
+            .entity(entity)
+            .remove::<(Bloom, Vignette, DistanceFog, Smaa)>();
+        commands.init_resource::<Collected>();
+        // The window still needs a camera, or the displays would be in the picture.
+        commands.spawn((
+            Camera2d,
+            Msaa::Off,
+            Camera {
+                order: 1,
+                ..default()
+            },
+        ));
+        // The lights of the fighters are not part of the arena.
+        for mut light in &mut others {
+            *light = Visibility::Hidden;
+        }
+    }
+    let done = collected.map_or(0, |sides| sides.0.len());
+    if done == 6 {
+        return;
+    }
+    *lens = Projection::Perspective(PerspectiveProjection {
+        fov: std::f32::consts::FRAC_PI_2,
+        aspect_ratio: 1.0,
+        ..default()
+    });
+    let (ahead, up) = SIDES[done];
+    *place = Transform::from_translation(STAND).looking_to(ahead, up);
+    *frame += 1;
+    if *frame <= SETTLE {
+        return;
+    }
+    *frame = 1;
+    commands.spawn(Readback::texture(image.clone())).observe(
+        |side: On<ReadbackComplete>,
+         mut commands: Commands,
+         options: Res<Options>,
+         mut leave: MessageWriter<Leave>,
+         mut sides: ResMut<Collected>| {
+            commands.entity(side.entity).despawn();
+            if sides.0.len() == 6 {
+                return;
+            }
+            sides.0.push(side.data.clone());
+            if sides.0.len() == 6 {
+                let file = options.probe.clone().unwrap_or_default();
+                match std::fs::write(&file, sides.0.concat()) {
+                    Ok(()) => info!("probe saved to {}", file.display()),
+                    Err(error) => error!("cannot write {}: {error}", file.display()),
+                }
+                leave.write(Leave);
+            }
+        },
+    );
+}

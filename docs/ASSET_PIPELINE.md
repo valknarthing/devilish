@@ -38,6 +38,7 @@ Then renew the pictures: `tools/build_portraits.sh` and `tools/build_busts.sh`.
 |---|---|---|
 | `assets/arenas/firmament.glb` | `blender -b --factory-startup -P tools/blender/firmament.py -- assets/arenas/firmament.glb` | Blender 5.3 |
 | the seven other arenas | `blender -b --factory-startup -P tools/blender/arenas.py -- NAME assets/arenas/NAME.glb` | Blender 5.3 |
+| `assets/arenas/*.probe` | `target/debug/devilish --mute --arena NAME --probe assets/arenas/NAME.probe` | a built game, a display |
 | `assets/ui/arenas/*.png` | `tools/build_previews.sh` | a built game, ImageMagick, a display |
 | `assets/ui/*.png` | `python3 tools/build_ui.py` | `rsvg-convert` |
 | `assets/ui/busts/*.png` | `tools/build_busts.sh` | ImageMagick, a display |

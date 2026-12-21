@@ -22,6 +22,7 @@ mod input;
 mod loading;
 mod logo;
 mod model;
+mod optics;
 mod pages;
 mod quit;
 mod rumble;
@@ -101,7 +102,9 @@ fn main() -> AppExit {
                         } else {
                             PresentMode::AutoVsync
                         },
-                        resizable: options.screenshot_at.is_none() && options.script.is_none(),
+                        resizable: options.screenshot_at.is_none()
+                            && options.script.is_none()
+                            && !options.fps,
                         ..default()
                     }),
                     close_when_requested: false,
@@ -127,7 +130,7 @@ fn main() -> AppExit {
             model::plugin,
             finisher::plugin,
             fx::plugin,
-            (loading::plugin, logo::plugin),
+            (loading::plugin, logo::plugin, optics::plugin),
             audio::plugin,
             hud::plugin,
             debug::plugin,

@@ -37,13 +37,14 @@ const MARGIN: f32 = 1.6;
 
 /// Camera shake, in metres.
 #[derive(Resource, Default)]
-struct Shake(f32);
+pub struct Shake(f32);
 
 /// Moves the camera.
 pub fn plugin(app: &mut App) {
     app.init_resource::<Shake>()
         .insert_resource(ClearColor(palette::IRON))
         .add_systems(PreStartup, spawn_camera)
+        .init_resource::<Aim>()
         .add_systems(PreUpdate, limit_resolution)
         .add_systems(Update, (apply_quality, react, slow_down, follow).chain());
 }
@@ -57,7 +58,7 @@ fn lines(quality: Quality) -> u32 {
     match quality {
         Quality::Low => 900,
         Quality::Medium => 1080,
-        Quality::High => 1440,
+        Quality::High => 1260,
         Quality::Ultra => u32::MAX,
     }
 }
@@ -120,25 +121,22 @@ fn limit_resolution(
     ));
 }
 
-/// Smoother edges and shadows cost time.
-fn apply_quality(
+/// Finer shadows cost time. Edges are smoothed in [`crate::optics`].
+pub fn apply_quality(
     mut commands: Commands,
     save: Res<Save>,
     mut last: Local<Option<Quality>>,
-    camera: Single<Entity, With<Camera3d>>,
     mut lights: Query<(&Flare, &mut DirectionalLight)>,
 ) {
     let quality = save.settings.quality;
     if last.replace(quality) == Some(quality) {
         return;
     }
-    let (msaa, shadows) = match quality {
-        Quality::Low => (Msaa::Off, 1024),
-        Quality::Medium => (Msaa::Sample2, 2048),
-        Quality::High => (Msaa::Sample4, 2048),
-        Quality::Ultra => (Msaa::Sample4, 4096),
+    let shadows = match quality {
+        Quality::Low => 1024,
+        Quality::Medium | Quality::High => 2048,
+        Quality::Ultra => 4096,
     };
-    commands.entity(*camera).insert(msaa);
     commands.insert_resource(DirectionalLightShadowMap { size: shadows });
     for (flare, mut light) in &mut lights {
         light.shadow_maps_enabled = flare.main && quality != Quality::Low;
@@ -153,6 +151,8 @@ fn spawn_camera(mut commands: Commands) {
             ..default()
         }),
         Transform::from_xyz(0.0, 1.4, 8.0),
+        // Ambient occlusion does not work with multisampling.
+        Msaa::Off,
         Tonemapping::TonyMcMapface,
         Bloom {
             intensity: 0.2,
@@ -222,7 +222,12 @@ fn react(
 }
 
 /// Keeps both fighters in view.
-fn follow(
+/// Distance to what the camera of a film scene looks at.
+#[derive(Resource, Default)]
+pub struct Aim(pub Option<f32>);
+
+pub fn follow(
+    mut aim: ResMut<Aim>,
     fight: Res<Match>,
     fixed: Res<Time<Fixed>>,
     time: Res<Time>,
@@ -233,6 +238,7 @@ fn follow(
     mut smooth: Local<Option<Vec3>>,
 ) {
     let (mut transform, projection) = camera.into_inner();
+    aim.0 = None;
     let Projection::Perspective(lens) = projection else {
         return;
     };
@@ -257,6 +263,7 @@ fn follow(
         let (eye, focus) = (place(eye), place(focus));
         *transform = Transform::from_translation(focus + (eye - focus) * back + wobble)
             .looking_at(focus, Vec3::Y);
+        aim.0 = Some(transform.translation.distance(focus));
         *smooth = None;
         return;
     }
@@ -305,9 +312,9 @@ mod tests {
         let size = |x, y, quality| reduced(UVec2::new(x, y), quality);
         assert_eq!(
             size(3840, 2160, Quality::High),
-            Some(UVec2::new(2560, 1440))
+            Some(UVec2::new(2240, 1260))
         );
-        assert_eq!(size(3440, 1440, Quality::High), None);
+        assert_eq!(size(2560, 1080, Quality::High), None);
         assert_eq!(size(1920, 1080, Quality::Low), Some(UVec2::new(1600, 900)));
         assert_eq!(size(7680, 4320, Quality::Ultra), None);
     }

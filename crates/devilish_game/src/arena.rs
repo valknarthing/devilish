@@ -2,7 +2,6 @@
 
 use std::path::Path;
 
-use bevy::anti_alias::smaa::Smaa;
 use bevy::light::{CascadeShadowConfigBuilder, EnvironmentMapLight, NotShadowCaster};
 use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
@@ -12,6 +11,7 @@ use serde::Deserialize;
 use crate::bridge::{AssetFolder, Match};
 use crate::fx::{Layer, Particle, Particles};
 use crate::model::{Looks, Scene, current_scene, prop_at};
+use crate::optics::Optics;
 use crate::save::{Quality, Save};
 
 type Rgb = (f32, f32, f32);
@@ -84,7 +84,7 @@ enum Weather {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ArenaDef {
+pub struct ArenaDef {
     /// Colour and density.
     fog: (Rgb, f32),
     /// Brightness of the surroundings and their colour above, around and below.
@@ -99,6 +99,9 @@ struct ArenaDef {
     /// Lightning.
     #[serde(default)]
     storm: bool,
+    /// Reflections, shafts of light and lens.
+    #[serde(default)]
+    pub optics: Option<Optics>,
     /// Choreography of the stage kill.
     kill: Scene,
 }
@@ -151,9 +154,9 @@ impl Material for Sky {
 
 /// The arena on display.
 #[derive(Resource)]
-struct Venue {
-    id: String,
-    def: ArenaDef,
+pub struct Venue {
+    pub id: String,
+    pub def: ArenaDef,
 }
 
 /// Something that floats on the spot.
@@ -184,7 +187,7 @@ pub struct Swing {
 
 /// A fire bowl or a group of candles.
 #[derive(Component)]
-struct Fire {
+pub struct Fire {
     phase: f32,
     due: f32,
     candle: bool,
@@ -192,7 +195,7 @@ struct Fire {
 
 /// Everything that belongs to the arena.
 #[derive(Component)]
-struct Scenery;
+pub struct Scenery;
 
 /// Present as soon as the scenery can be seen.
 #[derive(Component)]
@@ -203,8 +206,10 @@ pub struct Landmark;
 pub struct Flare {
     /// Illuminance without lightning.
     normal: f32,
-    /// The only light that casts shadows.
+    /// The light that always casts shadows.
     pub main: bool,
+    /// Place in the list of the arena.
+    pub number: usize,
 }
 
 /// Builds arenas.
@@ -265,8 +270,6 @@ fn build(
     let (color, density) = def.fog;
     let (intensity, above, around, below) = def.ambient;
     commands.entity(*camera).insert((
-        Msaa::Off,
-        Smaa::default(),
         DistanceFog {
             color: srgb(color),
             falloff: FogFalloff::ExponentialSquared { density },
@@ -319,6 +322,7 @@ fn build(
             Flare {
                 normal: *illuminance,
                 main: index == 0,
+                number: index,
             },
             DirectionalLight {
                 color: srgb(*color),

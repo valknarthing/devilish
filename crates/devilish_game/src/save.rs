@@ -18,7 +18,7 @@ const VERSION: u32 = 1;
 pub const LOUDEST: u32 = 10;
 
 /// Amount of work for the graphics card.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Serialize, Deserialize)]
 #[allow(missing_docs)]
 pub enum Quality {
     Low,

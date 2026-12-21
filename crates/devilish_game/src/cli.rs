@@ -33,6 +33,7 @@ Usage: devilish [options]
   --fps                   run as fast as possible and report the frame rate
   --mute                  no sound
   --boxes                 show hit boxes from the start
+  --probe FILE            with --arena: save the surroundings for reflections, then quit
   --screenshot-at TICK    save a picture this many steps after the start, then quit
   --screenshot FILE       where to save it (default: screenshot.png)
   --version               show the version
@@ -96,6 +97,8 @@ pub struct Options {
     pub mute: bool,
     /// Show boxes.
     pub boxes: bool,
+    /// Picture of the arena in all directions to write.
+    pub probe: Option<PathBuf>,
     /// Step at which to take a screenshot and quit.
     pub screenshot_at: Option<u32>,
     /// Screenshot target.
@@ -126,6 +129,7 @@ impl Options {
             fps: false,
             mute: false,
             boxes: false,
+            probe: None,
             screenshot_at: None,
             screenshot: "screenshot.png".into(),
         };
@@ -145,6 +149,7 @@ impl Options {
                     | "--finisher"
                     | "--arena"
                     | "--empty"
+                    | "--probe"
                     | "--show"
                     | "--fps"
             );
@@ -199,6 +204,10 @@ impl Options {
                 "--fps" => options.fps = true,
                 "--mute" => options.mute = true,
                 "--boxes" => options.boxes = true,
+                "--probe" => {
+                    options.empty = true;
+                    options.probe = Some(value()?.into());
+                }
                 "--screenshot-at" => options.screenshot_at = Some(number(value()?)?),
                 "--screenshot" => options.screenshot = value()?.into(),
                 "--help" | "-h" => return Err(HELP.into()),

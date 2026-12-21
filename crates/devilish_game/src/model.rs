@@ -12,6 +12,7 @@ use serde::Deserialize;
 
 use devilish_sim::fighter::RISE_TIME;
 
+use crate::arena::Venue;
 use crate::bridge::{Match, to_scene};
 use crate::cli::{Gore, Options};
 
@@ -833,9 +834,16 @@ fn bind(
 /// Keeps the outlines with their fighters.
 fn outline(
     bodies: Query<(&Body, &Transform), Without<Outline>>,
-    mut lights: Query<(&Outline, &mut Transform)>,
+    mut lights: Query<(&Outline, &mut Transform, &mut PointLight)>,
+    venue: Option<Res<Venue>>,
 ) {
-    for (light, mut place) in &mut lights {
+    let key = venue
+        .and_then(|venue| venue.def.optics.as_ref().map(|optics| optics.key))
+        .unwrap_or(1.0);
+    for (light, mut place, mut lamp) in &mut lights {
+        if light.offset.z > 0.0 {
+            lamp.intensity = KEY * key;
+        }
         if let Some((_, body)) = bodies.iter().find(|(body, _)| body.who == light.who) {
             place.translation = body.translation + light.offset;
         }

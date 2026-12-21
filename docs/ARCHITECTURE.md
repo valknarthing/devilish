@@ -47,6 +47,7 @@ computer, dummy, random inputs, replay ─┤
 | `fx` | Blood, sparks, dust, trails, projectiles. One mesh per layer, rebuilt every frame on the CPU |
 | `hud` | Bars, clock, seals, announcements |
 | `logo` | The logo of the menus: entrance, then movement to the beat of the title theme |
+| `optics` | Reflections, contact shadows, shafts of light and depth blur, for arenas with `optics` in their file and as the quality allows |
 | `audio` | The announcer (`say_*`), sounds from events and from the frames of a move, a theme per arena and for the menus, music by phase of the match and for the endings |
 
 ## Input
@@ -81,6 +82,11 @@ With gore off no scene severs anything: the loser burns to ash at the moment of 
 An arena is `assets/arenas/<id>.glb` with the scenery and `<id>.ron` with everything that moves or
 glows. `ARENAS` in `arena.rs` lists them with their owners. Names in the scenery have a meaning:
 `ground` must exist, `swing_*` hangs and swings, and `swing_kill_*` is moved by the stage kill.
+
+`optics` in the file switches on reflections of the surroundings, shafts of light, a glossy `Floor`
+material and a lens that blurs the background. The reflections come from `<id>.probe`, a picture in
+all directions. Take it again after changing the scenery or the light. Shafts are the most expensive
+effect: compare `--fps` with a full screen before raising their steps. Only the Firmament has it so far.
 
 ## From match to match
 
