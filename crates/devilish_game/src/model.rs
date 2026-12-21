@@ -1629,9 +1629,29 @@ fn look(
 }
 
 /// Wings fold at rest, spread in the air and in attacks, and always move a little.
-fn move_wings(fight: Res<Match>, time: Res<Time>, mut wings: Query<(&mut Wing, &mut Transform)>) {
+fn move_wings(
+    fight: Res<Match>,
+    time: Res<Time>,
+    bodies: Query<(&Body, &Animator)>,
+    places: Query<&GlobalTransform>,
+    mut wings: Query<(&mut Wing, &mut Transform)>,
+) {
+    // How much each fighter lies on the floor: 0 upright or in the air, 1 flat.
+    let mut lying = [0.0; 2];
+    // Face down, the wings sink to both sides of the body.
+    let mut prone = [false; 2];
+    for (body, animator) in &bodies {
+        if let Ok([neck, hips]) = places.get_many([animator.neck, animator.hips]) {
+            prone[body.who] = (hips.rotation() * Vec3::Z).y < -0.3;
+            let (neck, hips) = (neck.translation(), hips.translation());
+            let upright = (neck - hips).normalize_or(Vec3::Y).y.abs();
+            let low = 1.0 - ((neck.y.max(hips.y) - 0.45) / 0.35).clamp(0.0, 1.0);
+            lying[body.who] = low * (1.0 - ((upright - 0.4) / 0.3).clamp(0.0, 1.0));
+        }
+    }
     for (mut wing, mut transform) in &mut wings {
         let fighter = &fight.sim.state.fighters[wing.who];
+        let floor = if prone[wing.who] { 3.0 } else { 2.0 };
         let target = match fighter.action {
             Action::Jump
             | Action::Launched
@@ -1642,7 +1662,9 @@ fn move_wings(fight: Res<Match>, time: Res<Time>, mut wings: Query<(&mut Wing, &
             Action::Attack(_) | Action::Throwing(_) | Action::Dash(_) => 0.55,
             Action::HitStun(_) | Action::Dazed => 0.35,
             // Flat on the floor.
-            Action::Down | Action::Dead | Action::Damned(_) => 2.0,
+            Action::Down | Action::Dead => floor,
+            // Slack while the body stands, hangs or falls.
+            Action::Damned(_) => ramp(0.3, floor, lying[wing.who]),
             _ => 0.0,
         };
         wing.spread.smooth_nudge(&target, 9.0, time.delta_secs());

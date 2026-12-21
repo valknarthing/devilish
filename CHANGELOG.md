@@ -41,6 +41,9 @@
   longer leave the attacker first to act; a second projectile no longer starts and costs nothing;
   "Untouched" needs a round without any loss of health, healed or not; commands that begin with Down
   also work after crouching
+- Damnations: "Carrion" and "Fallen Star" follow both fighters into the sky and the body on its way down,
+  "Crown of Thorns" ends on the Queen herself; wings of victims hang, trail and sink to the floor
+  instead of standing out like boards
 - Living eyes: they blink, look at the opponent, narrow in pain and close when a fighter is beaten
 - Fixed: three of the seven splinters of the Queen's ruby shot were missing, and development builds
   stopped with an error when she cast it

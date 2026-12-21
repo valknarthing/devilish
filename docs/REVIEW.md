@@ -78,9 +78,8 @@ advantage for one side were found.
 
 ## Found, still open
 
-- "Carrion" (steps 104 to 204) and "Fallen Star" (around 170) show an empty sky for more than a second.
-- Flat wings of the dead and the Queen's arm in "Crown" look unfinished. Flames, the Firmament's stage kill and
-  the cathedral lamps did too, and have been reworked since.
+- Repaired since: the empty sky in "Carrion" and "Fallen Star", the flat wings of the dead, the Queen's arm in
+  "Crown", flames, the Firmament's stage kill and the cathedral lamps.
 - Textures lie uncompressed in graphics memory: 206 to 480 MB per arena, 314 to 411 MB per fighter, about 1.1 GB in a
   fight. Compressed (BC7) it would be a quarter. Calculated; no encoder is installed, so nothing was tried.
 - A change of quality affects textures only after a restart.
@@ -142,7 +141,7 @@ way for players to find each other (a room code over a small relay). Large.
 | Package | Gain | Effort | Credits |
 |---|---|---|---|
 | 1. Rules: findings 1 to 12: done | fights feel fair and reliable | | 0 |
-| 2. Older scenery: fire bowls, steps, golden ring, lava, ice and flames are done; empty sky in "Carrion" and "Fallen Star" is open | even pictures | small | 0 |
+| 2. Older scenery: fire bowls, steps, golden ring, lava, ice, flames and the empty sky in two Damnations: done | even pictures | | 0 |
 | 3. Swinging cloth, blinking eyes: done | largest step towards a current console | | 0 |
 | 4. Compressed textures | a third to a quarter of the memory, smaller cards | medium | 0 |
 | 5. Smoothing over time with sharpening | calm edges in motion | medium, risk of ghost images | 0 |
