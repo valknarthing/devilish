@@ -20,6 +20,9 @@
   a moment, hellfire smokes, smoke dissolves in shreds, and blood is wet and leaves pools. The calm
   setting leaves out shock waves and smears
 - High picture quality is 5 to 8 pictures a second faster, with simpler shadows of the fires
+- Fighters stand out at fighting distance: light from the side they face gives them shape, haze stays
+  behind them, engravings no longer turn into grain, pale faces keep their features, and the
+  depth blur leaves their edges sharp
 - Tools for generated music (MusicGen) and sound effects (Stable Audio Open) in `tools/audio/`
 - New sound effects for hits, swings, blocks, throws, falls, every magic and the Damnations,
   generated with Stable Audio Open and chosen by ear; each sound varies in pitch and loudness

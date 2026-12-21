@@ -158,7 +158,7 @@ fn spawn_camera(mut commands: Commands) {
         Msaa::Off,
         Tonemapping::TonyMcMapface,
         Bloom {
-            intensity: 0.2,
+            intensity: 0.12,
             ..Bloom::NATURAL
         },
         Vignette {

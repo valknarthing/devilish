@@ -8,6 +8,7 @@ use std::path::Path;
 
 use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
 use bevy::asset::RenderAssetUsages;
+use bevy::asset::io::embedded::EmbeddedAssetRegistry;
 use bevy::camera::RenderTarget;
 use bevy::core_pipeline::prepass::{DepthPrepass, NormalPrepass};
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -74,6 +75,14 @@ struct Haze;
 
 /// Applies what the arena wants and the quality allows.
 pub fn plugin(app: &mut App) {
+    // The depth blur of the engine frays the edges of bodies: ours takes its place.
+    if let Some(shaders) = app.world().get_resource::<EmbeddedAssetRegistry>() {
+        shaders.insert_asset(
+            "dof.wesl".into(),
+            Path::new("bevy_post_process/dof/dof.wesl"),
+            include_bytes!("../../../assets/shaders/lens.wesl").as_slice(),
+        );
+    }
     app.add_systems(
         Update,
         (
@@ -233,7 +242,8 @@ fn tune(
                 light_intensity: 0.55,
                 ..default()
             },
-            Transform::from_xyz(0.0, 4.0, -8.0).with_scale(Vec3::new(40.0, 14.0, 26.0)),
+            // Behind the fighters: in front of them it would lie like a veil.
+            Transform::from_xyz(0.0, 4.0, -11.2).with_scale(Vec3::new(40.0, 14.0, 19.6)),
         ));
         for (entity, flare, mut light) in &mut beams {
             if flare.number == number {

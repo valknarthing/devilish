@@ -696,7 +696,7 @@ pub fn plugin(app: &mut App) {
 #[derive(Component)]
 struct Outline {
     who: usize,
-    /// Place relative to the feet: towards the camera is positive.
+    /// Place relative to the feet: towards the opponent and towards the camera is positive.
     offset: Vec3,
 }
 
@@ -709,7 +709,7 @@ fn spawn(mut commands: Commands, assets: Res<AssetServer>, looks: Res<Looks>) {
         let (r, g, b) = look.rim;
         let lights = [
             (Color::srgb(r, g, b), RIM, Vec3::new(0.0, 2.3, -1.4)),
-            (Color::srgb(1.0, 0.96, 0.9), KEY, Vec3::new(0.0, 1.6, 2.4)),
+            (Color::srgb(1.0, 0.96, 0.9), KEY, Vec3::new(1.5, 2.5, 1.9)),
         ];
         for (color, intensity, offset) in lights {
             commands.spawn((
@@ -905,7 +905,11 @@ fn outline(
     bodies: Query<(&Body, &Transform), Without<Outline>>,
     mut lights: Query<(&Outline, &mut Transform, &mut PointLight)>,
     venue: Option<Res<Venue>>,
+    fight: Res<Match>,
+    time: Res<Time>,
 ) {
+    // The light moves over smoothly when they change sides.
+    let calm = (-time.delta_secs() * 8.0).exp();
     let key = venue
         .and_then(|venue| venue.def.optics.as_ref().map(|optics| optics.key))
         .unwrap_or(1.0);
@@ -914,7 +918,11 @@ fn outline(
             lamp.intensity = KEY * key;
         }
         if let Some((_, body)) = bodies.iter().find(|(body, _)| body.who == light.who) {
-            place.translation = body.translation + light.offset;
+            // From the side the fighter looks at: the face is bright, the back stays dark.
+            let facing = fight.sim.state.fighters[light.who].facing as f32;
+            let side = light.offset.x * facing;
+            let wanted = side - (side - (place.translation.x - body.translation.x)) * calm;
+            place.translation = body.translation + light.offset.with_x(wanted);
         }
     }
 }

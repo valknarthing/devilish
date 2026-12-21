@@ -48,7 +48,7 @@ computer, dummy, random inputs, replay ─┤
 | `air` | What effects do to their surroundings: lights that follow bright particles, the material of smoke and fire (`vapour.wesl`), and hot air, shock waves and smears in the finished picture (`ripple.wesl`) |
 | `hud` | Bars, clock, seals, announcements |
 | `logo` | The logo of the menus: entrance, then movement to the beat of the title theme |
-| `optics` | Reflections, contact shadows, shafts of light and depth blur, for arenas with `optics` in their file and as the quality allows |
+| `optics` | Reflections, contact shadows, shafts of light and depth blur, for arenas with `optics` in their file and as the quality allows. Replaces the engine's depth blur shader with `lens.wesl`; compare the two when Bevy is updated |
 | `audio` | The announcer (`say_*`), sounds from events and from the frames of a move, a theme per arena and for the menus, music by phase of the match and for the endings |
 
 ## Input
