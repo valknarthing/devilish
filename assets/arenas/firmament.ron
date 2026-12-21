@@ -17,7 +17,7 @@
     air: [(Ember, 7), (Ash, 9)],
     optics: (
         reflections: 1100.0, shafts: (2, (1.0, 0.72, 0.5), 0.05), aperture: 0.7,
-        grade: (1.013, 1.06), key: 0.6, floor: 0.42,
+        grade: (1.013, 1.06), key: 0.6, floor: ("Floor", 0.42),
     ),
     kill: (
         // Heaven does it again.

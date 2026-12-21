@@ -83,10 +83,10 @@ An arena is `assets/arenas/<id>.glb` with the scenery and `<id>.ron` with everyt
 glows. `ARENAS` in `arena.rs` lists them with their owners. Names in the scenery have a meaning:
 `ground` must exist, `swing_*` hangs and swings, and `swing_kill_*` is moved by the stage kill.
 
-`optics` in the file switches on reflections of the surroundings, shafts of light, a glossy `Floor`
-material and a lens that blurs the background. The reflections come from `<id>.probe`, a picture in
+`optics` in the file switches on reflections of the surroundings, shafts of light, a glossy floor and a lens that blurs the background. The reflections come from `<id>.probe`, a picture in
 all directions. Take it again after changing the scenery or the light. Shafts are the most expensive
-effect: compare `--fps` with a full screen before raising their steps. Only the Firmament has it so far.
+effect: compare `--fps` with a full screen before raising their steps.  Panes called
+`Glass*` or `Moon` let the light through.
 
 ## From match to match
 

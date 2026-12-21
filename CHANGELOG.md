@@ -4,9 +4,10 @@
 
 - New logo: the script in black iron, grown over with burnt brown thorns. It is forged on the title
   screen, then moves to the beat of the title theme
-- New light in the Shattered Firmament: armour reflects the arena, light falls in strips between the
-  columns, fires glow in the haze and cast shadows, and the background is softly blurred
+- New light in all arenas: armour reflects the surroundings, light falls between columns and through
+  windows, fires glow in the haze and cast shadows, floors shine, and the background is softly blurred
 - High picture quality draws at most 1260 lines on large screens, to stay above 60 pictures a second
+- Menus keep their size after changing the picture quality
 - Repainted fighters: metal, engraved edges, cloth, leather, skin and feathers have their own
   colours instead of one tint; paler outline lights, new portraits and colours for mirror matches
 - Upstyled effects: star flares, shock rings, light streaks, embers and smoke on every hit; cold

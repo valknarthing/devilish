@@ -14,7 +14,7 @@ use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::gltf::GltfMaterialName;
 use bevy::light::{
     CascadeShadowConfigBuilder, EnvironmentMapLight, FogVolume, GeneratedEnvironmentMapLight,
-    VolumetricFog, VolumetricLight,
+    NotShadowCaster, VolumetricFog, VolumetricLight,
 };
 use bevy::pbr::{
     ContactShadows, DistanceFog, ScreenSpaceAmbientOcclusion,
@@ -64,8 +64,8 @@ pub struct Optics {
     grade: (f32, f32),
     /// Brightness of the plain light in front of the fighters, 1 is as in other arenas.
     pub key: f32,
-    /// Roughness of the floor: a small number makes it look wet.
-    floor: f32,
+    /// Material of the floor and its roughness: a small number makes it look wet.
+    floor: (String, f32),
 }
 
 /// The haze in which shafts of light are visible.
@@ -258,7 +258,11 @@ fn torches(
         && save.settings.quality >= Quality::High
         && options.probe.is_none();
     for (entity, name, mut light) in &mut fires {
-        let wanted = wanted && matches!(name.as_str(), "lamp_0" | "lamp_1");
+        let wanted = wanted
+            && matches!(
+                name.as_str(),
+                "lamp_0" | "lamp_1" | "lamp_candle_0" | "lamp_candle_1"
+            );
         if light.shadow_maps_enabled != wanted {
             light.shadow_maps_enabled = wanted;
             if wanted {
@@ -270,8 +274,9 @@ fn torches(
     }
 }
 
-/// Makes the floor as smooth as the arena wants it.
+/// Makes the floor as smooth as the arena wants it and lets light through the windows.
 fn polish(
+    mut commands: Commands,
     venue: Option<Res<Venue>>,
     floors: Query<Entity, Added<Landmark>>,
     children: Query<&Children>,
@@ -283,11 +288,16 @@ fn polish(
     };
     for floor in &floors {
         for part in children.iter_descendants(floor).chain([floor]) {
-            if let Ok((surface, name)) = surfaces.get(part)
-                && name.0 == "Floor"
+            let Ok((surface, name)) = surfaces.get(part) else {
+                continue;
+            };
+            if name.0.starts_with("Glass") || name.0 == "Moon" {
+                commands.entity(part).insert(NotShadowCaster);
+            }
+            if name.0 == optics.floor.0
                 && let Some(mut material) = materials.get_mut(&surface.0)
             {
-                material.perceptual_roughness = optics.floor;
+                material.perceptual_roughness = optics.floor.1;
             }
         }
     }
@@ -350,6 +360,17 @@ const SIDES: [(Vec3, Vec3); 6] = [
     (Vec3::NEG_Z, Vec3::Y),
     (Vec3::Z, Vec3::Y),
 ];
+
+/// Limits half floats to 32: tiny glints on the floor would sparkle in every reflection.
+fn tame(data: &[u8]) -> Vec<u8> {
+    const MOST: u16 = 0x5000;
+    // Positive half floats sort like whole numbers.
+    data.as_chunks::<2>()
+        .0
+        .iter()
+        .flat_map(|pair| u16::from_le_bytes(*pair).min(MOST).to_le_bytes())
+        .collect()
+}
 
 /// Sides of the probe that have arrived.
 #[derive(Resource, Default)]
@@ -430,7 +451,7 @@ fn probe(
             if sides.0.len() == 6 {
                 return;
             }
-            sides.0.push(side.data.clone());
+            sides.0.push(tame(&side.data));
             if sides.0.len() == 6 {
                 let file = options.probe.clone().unwrap_or_default();
                 match std::fs::write(&file, sides.0.concat()) {

@@ -77,7 +77,7 @@ fn limit_resolution(
     mut commands: Commands,
     save: Res<Save>,
     window: Single<&Window, With<PrimaryWindow>>,
-    mut target: Single<&mut RenderTarget, With<Camera3d>>,
+    camera: Single<(&mut RenderTarget, &mut Projection), With<Camera3d>>,
     mut images: ResMut<Assets<Image>>,
     old: Query<Entity, With<Screen>>,
     mut last: Local<Option<UVec2>>,
@@ -91,16 +91,19 @@ fn limit_resolution(
         return;
     }
     *last = size;
+    let (mut target, mut lens) = camera.into_inner();
+    // The engine measures the new target only if something else has changed too.
+    lens.set_changed();
     for entity in &old {
         commands.entity(entity).despawn();
     }
     let Some(size) = size else {
-        **target = RenderTarget::default();
+        *target = RenderTarget::default();
         return;
     };
     let format = TextureFormat::Rgba8UnormSrgb;
     let image = images.add(Image::new_target_texture(size.x, size.y, format, None));
-    **target = RenderTarget::Image(image.clone().into());
+    *target = RenderTarget::Image(image.clone().into());
     commands.spawn((
         Screen,
         Camera2d,
