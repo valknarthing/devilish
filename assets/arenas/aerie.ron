@@ -18,7 +18,7 @@
     storm: true,
     optics: (
         reflections: 1300.0, shafts: (2, (0.7, 0.8, 1.0), 0.04), aperture: 0.7,
-        grade: (1.008, 1.08), key: 0.6, floor: ("Rock", 0.66),
+        grade: (1.008, 1.08), key: 0.6, floor: ("Rock", 0.66), water: 0.5,
     ),
     kill: (
         // The storm picks its own.

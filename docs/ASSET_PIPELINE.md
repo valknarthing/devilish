@@ -57,6 +57,9 @@ Then renew the pictures: `tools/build_portraits.sh` and `tools/build_busts.sh`.
 | `assets/audio/say_*.ogg`, the announcer | `ELEVENLABS_API_KEY=... tools/audio/.venv/bin/python -I tools/audio/voice.py [--only LINES]` | an ElevenLabs account; costs credits; `ffmpeg` with rubberband |
 | older sounds and the fallback music | `python3 tools/build_audio.py FluidR3_GM.sf2` | `fluidsynth`, `ffmpeg` |
 
+Weapons, bones, rubble and other small things in all arenas come from `tools/blender/clutter.py`.
+After rebuilding an arena, renew its probe and its preview.
+
 Portraits are cropped pictures of the model viewer: `VIEW_PORTRAIT=28 VIEW_FOCUS=0,1.72,0.62`.
 
 ## Generated sound

@@ -13,6 +13,7 @@ use crate::fx::{Layer, Particle, Particles};
 use crate::model::{Looks, Scene, current_scene, prop_at};
 use crate::optics::Optics;
 use crate::save::{Quality, Save};
+use crate::stage::Eye;
 
 type Rgb = (f32, f32, f32);
 
@@ -72,7 +73,7 @@ struct Beam(Rgb, f32, Rgb);
 
 /// Something in the air.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum Weather {
+pub enum Weather {
     Ember,
     Ash,
     Snow,
@@ -95,7 +96,7 @@ pub struct ArenaDef {
     /// Fire in the bowls: flames, light and its strength.
     fire: ([f32; 4], Rgb, f32),
     /// What is in the air, and how many per second.
-    air: Vec<(Weather, f32)>,
+    pub air: Vec<(Weather, f32)>,
     /// Lightning.
     #[serde(default)]
     storm: bool,
@@ -246,7 +247,7 @@ fn build(
     save: Res<Save>,
     venue: Option<Res<Venue>>,
     old: Query<Entity, With<Scenery>>,
-    camera: Single<Entity, With<Camera3d>>,
+    camera: Single<Entity, With<Eye>>,
     assets: Res<AssetServer>,
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -556,7 +557,7 @@ fn burn(
 fn weather(
     time: Res<Time>,
     venue: Res<Venue>,
-    camera: Single<&Transform, With<Camera3d>>,
+    camera: Single<&Transform, With<Eye>>,
     mut particles: ResMut<Particles>,
     mut due: Local<[f32; 4]>,
 ) {

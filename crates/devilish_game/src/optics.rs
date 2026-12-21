@@ -41,6 +41,7 @@ use crate::loading::Ready;
 use crate::quit::Leave;
 use crate::save::{Quality, Save};
 use crate::stage::Aim;
+use crate::stage::Eye;
 
 /// Edge of the probe in pixels.
 const PROBE: u32 = 256;
@@ -66,7 +67,10 @@ pub struct Optics {
     /// Brightness of the plain light in front of the fighters, 1 is as in other arenas.
     pub key: f32,
     /// Material of the floor and its roughness: a small number makes it look wet.
-    floor: (String, f32),
+    pub floor: (String, f32),
+    /// Share of the floor under water.
+    #[serde(default)]
+    pub water: f32,
 }
 
 /// The haze in which shafts of light are visible.
@@ -146,7 +150,7 @@ fn tune(
     save: Res<Save>,
     options: Res<Options>,
     folder: Res<AssetFolder>,
-    camera: Single<Entity, With<Camera3d>>,
+    camera: Single<Entity, With<Eye>>,
     mut beams: Query<(Entity, &Flare, &mut DirectionalLight)>,
     haze: Query<Entity, With<Haze>>,
     mut images: ResMut<Assets<Image>>,
@@ -293,30 +297,24 @@ fn torches(
     }
 }
 
-/// Makes the floor as smooth as the arena wants it and lets light through the windows.
+/// Lets light through the windows.
 fn polish(
     mut commands: Commands,
     venue: Option<Res<Venue>>,
     floors: Query<Entity, Added<Landmark>>,
     children: Query<&Children>,
-    surfaces: Query<(&MeshMaterial3d<StandardMaterial>, &GltfMaterialName)>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    surfaces: Query<&GltfMaterialName>,
 ) {
-    let Some(optics) = venue.as_ref().and_then(|venue| venue.def.optics.as_ref()) else {
+    if venue.is_none_or(|venue| venue.def.optics.is_none()) {
         return;
-    };
+    }
     for floor in &floors {
         for part in children.iter_descendants(floor).chain([floor]) {
-            let Ok((surface, name)) = surfaces.get(part) else {
+            let Ok(name) = surfaces.get(part) else {
                 continue;
             };
             if name.0.starts_with("Glass") || name.0 == "Moon" {
                 commands.entity(part).insert(NotShadowCaster);
-            }
-            if name.0 == optics.floor.0
-                && let Some(mut material) = materials.get_mut(&surface.0)
-            {
-                material.perceptual_roughness = optics.floor.1;
             }
         }
     }
@@ -331,7 +329,7 @@ fn focus(
     aim: Res<Aim>,
     flow: Res<Flow>,
     options: Res<Options>,
-    camera: Single<(Entity, &Transform, Option<&mut DepthOfField>), With<Camera3d>>,
+    camera: Single<(Entity, &Transform, Option<&mut DepthOfField>), With<Eye>>,
 ) {
     let (entity, place, lens) = camera.into_inner();
     let Some(optics) = &venue.def.optics else {
@@ -407,7 +405,7 @@ fn probe(
             &mut RenderTarget,
             &mut Tonemapping,
         ),
-        With<Camera3d>,
+        With<Eye>,
     >,
     mut images: ResMut<Assets<Image>>,
     collected: Option<Res<Collected>>,

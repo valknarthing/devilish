@@ -16,6 +16,7 @@ use crate::flow::{Flow, Screen};
 use crate::loading::Ready;
 use crate::model::{Looks, Magic, current_scene, current_strike};
 use crate::save::{LOUDEST, Save};
+use crate::stage::Eye;
 
 /// Channel of the music.
 #[derive(Resource)]
@@ -253,7 +254,7 @@ fn effects(
     mut sounds: ResMut<Sounds>,
     fight: Res<Match>,
     looks: Res<Looks>,
-    camera: Single<&Transform, With<Camera3d>>,
+    camera: Single<&Transform, With<Eye>>,
 ) {
     let centre = camera.translation.x;
     let side = |x: i32| ((x as f32 / 1000.0 - centre) / 4.0).clamp(-1.0, 1.0);

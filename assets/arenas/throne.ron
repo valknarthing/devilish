@@ -17,7 +17,7 @@
     air: [(Petal, 5), (Ember, 4)],
     optics: (
         reflections: 1000.0, shafts: (2, (1.0, 0.4, 0.42), 0.014), aperture: 0.7,
-        grade: (1.01, 1.0), key: 0.6, floor: ("Floor", 0.36),
+        grade: (1.01, 1.0), key: 0.6, floor: ("Floor", 0.36), water: 0.4,
     ),
     kill: (
         // The palace grows on guests.

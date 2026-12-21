@@ -17,7 +17,7 @@
     air: [(Wisp, 4), (Dust, 24)],
     optics: (
         reflections: 1100.0, shafts: (2, (0.5, 1.0, 0.75), 0.03), aperture: 0.7,
-        grade: (1.01, 1.06), key: 0.6, floor: ("Floor", 0.42),
+        grade: (1.01, 1.06), key: 0.6, floor: ("Floor", 0.42), water: 0.47,
     ),
     kill: (
         // The clock has a blade, and the blade has an appointment.

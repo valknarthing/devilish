@@ -6,7 +6,7 @@
   screen, then moves to the beat of the title theme
 - New light in all arenas: armour reflects the surroundings, light falls between columns and through
   windows, fires glow in the haze and cast shadows, floors shine, and the background is softly blurred
-- High picture quality draws at most 1260 lines on large screens, to stay above 60 pictures a second
+- High picture quality draws at most 1200 lines on large screens, to stay above 60 pictures a second
 - Menus keep their size after changing the picture quality
 - Repainted fighters: metal, engraved edges, cloth, leather, skin and feathers have their own
   colours instead of one tint; paler outline lights, new portraits and colours for mirror matches
@@ -23,6 +23,11 @@
 - Fighters stand out at fighting distance: light from the side they face gives them shape, haze stays
   behind them, engravings no longer turn into grain, pale faces keep their features, and the
   depth blur leaves their edges sharp
+- Wet floors: puddles, damp and worn stone, and a true mirror image of fighters, fires and scenery
+  (High and Ultra). In the Aerie rain falls into the puddles
+- Fuller arenas: fallen weapons, skulls, rubble, banners, books, tombs, coffins, laid tables, masks,
+  lanterns and cages; behind them stranded longships, frozen waterfalls, lava falls and far towers
+- Quitting no longer crashes the graphics driver when new shaders are requested at the last moment
 - Tools for generated music (MusicGen) and sound effects (Stable Audio Open) in `tools/audio/`
 - New sound effects for hits, swings, blocks, throws, falls, every magic and the Damnations,
   generated with Stable Audio Open and chosen by ear; each sound varies in pitch and loudness

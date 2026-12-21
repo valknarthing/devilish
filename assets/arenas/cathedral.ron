@@ -17,7 +17,7 @@
     air: [(Dust, 26)],
     optics: (
         reflections: 1100.0, shafts: (2, (1.0, 0.5, 0.4), 0.02), aperture: 0.7,
-        grade: (1.01, 1.06), key: 0.6, floor: ("Floor", 0.4),
+        grade: (1.01, 1.06), key: 0.6, floor: ("Floor", 0.4), water: 0.42,
     ),
     kill: (
         // An offering nobody asked for.

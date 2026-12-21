@@ -67,7 +67,7 @@ cargo run -- --p1 <id> --finisher <damnation>
 
 ## 5. Arena
 
-Add the scenery to `tools/blender/arenas.py`, describe light and movement in
+Add the scenery to `tools/blender/arenas.py` and its small things to `tools/blender/clutter.py`, describe light and movement in
 `assets/arenas/<name>.ron` with the stage kill as `kill`, and run `tools/build_previews.sh`.
 
 ## 6. Lists

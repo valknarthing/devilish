@@ -11,6 +11,7 @@ import bpy
 from mathutils import Matrix, Vector, noise
 
 sys.path.insert(0, str(Path(__file__).parent))
+from clutter import dress
 from kit import (CENTRE, ROOT, band, bevel, boulder, build, copy, export, join, lamp, lathe, place, plain, prism, prop,
                  scene, textured)
 
@@ -258,6 +259,7 @@ def helheim():
         static.append(place(boulder("mountain", (s, s * 0.7, s * 1.1), snow if i % 2 else rock, detail=5, seed=i + 20), (x, y, -2)))
     for number, (x, y) in enumerate(((-4.4, 4.9), (4.4, 4.9), (-3.4, 10.0), (3.4, 10.0))):
         brazier(number, (x, y, 0.03), iron, rune, silver)
+    dress("helheim", static)
     join(static, "ground")
     prop("helgate", 7.6, (0, 13.2, -0.1))
     for i in range(12):
@@ -367,6 +369,7 @@ def cathedral():
         candles((x, y, 0), n, 0.42, wax, flame, static)
     for number, (x, y) in enumerate(((-2.25, 4.2), (2.3, 4.4), (-3.4, 12.2), (3.4, 12.2))):
         lamp(f"lamp_candle_{number}", (x, y, 0.5))
+    dress("cathedral", static)
     join(static, "ground")
     prop("altar", 5.6, (0, 14.6, 0.6))
     # A chandelier of iron that swings.
@@ -445,6 +448,7 @@ def throne():
             static.append(box("pole", (2.0, 0.06, 0.06), gold, (x, y + 1.4, 8.2)))
     for number, (x, y) in enumerate(((-4.2, 5.0), (4.2, 5.0), (-3.3, 9.0), (3.3, 9.0))):
         brazier(number, (x, y, 0), iron, vein, gold)
+    dress("throne", static)
     join(static, "ground")
     prop("throne", 6.6, (0, 10.9, 0.88), metal=True)
     for i in range(22):
@@ -553,6 +557,7 @@ def masquerade():
             parts.append(place(lathe("flame", [(0.004, 0.25), (0.017, 0.28), (0.01, 0.32), (0.002, 0.37)], flame, steps=8), end))
         static.append(place(join(parts, "candelabra"), (x, y, 0)))
         lamp(f"lamp_candle_{number}", (x, y, 1.9))
+    dress("masquerade", static)
     join(static, "ground")
     prop("dancers", 4.6, (0, 8.0, 0), turn=0.25)
     # The great chandelier. In a stage kill it falls.
@@ -660,6 +665,7 @@ def aerie():
         for k in range(3):
             p = tip + Vector((random.uniform(-0.1, 0.1), 0, -0.1 * k))
             static.append(build("feather", [p, p + Vector((0.05, 0, -0.2)), p + Vector((0, 0.01, -0.5)), p + Vector((-0.05, 0, -0.2))], [(0, 1, 2, 3)], feather))
+    dress("aerie", static)
     join(static, "ground")
     for i in range(14):
         a = random.uniform(0.05, math.pi - 0.05)
@@ -752,6 +758,7 @@ def ossuary():
     clock = join(parts, "clock")
     place(clock, middle)
     static.append(clock)
+    dress("ossuary", static)
     join(static, "ground")
 
     def gear(name, radius, teeth, position, mat, depth=0.3):
@@ -873,6 +880,7 @@ def ninth():
         inward = (CENTRE - post).normalized()
         points = [post + Vector((0, 0, 0.55)), post + inward * 0.35 + Vector((0, 0, 0.12)), post + inward * 0.9 + Vector((0.1, 0, 0.05)), post + inward * 1.6 + Vector((-0.15, 0.1, 0.05))]
         static.append(chain("chain", points, iron))
+    dress("ninth", static)
     join(static, "ground")
     prop("demon", 8.2, (0, 17.4, -0.1))
     sea = [(-60, -14, -1.15), (60, -14, -1.15), (60, 70, -1.15), (-60, 70, -1.15)]

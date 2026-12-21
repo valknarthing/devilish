@@ -17,7 +17,7 @@
     air: [(Ember, 26), (Ash, 8)],
     optics: (
         reflections: 900.0, shafts: (2, (1.0, 0.5, 0.25), 0.015), aperture: 0.7,
-        grade: (1.01, 1.06), key: 0.85, floor: ("Floor", 0.42),
+        grade: (1.01, 1.06), key: 0.85, floor: ("Floor", 0.42), water: 0.44,
     ),
     kill: (
         // It has been hungry since the fall.

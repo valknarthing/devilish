@@ -39,6 +39,10 @@ const MARGIN: f32 = 1.6;
 #[derive(Resource, Default)]
 pub struct Shake(f32);
 
+/// The camera of the player; the mirror has one of its own.
+#[derive(Component)]
+pub struct Eye;
+
 /// Moves the camera.
 pub fn plugin(app: &mut App) {
     app.init_resource::<Shake>()
@@ -58,7 +62,7 @@ fn lines(quality: Quality) -> u32 {
     match quality {
         Quality::Low => 900,
         Quality::Medium => 1080,
-        Quality::High => 1260,
+        Quality::High => 1200,
         Quality::Ultra => u32::MAX,
     }
 }
@@ -77,7 +81,7 @@ fn limit_resolution(
     mut commands: Commands,
     save: Res<Save>,
     window: Single<&Window, With<PrimaryWindow>>,
-    camera: Single<(&mut RenderTarget, &mut Projection), With<Camera3d>>,
+    camera: Single<(&mut RenderTarget, &mut Projection), With<Eye>>,
     mut images: ResMut<Assets<Image>>,
     old: Query<Entity, With<Screen>>,
     mut last: Local<Option<UVec2>>,
@@ -148,6 +152,7 @@ pub fn apply_quality(
 
 fn spawn_camera(mut commands: Commands) {
     commands.spawn((
+        Eye,
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection {
             fov: 34f32.to_radians(),
@@ -237,7 +242,7 @@ pub fn follow(
     looks: Res<Looks>,
     flow: Res<Flow>,
     mut shake: ResMut<Shake>,
-    camera: Single<(&mut Transform, &Projection), With<Camera3d>>,
+    camera: Single<(&mut Transform, &Projection), With<Eye>>,
     mut smooth: Local<Option<Vec3>>,
 ) {
     let (mut transform, projection) = camera.into_inner();
@@ -315,7 +320,7 @@ mod tests {
         let size = |x, y, quality| reduced(UVec2::new(x, y), quality);
         assert_eq!(
             size(3840, 2160, Quality::High),
-            Some(UVec2::new(2240, 1260))
+            Some(UVec2::new(2133, 1200))
         );
         assert_eq!(size(2560, 1080, Quality::High), None);
         assert_eq!(size(1920, 1080, Quality::Low), Some(UVec2::new(1600, 900)));

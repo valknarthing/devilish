@@ -17,7 +17,7 @@
     air: [(Dust, 34), (Petal, 3)],
     optics: (
         reflections: 1100.0, shafts: (2, (0.75, 0.65, 1.0), 0.05), aperture: 0.7,
-        grade: (1.01, 1.06), key: 0.6, floor: ("Parquet", 0.32),
+        grade: (1.01, 1.06), key: 0.6, floor: ("Parquet", 0.32), water: 0.36,
     ),
     kill: (
         // The chandelier has waited long enough.

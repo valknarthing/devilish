@@ -11,6 +11,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
+from clutter import dress
 from kit import CENTRE, band, bevel, boulder, build, column, export, join, lamp, lathe, place, plain, prism, prop, textured
 
 FLOOR = textured("Floor", "marble_01", (0.17, 0.165, 0.2), 0.62)
@@ -145,6 +146,7 @@ for number, (x, y) in enumerate(((-4.3, 4.6), (4.3, 4.6), (-8.3, 1.9), (8.3, 1.9
 # The mourning angel.
 prop("angel", 6.6, (0, 7.6, 0))
 
+dress("firmament", static)
 join(static, "ground")
 
 # The broken halo in the sky.

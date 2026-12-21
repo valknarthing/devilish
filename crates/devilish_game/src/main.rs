@@ -22,6 +22,7 @@ mod hud;
 mod input;
 mod loading;
 mod logo;
+mod mirror;
 mod model;
 mod optics;
 mod pages;
@@ -131,7 +132,13 @@ fn main() -> AppExit {
             model::plugin,
             finisher::plugin,
             fx::plugin,
-            (loading::plugin, logo::plugin, optics::plugin, air::plugin),
+            (
+                loading::plugin,
+                logo::plugin,
+                optics::plugin,
+                air::plugin,
+                mirror::plugin,
+            ),
             audio::plugin,
             hud::plugin,
             debug::plugin,

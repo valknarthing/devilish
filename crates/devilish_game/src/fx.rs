@@ -23,6 +23,7 @@ use crate::cli::{Gore, Options};
 use crate::flow::Flow;
 use crate::model::{Looks, Magic, Part, PartKind, current_scene, current_strike};
 use crate::save::Save;
+use crate::stage::Eye;
 
 /// Upper limit, old particles go first.
 const MAX_PARTICLES: usize = 2600;
@@ -1747,7 +1748,7 @@ fn draw(
     particles: Res<Particles>,
     trails: Res<Trails>,
     looks: Res<Looks>,
-    camera: Single<&GlobalTransform, With<Camera3d>>,
+    camera: Single<&GlobalTransform, With<Eye>>,
     canvases: Query<(&Canvas, &Mesh3d)>,
     lights: Query<(&PointLight, &GlobalTransform), Without<Fire>>,
     mut meshes: ResMut<Assets<Mesh>>,

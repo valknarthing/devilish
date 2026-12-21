@@ -16,6 +16,7 @@ use crate::bridge::Match;
 use crate::cli::Options;
 use crate::fx::{Layer, Particles};
 use crate::save::{Quality, Save};
+use crate::stage::Eye;
 
 /// Lights that follow the effects: one for each fighter and one for what flies between them.
 const LAMPS: usize = 3;
@@ -166,7 +167,7 @@ fn bend(
     particles: Res<Particles>,
     fires: Query<(&Fire, &GlobalTransform)>,
     lamps: Query<(&Lamp, &PointLight, &GlobalTransform)>,
-    camera: Single<(Entity, &Camera, &GlobalTransform, Has<Ripple>), With<Camera3d>>,
+    camera: Single<(Entity, &Camera, &GlobalTransform, Has<Ripple>), With<Eye>>,
 ) {
     let (entity, camera, eye, shown) = camera.into_inner();
     if save.settings.quality < Quality::Medium || options.probe.is_some() {
