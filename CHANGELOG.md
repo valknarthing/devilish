@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New logo: the script in black iron, grown over with burnt brown thorns. It is forged on the title
+- New logo: the script in black iron with red edges, grown over with blood red thorns. It is forged on the title
   screen, then moves to the beat of the title theme
 - New light in all arenas: armour reflects the surroundings, light falls between columns and through
   windows, fires glow in the haze and cast shadows, floors shine, and the background is softly blurred

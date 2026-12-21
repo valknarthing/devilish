@@ -19,18 +19,18 @@ Ember and bone stay readable on all of them.
 
 ![Logo](images/logo.png)
 
-A black metal band logo: the script in black iron with bronze edges, grown over
-with burnt brown thorns. It is set in
+A black metal band logo: the script in black iron with bright red edges, grown over
+with blood red thorns. It is set in
 New Rocker, tall at both ends and low in the middle. `tools/build_logo.sh` renders the layers with
 Blender (`tools/blender/logo.py`).
 
 In the menus it moves (`logo.rs`, `assets/shaders/logo.wesl`). On the title screen the script glows and
-cools to iron, then the thorns burst from it. After that sparks rise, ember light runs through the
+cools to iron, then the thorns burst from it. After that sparks rise, red light runs through the
 thorns, and they flex to the beat of the title theme. The calm setting removes the flash and most of
 the pulse.
 
-The program icon shows the whole logo at 128 pixels and more, and a thorned D in bronze below that,
-where the script cannot be read. The horned D stays the sigil of the interface.
+The program icon shows the whole logo at 128 pixels and more, and a red D with black thorns below
+that, where the script cannot be read and a black letter would vanish on a dark taskbar. The horned D stays the sigil of the interface.
 
 - Keep free space around it of at least the height of the "l".
 - Not smaller than 128 pixels wide; below that, use the thorned D.

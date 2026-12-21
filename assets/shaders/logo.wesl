@@ -1,4 +1,4 @@
-// The logo of the menus: forged script, thorns that burst out of it, ember light and sparks. See logo.rs.
+// The logo of the menus: forged script, thorns that burst out of it, red light and sparks. See logo.rs.
 import bevy_ui_render::ui_vertex_output::UiVertexOutput;
 
 struct Logo {
@@ -13,8 +13,8 @@ struct Logo {
 // Soft shapes: glow of the thorns, glow of the word, dark halo.
 @group(1) @binding(4) var glow: texture_2d<f32>;
 
-const EMBER = vec3<f32>(1.0, 0.20, 0.03);
-const WHITE = vec3<f32>(1.0, 0.72, 0.38);
+const GLOW = vec3<f32>(1.0, 0.05, 0.02);
+const FLASH = vec3<f32>(1.0, 0.24, 0.12);
 // The field in units, as in tools/blender/logo.py.
 const FIELD = vec2<f32>(1000.0, 720.0);
 
@@ -87,10 +87,10 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     let heat = max((1.0 - part(t, 1.2, 2.9)) * 0.9, running * (0.05 + 0.24 * beat));
     color = mix(color, spikes.rgb, spikes.a);
     alpha = alpha + spikes.a * (1.0 - alpha);
-    var light = EMBER * warm * heat;
+    var light = GLOW * warm * heat;
     // A gleam runs outwards through the thorns.
     let wave = fract((t - 3.4) / 3.4) * 900.0 - 60.0;
-    light += WHITE * spikes.a * running * 0.13 * smoothstep(110.0, 0.0, abs(length(p) - wave));
+    light += FLASH * spikes.a * running * 0.13 * smoothstep(110.0, 0.0, abs(length(p) - wave));
 
     // The word throws a shadow on the thorns.
     let shade = clamp(soft.g * 0.75, 0.0, 0.75) * script.a + clamp(soft.g * 0.55, 0.0, 0.55) * forged;
@@ -98,14 +98,14 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     light *= 1.0 - 0.85 * script.a;
     color = mix(color, script.rgb, script.a);
     alpha = alpha + script.a * (1.0 - alpha);
-    light += EMBER * soft.g * (0.95 * sin(forged * 3.1416) + running * (0.10 + 0.22 * beat)) * (1.0 - 0.8 * script.a * running);
+    light += GLOW * soft.g * (0.95 * sin(forged * 3.1416) + running * (0.10 + 0.22 * beat)) * (1.0 - 0.95 * script.a * running);
     let flare = sin(part(t, 0.5, 1.5) * 3.1416) * 0.7;
-    light += WHITE * pick(word, word_uv).a * flare;
+    light += FLASH * pick(word, word_uv).a * flare;
 
     // The moment when the thorns break out.
     let burst = exp(-(t - 1.15) * 6.0) * step(1.15, t) * lively;
-    light += WHITE * 0.75 * burst * pow(clamp(1.0 - length(p / FIELD) * 2.0, 0.0, 1.0), 1.5);
-    light += vec3(1.0, 0.5, 0.16) * sparks(p, t + 20.0) * part(t, 0.0, 1.5);
+    light += FLASH * 0.75 * burst * pow(clamp(1.0 - length(p / FIELD) * 2.0, 0.0, 1.0), 1.5);
+    light += vec3(1.0, 0.14, 0.06) * sparks(p, t + 20.0) * part(t, 0.0, 1.5);
 
     // Light adds to what is behind the logo; the interface blends, so light brings some alpha along.
     color += light;

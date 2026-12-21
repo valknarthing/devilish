@@ -25,14 +25,14 @@ SQUARE = "square" in args or LAYER == "emblem"
 TALL = 1.0 if SQUARE else 0.72
 U = 1 / 300                                                # field units to Blender units
 FONT = str(ROOT / "assets/fonts/NewRocker-Regular.ttf")
-EMBER = (1.0, 0.22, 0.04)
-# Black iron, burnt brown and worn bronze: base colours from the bottom to the top.
-IRON = [(0, (.02, .015, .013)), (.2, (.05, .039, .033)), (.4, (.11, .088, .075)), (.47, (.014, .01, .009)),
-        (.7, (.055, .043, .036)), (1, (.095, .076, .064))]
-BROWN = [(0, (.09, .032, .012)), (.25, (.26, .105, .04)), (.42, (.42, .19, .08)), (.5, (.075, .028, .012)),
-         (.75, (.24, .1, .04)), (1, (.44, .22, .1))]
-BRONZE = [(0, (.3, .13, .045)), (.3, (.72, .4, .16)), (.45, (.95, .62, .3)), (.55, (.4, .19, .07)), (1, (.95, .64, .32))]
-METALS = dict(iron=(IRON, .3), brown=(BROWN, .28), bronze=(BRONZE, .22))
+GLOW = (1.0, 0.02, 0.01)
+# Black iron, blood red and the bright red of the edges: base colours from the bottom to the top.
+IRON = [(0, (.011, .011, .012)), (.2, (.023, .023, .025)), (.4, (.041, .041, .045)), (.47, (.007, .007, .007)),
+        (.7, (.023, .023, .025)), (1, (.039, .039, .043))]
+BLOOD = [(0, (.217, .006, .006)), (.2, (.465, .014, .012)), (.4, (.837, .024, .022)), (.47, (.136, .004, .004)),
+         (.7, (.465, .014, .012)), (1, (.806, .023, .021))]
+CRIMSON = [(0, (.332, .011, .009)), (.3, (.76, .024, .02)), (.45, (1, .035, .029)), (.55, (.43, .014, .011)), (1, (1, .035, .029))]
+METALS = dict(iron=(IRON, .3), blood=(BLOOD, .28), crimson=(CRIMSON, .22))
 
 
 def reset():
@@ -338,12 +338,13 @@ def crown():
 def drawing():
     """groups of front metal, edge metal and objects"""
     if LAYER == "thorns":
-        return [("brown", "brown", spiky(thorns()))]
+        return [("blood", "blood", spiky(thorns()))]
     if LAYER == "word":
         # Tall at both ends, low in the middle.
         side = lambda f: .82 + .5 * abs(2 * f - 1) ** 1.6
-        return [("iron", "bronze", letters("Devilish", 930, 0, 112 if SQUARE else 104, 1.2, stretch=side))]
-    return [("brown", "brown", spiky(crown(), -45)), ("bronze", "bronze", letters("D", 430, 0, 290, 1.2))]
+        return [("iron", "crimson", letters("Devilish", 930, 0, 112 if SQUARE else 104, 1.2, stretch=side))]
+    # Small icons need the light on the letter: black would vanish on a dark taskbar.
+    return [("iron", "iron", spiky(crown(), -45)), ("crimson", "crimson", letters("D", 430, 0, 290, 1.2))]
 
 
 def main():
@@ -351,7 +352,7 @@ def main():
     scene = bpy.context.scene
     for front, edge, objs in drawing():
         ys = [(o.matrix_world @ v.co).y for o in objs for v in o.data.vertices]
-        a, b = metal(front, min(ys), max(ys), EMBER), metal(edge, min(ys), max(ys), EMBER)
+        a, b = metal(front, min(ys), max(ys), GLOW), metal(edge, min(ys), max(ys), GLOW)
         for o in objs:
             paint(o, a, b)
             if o.get("round"):
@@ -371,8 +372,8 @@ def main():
         o.rotation_euler = Vector(place).to_track_quat("Z", "Y").to_euler()
         bpy.context.collection.objects.link(o)
 
-    light(1100, (-2.2, 3, 4), (1, .95, .88), 2.2)
-    light(500, (2.4, -2.6, 2.2), EMBER, 1.8)
+    light(1100, (-2.2, 3, 4), (1, .98, .96), 2.2)
+    light(500, (2.4, -2.6, 2.2), (1, .06, .04), 1.8)
     light(260, (2.6, 2.4, 3), (.7, .8, 1), 1.2)
     world = bpy.data.worlds.new("w")
     world.use_nodes = True
