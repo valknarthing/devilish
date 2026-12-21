@@ -14,6 +14,9 @@ use bevy::window::WindowCloseRequested;
 /// Seconds to wait at most.
 const PATIENCE: f32 = 4.0;
 
+/// Frames in a row without work after which nothing can follow: the counter is a frame behind.
+const QUIET: u32 = 5;
+
 /// Asks the game to end.
 #[derive(Message)]
 pub struct Leave;
@@ -44,6 +47,8 @@ fn leave(
     time: Res<Time<Real>>,
     busy: Res<Busy>,
     mut waited: Local<Option<f32>>,
+    mut quiet: Local<u32>,
+    mut cameras: Query<&mut Camera>,
     mut windows: Query<&mut Window>,
     mut exit: MessageWriter<AppExit>,
 ) {
@@ -57,7 +62,18 @@ fn leave(
     }
     if let Some(waited) = &mut *waited {
         *waited += time.delta_secs();
-        if busy.0.load(Ordering::Relaxed) == 0 || *waited > PATIENCE {
+        // What nobody draws needs no new shaders.
+        for mut camera in &mut cameras {
+            if camera.is_active {
+                camera.is_active = false;
+            }
+        }
+        *quiet = if busy.0.load(Ordering::Relaxed) == 0 {
+            *quiet + 1
+        } else {
+            0
+        };
+        if *quiet > QUIET || *waited > PATIENCE {
             exit.write(AppExit::Success);
         }
     }
