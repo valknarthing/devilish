@@ -11,6 +11,7 @@ import bpy
 from mathutils import Matrix, Vector, noise
 
 sys.path.insert(0, str(Path(__file__).parent))
+import forge
 from clutter import dress
 from kit import (CENTRE, ROOT, band, bevel, boulder, build, copy, export, join, lamp, lathe, place, plain, prism, prop,
                  scene, textured)
@@ -65,15 +66,11 @@ def tube(name, points, radii, mat, sides=8, **extra):
 
 
 def crystal(name, length, width, mat, sides=6):
-    """A pointed, faceted crystal growing upwards."""
-    verts = []
-    spin = random.random()
-    for r, z in ((width * 0.75, 0), (width, length * 0.18), (width * 0.82, length * 0.74)):
-        verts += [(r * math.cos(TAU * (i + spin) / sides), r * math.sin(TAU * (i + spin) / sides), z + random.uniform(-0.05, 0.05) * length) for i in range(sides)]
-    verts.append((width * random.uniform(-0.2, 0.2), 0, length))
-    faces = [(k * sides + i, k * sides + (i + 1) % sides, (k + 1) * sides + (i + 1) % sides, (k + 1) * sides + i) for k in range(2) for i in range(sides)]
-    faces += [(2 * sides + i, 2 * sides + (i + 1) % sides, 3 * sides) for i in range(sides)]
-    return build(name, verts, faces, mat)
+    """A crystal growing upwards."""
+    # Takes as many random numbers as it always did, so that nothing after it moves.
+    for _ in range(1 + 3 * sides + 1):
+        random.random()
+    return forge.crystal(name, length, width, mat, sides + 1)
 
 
 def cluster(name, position, size, mat, count=9, lean=0.6):
@@ -220,7 +217,7 @@ def helheim():
     snow = textured("Snow", "snow_02", (0.52, 0.62, 0.78), 0.9)
     iron = plain("Iron", (0.03, 0.035, 0.042), 0.9, 0.5)
     silver = plain("Silver", (0.32, 0.38, 0.44), 1.0, 0.35)
-    ice = plain("Ice", (0.16, 0.34, 0.46), 0.0, 0.08, (0.05, 0.22, 0.4), 0.35)
+    ice = forge.gemstone("Ice", (0.34, 0.52, 0.62), (0.07, 0.26, 0.42), 0.5, 13)
     rune = plain("Rune", (0, 0, 0), 0, 1, (0.1, 0.62, 1.0), 6)
     static = slabs(stone, (1.4, 3.0, 4.7, 6.4))
     static += [band("inlay", r, w, silver, 0.004) for r, w in ((1.4, 0.07), (4.7, 0.08))]
@@ -280,7 +277,8 @@ def cathedral():
     wax = plain("Wax", (0.62, 0.52, 0.38), 0, 0.5)
     flame = plain("Flame", (0, 0, 0), 0, 1, (1.0, 0.42, 0.1), 16)
     lead = plain("Lead", (0.02, 0.02, 0.022), 0.6, 0.6)
-    panes = [plain(f"Glass{i}", (0, 0, 0), 0, 0.2, c, s) for i, (c, s) in enumerate((((1.0, 0.04, 0.03), 5.0), ((1.0, 0.24, 0.05), 5.0), ((0.5, 0.02, 0.1), 4.0), ((0.9, 0.55, 0.25), 4.0)))]
+    red, orange, gold_light, violet, cream = (0.86, 0.05, 0.04), (0.95, 0.36, 0.06), (1.0, 0.66, 0.24), (0.5, 0.06, 0.42), (1.0, 0.85, 0.6)
+    panes = [forge.leaded(f"Glass{i}", colours, 60 + i * 5, power=4.0) for i, colours in enumerate(((red, red, orange), (orange, gold_light, red), (violet, red, violet), (cream, gold_light, orange)))]
     static = []
     for i in range(-9, 10):
         for j in range(-4, 13):
@@ -330,30 +328,12 @@ def cathedral():
     static.append(box("back", (8.2, 0.8, 4), stone, (0, back, 12.3)))
     middle = Vector((0, back - 0.2, 8.3))
 
-    def petal(inner, outer, start, end, mat, bulge=0.0):
-        steps = 8
-        line = [((inner) * math.cos(a), (inner) * math.sin(a)) for a in (start + (end - start) * i / steps for i in range(steps + 1))]
-        far = [((outer + bulge * math.sin(math.pi * i / steps)) * math.cos(a), (outer + bulge * math.sin(math.pi * i / steps)) * math.sin(a)) for i, a in ((i, start + (end - start) * i / steps) for i in range(steps + 1))]
-        verts = [(x, 0, z) for x, z in line + list(reversed(far))]
-        static.append(place(build("petal", verts, [tuple(range(len(verts)))], mat), middle))
-
-    for k in range(12):
-        a = TAU * k / 12
-        petal(0.75, 2.2, a + 0.05, a + TAU / 12 - 0.05, panes[k % 2], 0.25)
-        petal(2.65, 3.55, a + 0.04, a + TAU / 12 - 0.04, panes[2 + k % 2], 0.12)
-        spoke = box("spoke", (0.14, 0.3, 3.4), stone, (0, 0, 0.6))
-        static.append(place(spoke, middle, (0, a, 0)))
-    petal(0.0, 0.6, 0, TAU, panes[3])
-    for r, w in ((0.68, 0.16), (2.5, 0.2), (3.85, 0.4)):
-        verts, faces = [], []
-        for i in range(64):
-            a = TAU * i / 64
-            for rr, y in ((r - w / 2, -0.25), (r + w / 2, -0.25), (r + w / 2, 0.2), (r - w / 2, 0.2)):
-                verts.append((rr * math.cos(a), y, rr * math.sin(a)))
-        for i in range(64):
-            j = (i + 1) % 64
-            faces += [(4 * i + k, 4 * i + (k + 1) % 4, 4 * j + (k + 1) % 4, 4 * j + k) for k in range(4)]
-        static.append(place(build("tracery", verts, faces, stone), middle))
+    static += [place(part, middle) for part in forge.rose(stone, forge.stained("GlassRose"))]
+    # Stone closes the corners around the window.
+    n = 96
+    rim = [(3.85 * math.cos(TAU * i / n), -0.2, 3.85 * math.sin(TAU * i / n)) for i in range(n)]
+    square = [(x * 4.15 / max(abs(x), abs(z)), y, z * 4.15 / max(abs(x), abs(z))) for x, y, z in rim]
+    static.append(place(build("spandrel", rim + square, [(n + i, n + (i + 1) % n, (i + 1) % n, i) for i in range(n)], stone), middle))
     # Steps, pews, candles.
     for k in range(3):
         static.append(box("step", (9.0 - k * 0.9, 6.6 - k * 0.9, 0.2), floor, (0, 14.4 + k * 0.1, 0.2 * k), edge=0.02))
@@ -400,7 +380,7 @@ def throne():
     velvet = textured("Velvet", "velour_velvet", (0.5, 0.2, 0.16))
     gold = plain("Gold", (0.45, 0.28, 0.1), 1.0, 0.36)
     iron = plain("Iron", (0.03, 0.026, 0.03), 0.9, 0.45)
-    ruby = plain("Ruby", (0.32, 0.006, 0.02), 0.1, 0.07, (0.9, 0.01, 0.04), 0.55)
+    ruby = forge.gemstone("Ruby", (0.36, 0.008, 0.024), (1.0, 0.015, 0.05), 0.8)
     vein = plain("Vein", (0, 0, 0), 0, 0.3, (1.0, 0.02, 0.06), 5)
     static = []
     # Hexagons.
@@ -450,7 +430,7 @@ def throne():
         brazier(number, (x, y, 0), iron, vein, gold)
     dress("throne", static)
     join(static, "ground")
-    prop("throne", 6.6, (0, 10.9, 0.88), metal=True)
+    prop("throne_2", 7.0, (0, 10.9, 0.88), metal=True)
     for i in range(22):
         a = random.uniform(0.1, math.pi - 0.1)
         d = random.uniform(7.5, 13)
@@ -539,7 +519,8 @@ def masquerade():
     for i in range(44):
         a, d = random.uniform(0.15, math.pi - 0.15), random.uniform(5.2, 9.5)
         s = random.uniform(0.05, 0.26)
-        static.append(place(boulder("rubble", (s, s * 0.8, s * 0.5), plaster, detail=2, seed=i), (math.cos(a) * d, 1.5 + math.sin(a) * d, s * 0.2), (0, 0, random.random() * 6)))
+        piece = forge.moulding(s * 1.9, plaster) if i % 3 else boulder("rubble", (s, s * 0.8, s * 0.5), plaster, detail=2, seed=i)
+        static.append(place(piece, (math.cos(a) * d, 1.5 + math.sin(a) * d, s * 0.2), (0, 0, random.random() * 6)))
     for i, (x, y, tip) in enumerate(((-6.6, 4.4, 1.5), (6.4, 4.0, 0), (7.6, 6.6, -1.5), (-8.2, 7.2, 0))):
         parts = [box("seat", (0.5, 0.5, 0.1), velvet, (0, 0, 0.46), edge=0.03), box("back", (0.46, 0.06, 0.6), velvet, (0, 0.24, 0.6), edge=0.02),
                  box("frame", (0.56, 0.05, 0.08), gold, (0, 0.25, 1.18), edge=0.02)]
@@ -547,36 +528,19 @@ def masquerade():
         static.append(place(join(parts, "chair"), (x, y, 0.25 if tip else 0), (tip, 0, random.uniform(-1.4, 1.4))))
     spots = ((-4.6, 4.4), (4.6, 4.4), (-2.9, 9.2), (2.9, 9.2))
     for number, (x, y) in enumerate(spots):
-        # Tall candelabra.
-        parts = [lathe("stand", [(0.3, 0), (0.26, 0.05), (0.06, 0.16), (0.04, 0.6), (0.08, 0.7), (0.035, 0.8), (0.04, 1.5)], gold, steps=16)]
-        for k in range(5):
-            a = TAU * k / 5
-            end = Vector((math.cos(a) * 0.3, math.sin(a) * 0.3, 1.55))
-            parts.append(tube("arm", [Vector((0, 0, 1.25)), end * 0.7 + Vector((0, 0, 0.3)), end], [0.016] * 3, gold, sides=6))
-            parts.append(place(lathe("candle", [(0.045, 0), (0.03, 0.02), (0.028, 0.24), (0.01, 0.245)], wax, steps=8), end))
-            parts.append(place(lathe("flame", [(0.004, 0.25), (0.017, 0.28), (0.01, 0.32), (0.002, 0.37)], flame, steps=8), end))
-        static.append(place(join(parts, "candelabra"), (x, y, 0)))
+        # A candelabra on a small pillar of marble.
+        parts = [place(forge.candelabra(1.36, flame), (0, 0, 0.56))]
+        parts.append(lathe("pillar", [(0.26, 0), (0.26, 0.05), (0.22, 0.08), (0.2, 0.11), (0.15, 0.15), (0.135, 0.2), (0.13, 0.4), (0.15, 0.44), (0.2, 0.48), (0.23, 0.5), (0.23, 0.55), (0.0, 0.56)], plaster, steps=32, flute=0.0))
+        static.append(place(join(parts, "candelabra"), (x, y, 0), (0, 0, 0.7 * number)))
         lamp(f"lamp_candle_{number}", (x, y, 1.9))
     dress("masquerade", static)
     join(static, "ground")
     prop("dancers", 4.6, (0, 8.0, 0), turn=0.25)
     # The great chandelier. In a stage kill it falls.
-    parts = []
-    for r, z, n in ((1.5, 0.0, 14), (1.0, 0.55, 10), (0.5, 1.0, 6)):
-        parts.append(lathe("hoop", [(r, z), (r + 0.06, z + 0.04), (r, z + 0.1), (r - 0.06, z + 0.04), (r, z)], gold, steps=40))
-        for k in range(n):
-            a = TAU * k / n
-            p = Vector((math.cos(a) * r, math.sin(a) * r, z))
-            parts.append(place(lathe("candle", [(0.06, 0.08), (0.034, 0.1), (0.03, 0.3), (0.01, 0.305)], wax, steps=8), p))
-            parts.append(place(lathe("flame", [(0.004, 0.31), (0.019, 0.34), (0.011, 0.39), (0.002, 0.45)], flame, steps=8), p))
-            drop = crystal("drop", 0.3, 0.035, glass, sides=5)
-            parts.append(place(drop, p, (math.pi, 0, 0)))
-        for k in range(6):
-            a = TAU * k / 6
-            parts.append(tube("rod", [Vector((math.cos(a) * r, math.sin(a) * r, z + 0.05)), Vector((0, 0, z + 0.75))], [0.014, 0.014], gold, sides=5))
-    parts.append(lathe("spindle", [(0.02, -0.5), (0.12, -0.35), (0.05, -0.1), (0.14, 0.3), (0.06, 0.8), (0.12, 1.3), (0.04, 1.9)], gold, steps=16))
-    for a, b in ((1.9, 6.0),):
-        parts.append(tube("rope", [Vector((0, 0, a)), Vector((0, 0, b))], [0.02, 0.02], gold, sides=6))
+    brass = forge.worn("ChandelierBrass", (0.78, 0.56, 0.26), (0.2, 0.12, 0.06), 0.4, 0.26, 111)
+    drops = plain("Crystal", (0.36, 0.33, 0.44), 0.75, 0.06, (0.3, 0.2, 0.36), 0.12)
+    parts = forge.chandelier(brass, wax, flame, drops)
+    parts.append(chain("rope", [Vector((0, 0, 1.85)), Vector((0, 0, 6.0))], brass, link=0.13, thick=0.017))
     whole = join(parts, "swing_kill_chandelier")
     whole.data.transform(Matrix.Translation((0, 0, -6)))
     whole.matrix_world = Matrix.Translation((0, 3.2, 10.9))
@@ -603,33 +567,11 @@ def aerie():
         s = random.uniform(0.1, 0.7)
         static.append(place(boulder("stone", (s, s * 0.8, s * 0.7), rock, detail=3, seed=i), (math.cos(a) * d * 1.1, 2 + math.sin(a) * d * 0.9, s * 0.2), (0, 0, random.random() * 6)))
     # The tree.
-    tips = []
-
-    def branch(start, direction, length, radius, depth):
-        points, radii = [start], [radius]
-        steps = 7 if depth > 2 else 5
-        d = direction.normalized()
-        for k in range(steps):
-            d = (d + Vector((random.uniform(-0.3, 0.3), random.uniform(-0.22, 0.22), random.uniform(-0.12, 0.24)))).normalized()
-            points.append(points[-1] + d * length / steps)
-            radii.append(radius * (1 - 0.62 * (k + 1) / steps))
-        static.append(tube("branch", points, radii, bark, sides=12 if depth > 2 else 6, tile=1.6))
-        if depth == 0:
-            tips.append(points[-1])
-            return
-        for k in range(3 if depth > 1 else 2):
-            at = points[random.randint(max(1, steps // 2), steps)]
-            side = Vector((random.uniform(-1, 1), random.uniform(-0.45, 0.45), random.uniform(0.0, 0.8)))
-            branch(at, d * 0.5 + side, length * random.uniform(0.55, 0.75), radius * 0.42, depth - 1)
-
-    branch(Vector((-0.6, 10.5, -0.6)), Vector((0.12, 0, 1)), 6.2, 0.95, 4)
-    for side in (-1, 1):
-        branch(Vector((-0.6, 10.4, 2.6)), Vector((side, -0.1, 0.45)), 5.2, 0.42, 3)
-    for k in range(9):
-        a = TAU * k / 9
-        d = Vector((math.cos(a), math.sin(a), 0))
-        points = [Vector((-0.6, 10.5, 0.9)) + d * 0.5, Vector((-0.6, 10.5, 0.35)) + d * 1.3, Vector((-0.6, 10.5, 0.1)) + d * 2.4, Vector((-0.6, 10.5, -0.3)) + d * 3.6]
-        static.append(tube("root", points, [0.42, 0.3, 0.18, 0.06], bark, sides=8, tile=1.6))
+    dead = place(forge.tree("arenas/tree.glb", 10.5, bark), (-0.6, 10.7, -0.45), (0, 0, 0.35))
+    static.append(dead)
+    bpy.context.view_layer.update()
+    high = sorted((dead.matrix_world @ v.co for v in dead.data.vertices if v.co.z > 5.5), key=lambda p: p.x)
+    tips = [p for p in high[:: max(1, len(high) // 34)] if p.y < 10.5]
 
     def nest(position, radius):
         for i in range(int(150 * radius)):
@@ -639,7 +581,14 @@ def aerie():
             p = Vector(position) + Vector((math.cos(a) * r, math.sin(a) * r, radius * 0.55 * layer))
             d = Vector((-math.sin(a), math.cos(a), random.uniform(-0.3, 0.3))) + Vector((random.uniform(-0.4, 0.4), random.uniform(-0.4, 0.4), 0))
             d = d.normalized() * random.uniform(0.35, 0.8) * radius
-            static.append(tube("twig", [p - d, p + d], [0.022, 0.012], bone if random.random() < 0.14 else bark, sides=4))
+            white = random.random() < 0.14
+            if i % 8 == 0 and not white:
+                static.append(place(forge.stick(1.5 * d.length, 260), p, (0, 0, math.atan2(d.y, d.x))))
+                continue
+            # No stick is straight.
+            bend = Vector([forge.dice.uniform(-0.07, 0.07) for _ in range(3)]) * d.length * 1.6
+            line = [p - d, p - d * 0.3 + bend, p + d * 0.35 - bend * 0.6, p + d]
+            static.append(forge.rod("twig", line, [0.03, 0.021, 0.027, 0.007] if white else [0.024, 0.02, 0.016, 0.005], bone if white else bark, 5, 0.7))
 
     nest((-5.9, 7.2, 0.1), 1.35)
     nest((6.4, 8.2, 0.15), 1.6)
@@ -729,19 +678,18 @@ def ossuary():
         static.append(place(lathe("bone", profile, bone, steps=8), CENTRE + Vector((math.cos(a) * d, math.sin(a) * d, 0.06)), (math.pi / 2, 0, random.random() * 6)))
     # The clock.
     middle = Vector((0, 12.0, 5.2))
-    parts = []
-    for r, w, depth in ((3.6, 0.5, 0.5), (2.55, 0.12, 0.3), (0.55, 0.3, 0.6)):
-        verts, faces = [], []
-        for i in range(96):
-            a = TAU * i / 96
-            for rr, y in ((r - w / 2, -depth / 2), (r + w / 2, -depth / 2), (r + w / 2, depth / 2), (r - w / 2, depth / 2)):
-                verts.append((rr * math.cos(a), y, rr * math.sin(a)))
-        for i in range(96):
-            j = (i + 1) % 96
-            faces += [(4 * i + k, 4 * i + (k + 1) % 4, 4 * j + (k + 1) % 4, 4 * j + k) for k in range(4)]
-        parts.append(build("hoop", verts, faces, brass if r > 2 else iron))
-    disc = [(3.45 * math.cos(TAU * i / 64), 0.1, 3.45 * math.sin(TAU * i / 64)) for i in range(64)]
-    parts.append(build("dial", disc, [tuple(range(64))], face))
+    old_brass = forge.worn("ClockBrass", (0.72, 0.55, 0.26), (0.13, 0.2, 0.15), 0.45, 0.34, 21)
+    dark_iron = forge.worn("ClockIron", (0.17, 0.18, 0.18), (0.13, 0.08, 0.05), 0.5, 0.42, 24)
+    parts = [forge.disc("dial", 3.45, forge.dial("Dial"), 0.1),
+             forge.turned("rim", [(3.36, -0.1), (3.36, 0.12), (3.42, 0.2), (3.47, 0.2), (3.5, 0.13), (3.56, 0.12), (3.62, 0.24), (3.72, 0.3), (3.8, 0.24), (3.84, 0.1), (3.9, 0.06), (3.94, -0.2), (3.36, -0.2)], old_brass, 128, tile=1.2),
+             forge.turned("bead", [(2.3, -0.1), (2.33, -0.04), (2.37, -0.03), (2.4, -0.1)], old_brass, 96),
+             forge.turned("bead", [(0.5, -0.1), (0.52, 0.0), (0.6, 0.06), (0.68, 0.02), (0.72, -0.1)], dark_iron, 48)]
+    # Studs around the rim, large ones at every hour.
+    for k in range(60):
+        a = TAU * k / 60
+        size = 0.085 if k % 5 == 0 else 0.04
+        stud = forge.turned("stud", [(size, 0.0), (size * 0.8, size * 0.5), (0.0, size * 0.8)], dark_iron if k % 5 else old_brass, 10)
+        parts.append(place(stud, (math.cos(a) * 3.66, -0.27, math.sin(a) * 3.66)))
     strokes = {"I": [(0, 0)], "V": [(-0.11, 0.32), (0.11, -0.32)], "X": [(0, 0.5), (0, -0.5)]}
     numerals = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
     for hour, text in enumerate(numerals):
@@ -751,9 +699,13 @@ def ossuary():
         for c in text:
             x += widths[c] / 2
             for dx, tilt in strokes[c]:
-                bar = box("numeral", (0.075, 0.07, 0.72), ghost, (0, -0.05, -0.36))
-                parts.append(place(bar, (0, 0, 0), (0, -tilt, 0)))
-                parts[-1].matrix_world = Matrix.Rotation(-a, 4, "Y") @ Matrix.Translation((x + dx, 0, 3.0)) @ parts[-1].matrix_world
+                # A glowing stroke with serifs in a frame of brass.
+                for grow, y, mat in ((0.035, -0.02, old_brass), (0.0, -0.07, ghost)):
+                    w, h, s = 0.036 + grow, 0.36 + grow, 0.075 + grow
+                    outline = [(-s, -h), (s, -h), (w, -h + 0.07), (w, h - 0.07), (s, h), (-s, h), (-w, h - 0.07), (-w, -h + 0.07)]
+                    bar = forge.plate("numeral", outline, 0.07, mat, 0.01)
+                    bar.matrix_world = Matrix.Rotation(-a, 4, "Y") @ Matrix.Translation((x + dx, y, 2.88)) @ Matrix.Rotation(-tilt, 4, "Y")
+                    parts.append(bar)
             x += widths[c] / 2
     clock = join(parts, "clock")
     place(clock, middle)
@@ -761,42 +713,15 @@ def ossuary():
     dress("ossuary", static)
     join(static, "ground")
 
-    def gear(name, radius, teeth, position, mat, depth=0.3):
-        outline = []
-        for k in range(teeth * 4):
-            r = radius if k % 4 in (0, 1) else radius * 0.88
-            outline.append((r * math.cos(TAU * k / teeth / 4), r * math.sin(TAU * k / teeth / 4)))
-        body = [prism("teeth", outline, -depth / 2, depth / 2, mat)]
-        for k in range(5):
-            hole = box("spoke", (radius * 0.16, radius * 1.4, depth * 1.5), iron, (0, 0, -depth * 0.75), (0, 0, math.pi * k / 5))
-            body.append(hole)
-        body.append(lathe("hub", [(radius * 0.2, -depth), (radius * 0.24, 0), (radius * 0.2, depth)], iron, steps=20))
-        obj = join(body, name)
-        obj.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
-        obj.matrix_world = Matrix.Translation(position)
-
-    gear("spin_gear_0", 1.5, 20, (-4.9, 12.5, 3.4), brass)
-    gear("spin_gear_1", 1.0, 13, (-5.3, 12.6, 6.1), iron)
-    gear("spin_gear_2", 1.7, 22, (5.2, 12.5, 6.9), brass)
-    gear("spin_gear_3", 1.1, 14, (4.9, 12.6, 3.7), iron)
+    for name, radius, teeth, position, mat, dark in (("spin_gear_0", 1.5, 20, (-4.9, 12.5, 3.4), old_brass, dark_iron), ("spin_gear_1", 1.0, 13, (-5.3, 12.6, 6.1), dark_iron, old_brass),
+                                                    ("spin_gear_2", 1.7, 22, (5.2, 12.5, 6.9), old_brass, dark_iron), ("spin_gear_3", 1.1, 14, (4.9, 12.6, 3.7), dark_iron, old_brass)):
+        forge.gear(name, radius, teeth, mat, dark).matrix_world = Matrix.Translation(position)
+    pale = forge.worn("HandBone", (0.62, 0.55, 0.42), (0.2, 0.15, 0.1), 0.4, 0.45, 27)
     for name, length, width in (("spin_hand_hour", 1.8, 0.2), ("spin_hand_minute", 2.7, 0.14)):
-        verts = [(-width, 0, 0), (0, 0, -0.5), (width, 0, 0), (width * 0.5, 0, length * 0.6), (width * 1.4, 0, length * 0.7), (0, 0, length), (-width * 1.4, 0, length * 0.7), (-width * 0.5, 0, length * 0.6)]
-        back = [(x, 0.08, z) for x, _, z in verts]
-        n = len(verts)
-        hand = build(name, verts + back, [tuple(range(n)), tuple(reversed(range(n, 2 * n)))] + [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)], bone)
+        hand = forge.hand(name, length, width, pale, old_brass)
         hand.matrix_world = Matrix.Translation(middle + Vector((0, -0.35 if "hour" in name else -0.48, 0)))
     # The pendulum is a blade. In a stage kill it comes closer.
-    blade = []
-    blade.append(tube("rod", [Vector((0, 0, 0)), Vector((0, 0, -7.2))], [0.05, 0.05], iron, sides=8))
-    edge = [(1.25 * math.cos(a), 0, -6.6 - 1.15 * math.sin(a) * 1.0) for a in (math.pi * i / 24 for i in range(25))]
-    crest = [(1.05 * math.cos(a), 0, -6.6 - 0.35 * math.sin(a)) for a in (math.pi * i / 24 for i in range(25))]
-    verts = edge + [(x, -0.05, z) for x, _, z in crest] + [(x, 0.05, z) for x, _, z in crest]
-    faces = []
-    for i in range(24):
-        faces += [(i, i + 1, 25 + i + 1, 25 + i), (i + 1, i, 50 + i, 50 + i + 1), (25 + i, 25 + i + 1, 50 + i + 1, 50 + i)]
-    steel = plain("Steel", (0.42, 0.44, 0.43), 1.0, 0.24)
-    blade.append(build("edge", verts, faces, steel))
-    blade.append(place(lathe("boss", [(0.02, -0.16), (0.26, -0.1), (0.3, 0), (0.26, 0.1), (0.02, 0.16)], brass, steps=20), (0, 0, -6.75), (math.pi / 2, 0, 0)))
+    blade = forge.pendulum(dark_iron, old_brass, forge.scythe(), forge.load("arenas/skull.glb", 4000, 1024, (0.85, 0.62, 0.3), 0.7, height=0.44))
     whole = join(blade, "swing_kill_blade")
     whole.matrix_world = Matrix.Translation((0, 9.6, 11.0))
     first = prop("ossuary", 5.2, (0, 0, 0))

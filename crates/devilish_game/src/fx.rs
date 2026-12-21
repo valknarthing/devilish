@@ -761,6 +761,7 @@ fn spawn(
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut vapours: ResMut<Assets<Vapour>>,
+    server: Res<AssetServer>,
 ) {
     // All shapes side by side: opacity, and brightness for shapes with their own shading.
     const SIDE: u32 = 256;
@@ -810,16 +811,7 @@ fn spawn(
             })));
         }
     }
-    commands.insert_resource(Rubies(
-        meshes.add(ruby()),
-        materials.add(StandardMaterial {
-            base_color: Color::srgb(0.3, 0.005, 0.02),
-            perceptual_roughness: 0.12,
-            reflectance: 0.9,
-            emissive: LinearRgba::rgb(0.09, 0.0, 0.006),
-            ..default()
-        }),
-    ));
+    commands.insert_resource(Pieces::load(&server));
     commands.insert_resource(Bones(
         meshes.add(bony_arm()),
         materials.add(StandardMaterial {
@@ -1049,9 +1041,51 @@ const GRASP: f32 = 0.75;
 #[derive(Resource)]
 pub struct Bones(pub Handle<Mesh>, pub Handle<StandardMaterial>);
 
-/// Mesh and material of a ruby.
+/// What a piece in [`Pieces`] is made of. The numbers are those in `tools/blender/pieces.py`.
+#[derive(Clone, Copy)]
+pub enum Piece {
+    /// A crystal, one metre long. Its foot is at the origin.
+    Ruby,
+    /// A stone, about one metre wide.
+    Stone,
+    /// Something worse, about one metre wide.
+    Flesh,
+    /// Shaped like a ruby.
+    Ice,
+}
+
+/// Meshes and materials of what flies around or grows, three shapes of each.
 #[derive(Resource)]
-pub struct Rubies(pub Handle<Mesh>, pub Handle<StandardMaterial>);
+pub struct Pieces {
+    meshes: Vec<Handle<Mesh>>,
+    materials: Vec<Handle<StandardMaterial>>,
+}
+
+impl Pieces {
+    fn load(server: &AssetServer) -> Self {
+        const FILE: &str = "models/pieces.glb";
+        Self {
+            meshes: (0..12)
+                .map(|mesh| {
+                    let label = GltfAssetLabel::Primitive { mesh, primitive: 0 };
+                    server.load(label.from_asset(FILE))
+                })
+                .collect(),
+            materials: (0..4)
+                .map(|index| server.load(format!("{FILE}#Material{index}/std")))
+                .collect(),
+        }
+    }
+
+    /// One of the shapes. Every `variant` is valid.
+    pub fn mesh(&self, piece: Piece, variant: usize) -> &Handle<Mesh> {
+        &self.meshes[piece as usize * 3 + variant % 3]
+    }
+
+    pub fn material(&self, piece: Piece) -> &Handle<StandardMaterial> {
+        &self.materials[piece as usize]
+    }
+}
 
 /// Forearm, palm and five clawed fingers. The elbow is at the origin.
 fn bony_arm() -> Mesh {
@@ -1101,39 +1135,13 @@ fn bony_arm() -> Mesh {
     whole
 }
 
-/// A six-sided ruby, pointed at the top, one metre long. Its foot is at the origin.
-fn ruby() -> Mesh {
-    let ring = |height: f32, radius: f32| {
-        (0..6).map(move |i| {
-            let angle = i as f32 * std::f32::consts::FRAC_PI_3;
-            Vec3::new(angle.cos() * radius, height, angle.sin() * radius)
-        })
-    };
-    let (low, high) = (
-        ring(0.0, 0.035).collect::<Vec<_>>(),
-        ring(0.58, 0.062).collect::<Vec<_>>(),
-    );
-    let mut corners = Vec::new();
-    for i in 0..6 {
-        let j = (i + 1) % 6;
-        corners.extend([low[i], high[i], high[j], low[i], high[j], low[j]]);
-        corners.extend([high[i], Vec3::Y, high[j]]);
-    }
-    Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::RENDER_WORLD,
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
-    .with_computed_flat_normals()
-}
-
 /// Rubies grow along the path of a crystal spell and around whoever it hits.
 fn grow_rubies(
     mut commands: Commands,
     mut events: MessageReader<FightEvent>,
     fight: Res<Match>,
     looks: Res<Looks>,
-    rubies: Res<Rubies>,
+    pieces: Res<Pieces>,
     mut particles: ResMut<Particles>,
     mut last: Local<[f32; 2]>,
 ) {
@@ -1174,7 +1182,7 @@ fn grow_rubies(
         }
     }
     for (centre, count, spread, size) in spots {
-        for _ in 0..count {
+        for i in 0..count {
             let off = particles.flat(spread);
             let place = centre + off;
             let lean = Vec3::new(off.x * 1.1, 1.0, off.z * 1.1).normalize();
@@ -1190,8 +1198,8 @@ fn grow_rubies(
                     place,
                     lean,
                 },
-                Mesh3d(rubies.0.clone()),
-                MeshMaterial3d(rubies.1.clone()),
+                Mesh3d(pieces.mesh(Piece::Ruby, i).clone()),
+                MeshMaterial3d(pieces.material(Piece::Ruby).clone()),
                 Transform::from_translation(place - Vec3::Y * 2.0),
             ));
         }
@@ -1375,7 +1383,7 @@ fn projectiles(
     fight: Res<Match>,
     looks: Res<Looks>,
     old: Query<Entity, With<ProjectileLight>>,
-    rubies: Res<Rubies>,
+    pieces: Res<Pieces>,
     mut particles: ResMut<Particles>,
 ) {
     for entity in &old {
@@ -1450,8 +1458,8 @@ fn projectiles(
                 commands.spawn((
                     Fleeting,
                     ProjectileLight,
-                    Mesh3d(rubies.0.clone()),
-                    MeshMaterial3d(rubies.1.clone()),
+                    Mesh3d(pieces.mesh(Piece::Ruby, i).clone()),
+                    MeshMaterial3d(pieces.material(Piece::Ruby).clone()),
                     Transform::from_translation(place)
                         .with_rotation(Quat::from_rotation_arc(Vec3::Y, along))
                         .with_scale(Vec3::new(0.8, long, 0.8)),

@@ -9,6 +9,8 @@ import random
 
 from mathutils import Matrix, Vector
 
+import forge
+from forge import jewel, load, worn
 from kit import boulder, build, join, lathe, place, plain, prism, textured
 
 TAU = 2 * math.pi
@@ -50,46 +52,89 @@ def rubble(static, mat, count, low, high, size=(0.05, 0.4), y0=1.6):
         static.append(place(stone, (x, y, s * 0.2), (0, 0, dice.random() * 6)))
 
 
-def sword(steel, grip, length=1.15, broken=False):
-    """Stands on its point, 20 centimetres deep."""
-    w = 0.04 * length
-    top = length
-    low = [(-w, 0), (0, -0.012), (w, 0), (0, 0.012)]
-    parts = [prism("blade", low, 0.0, top, steel)]
-    if broken:
-        return place(parts[0], (0, 0, -0.15))
-    parts += [block("guard", (0.3 * length, 0.045, 0.045), grip, (0, 0, top)),
-              lathe("grip", [(0.018, top), (0.022, top + 0.1), (0.016, top + 0.2)], grip, steps=8),
-              lathe("pommel", [(0.005, top + 0.19), (0.036, top + 0.22), (0.005, top + 0.26)], grip, steps=10)]
-    return place(join(parts, "sword"), (0, 0, -0.2))
+def armoury(kind):
+    """The weapons that lie about in an arena, as functions that make one."""
+    pick, chance = dice.choice, dice.random
+    red = {"rough": 0.9}
+
+    def found(path, height, faces, tint=(1, 1, 1), rough=1.0, down=True, **extra):
+        """A weapon from a file, stuck in the ground with its head or its point."""
+        make = load(f"props/{path}/{path}.gltf", faces, 512, tint, rough, height=height, **extra)
+
+        def one():
+            thing = make()
+            return place(thing, (0, 0, height - 0.12), (math.pi, 0, 0)) if down else thing
+        return one
+
+    if kind == "firmament":
+        steel, gold = worn("AngelSteel", (0.74, 0.72, 0.68), (0.26, 0.17, 0.1), 0.3, 0.26, 61), worn("AngelGold", (0.86, 0.62, 0.28), (0.25, 0.13, 0.05), 0.4, 0.3, 64)
+        style = dict(steel=steel, fit=gold, guard="wing", pommel="disc", grip=plain("PaleLeather", (0.2, 0.13, 0.09), 0, 0.6), wood=plain("Ash", (0.12, 0.07, 0.04), 0, 0.6),
+                     light=plain("HolyLight", (0, 0, 0), 0, 1, (1.0, 0.62, 0.25), 4))
+        long = [lambda: forge.sword(style, dice.uniform(1.0, 1.35), 0.06, chance() < 0.2)] * 5 + [lambda: forge.spear(style, dice.uniform(1.9, 2.5))] * 3
+        flat = [found("kite_shield", 1.15, 1100, (0.9, 0.8, 0.68), down=False)]
+    elif kind == "helheim":
+        steel, iron = worn("NorthSteel", (0.5, 0.55, 0.6), (0.2, 0.23, 0.27), 0.45, 0.32, 71), worn("NorthIron", (0.3, 0.33, 0.37), (0.13, 0.12, 0.13), 0.5, 0.45, 74)
+        style = dict(steel=steel, fit=iron, guard="north", pommel="lobes", grip=plain("DarkLeather", (0.05, 0.035, 0.03), 0, 0.7), wood=plain("Fir", (0.075, 0.06, 0.055), 0, 0.7))
+        ice = plain("Rime", (0.5, 0.66, 0.78), 0.0, 0.16, (0.06, 0.2, 0.34), 0.25)
+
+        def frozen(make):
+            def one():
+                parts = [make()]
+                # Ice has crept up from the ground.
+                for _ in range(5):
+                    spike = forge.crystal("rime", dice.uniform(0.1, 0.32), dice.uniform(0.022, 0.05), ice, 6, 0)
+                    parts.append(place(spike, (dice.uniform(-0.09, 0.09), dice.uniform(-0.09, 0.09), -0.02), (dice.uniform(-0.45, 0.45), dice.uniform(-0.45, 0.45), 0)))
+                return join(parts, "frozen")
+            return one
+
+        long = [frozen(lambda: forge.sword(style, dice.uniform(0.85, 1.1), 0.075))] * 4 + [frozen(found("wooden_axe_03", 0.95, 1000, (0.6, 0.66, 0.74)))] * 3 + [frozen(lambda: forge.spear(style, dice.uniform(1.7, 2.3)))] * 2
+        flat = [found("kite_shield", 1.05, 1100, (0.42, 0.55, 0.72), down=False)]
+    elif kind == "throne":
+        steel, gold = worn("BlackSteel", (0.2, 0.17, 0.19), (0.17, 0.03, 0.035), 0.35, 0.2, 81), worn("BloodGold", (0.8, 0.52, 0.22), (0.2, 0.06, 0.03), 0.4, 0.28, 84)
+        ruby = forge.gemstone("SmallRuby", (0.4, 0.01, 0.03), (1.0, 0.03, 0.06), 1.6, 87)
+        style = dict(steel=steel, fit=gold, guard="thorn", pommel="gem", gem=ruby, grip=plain("RedLeather", (0.14, 0.012, 0.018), 0, 0.5), wood=plain("Ebony", (0.022, 0.014, 0.016), 0, 0.35), barbs=True)
+        long = [lambda: forge.sword(style, dice.uniform(1.05, 1.3), 0.042, chance() < 0.15)] * 4 + [lambda: forge.spear(style, dice.uniform(2.0, 2.6))] * 4 + [found("antique_estoc", 1.4, 1100, (0.62, 0.5, 0.52))]
+        flat = [found("kite_shield", 1.1, 1100, (0.5, 0.2, 0.2), down=False)]
+    elif kind == "aerie":
+        steel = worn("RustySteel", (0.42, 0.4, 0.38), (0.24, 0.11, 0.05), 0.75, 0.45, 91)
+        style = dict(steel=steel, fit=steel, guard="cross", pommel="disc", grip=plain("OldLeather", (0.08, 0.05, 0.035), 0, 0.8), wood=plain("GreyWood", (0.06, 0.05, 0.042), 0, 0.85), feathers=plain("Plume", (0.02, 0.2, 0.23), 0, 0.6))
+        dull = (0.62, 0.5, 0.42)
+        long = ([lambda: forge.sword(style, dice.uniform(0.85, 1.2), 0.06, chance() < 0.3)] * 3 + [lambda: forge.spear(style, dice.uniform(1.6, 2.4))] * 3
+                + [found("ornate_war_hammer", 0.95, 1000, dull, 1.4), found("ornate_medieval_mace", 0.8, 1300, dull, 1.4), found("wooden_axe_03", 0.9, 1000, dull, 1.2), found("antique_estoc", 1.3, 1100, dull, 1.4)])
+        flat = [found("kite_shield", 1.1, 1100, (0.6, 0.58, 0.55), down=False)]
+    else:
+        steel, iron = worn("BurntSteel", (0.32, 0.24, 0.21), (0.09, 0.05, 0.04), 0.6, 0.4, 95), worn("BlackIronFit", (0.16, 0.12, 0.11), (0.1, 0.04, 0.03), 0.5, 0.5, 98)
+        style = dict(steel=steel, fit=iron, guard="bar", pommel="disc", grip=plain("Char", (0.02, 0.016, 0.015), 0, 0.9), wood=plain("BurntWood", (0.03, 0.022, 0.02), 0, 0.85))
+        hot = plain("HotSteel", (0.05, 0.01, 0.0), 0.5, 0.6, (1.0, 0.2, 0.02), 5)
+
+        def heated(make):
+            def one():
+                thing = make()
+                if chance() < 0.4:
+                    # The ground still heats what sticks in it.
+                    ring = lathe("ember", [(0.0, 0.0), (0.06, 0.0), (0.045, 0.02), (0.0, 0.03)], hot, steps=9)
+                    thing = join([thing, ring], "heated")
+                return thing
+            return one
+
+        dark = (0.42, 0.33, 0.3)
+        long = [heated(lambda: forge.sword(style, dice.uniform(1.0, 1.35), 0.068, chance() < 0.25))] * 4 + [heated(found("ornate_war_hammer", 1.05, 1000, dark, 1.2)), heated(found("ornate_medieval_mace", 0.9, 1300, dark, 1.2)), heated(found("wooden_axe_03", 1.0, 1000, dark))] + [lambda: forge.spear(style, dice.uniform(1.8, 2.4))] * 2
+        flat = [found("kite_shield", 1.15, 1100, (0.42, 0.24, 0.2), down=False)]
+    return long, flat
 
 
-def spear(steel, wood, length=2.3):
-    parts = [pipe("shaft", [(0, 0, 0), (0, 0, length)], [0.02, 0.018], wood),
-             lathe("head", [(0.024, length - 0.06), (0.03, length), (0.045, length + 0.05), (0.0, length + 0.26)], steel, steps=4)]
-    return place(join(parts, "spear"), (0, 0, -0.15))
-
-
-def shield(wood, metal, radius=0.42):
-    parts = [lathe("board", [(0.0, 0.05), (radius * 0.6, 0.04), (radius, 0.0), (radius, -0.03), (0.0, 0.0)], wood, steps=20),
-             lathe("rim", [(radius - 0.02, -0.03), (radius + 0.02, -0.02), (radius + 0.01, 0.025), (radius - 0.03, 0.02)], metal, steps=20),
-             lathe("boss", [(0.13, 0.04), (0.1, 0.1), (0.0, 0.13)], metal, steps=12)]
-    return join(parts, "shield")
-
-
-def weapons(static, steel, grip, wood, count, low, high, y0=1.6):
+def weapons(static, kind, count, low, high, y0=1.6):
     """What is left of those who lost."""
+    long, flat = armoury(kind)
     for i in range(count):
         x, y = around(low, high, y0)
-        lean = (dice.uniform(-0.4, 0.4), dice.uniform(-0.4, 0.4), dice.random() * 6)
-        kind = i % 4
-        if kind == 3:
-            thing = place(shield(wood, steel, dice.uniform(0.34, 0.5)), (0, 0, 0.06), (dice.uniform(-0.15, 0.15), 0, 0))
-            lean = (dice.choice((0.0, 0.9)), 0, dice.random() * 6)
-        elif kind == 2:
-            thing = spear(steel, wood, dice.uniform(1.6, 2.6))
-        else:
-            thing = sword(steel, grip, dice.uniform(0.9, 1.35), broken=dice.random() < 0.25)
+        if i % 5 == 4:
+            # A shield lies on its back or leans on a stone.
+            thing = place(dice.choice(flat)(), (0, 0, 0), (-math.pi / 2 + dice.choice((0.03, 0.03, 0.75)), 0, 0))
+            static.append(place(thing, (x, y, 0.1), (0, 0, dice.random() * 6)))
+            continue
+        thing = dice.choice(long)()
+        lean = (dice.uniform(-0.38, 0.38), dice.uniform(-0.38, 0.38), dice.uniform(-0.9, 0.9))
         static.append(place(thing, (x, y, 0), lean))
 
 
@@ -115,13 +160,22 @@ def banner(static, cloth, metal, position, width=1.3, height=3.4, turn=0.0, stan
     static.append(place(join(parts, "banner"), (x0, y0, z0), (0, 0, turn)))
 
 
-def skull(bone, dark):
-    parts = [boulder("dome", (0.095, 0.115, 0.095), bone, detail=2, seed=0.3), block("face", (0.105, 0.07, 0.09), bone, (0, -0.075, -0.1)),
-             block("jaw", (0.085, 0.07, 0.03), bone, (0, -0.075, -0.145))]
-    for side in (-1, 1):
-        parts.append(place(lathe("eye", [(0.0, 0), (0.026, 0.004), (0.026, 0.03)], dark, steps=8), (side * 0.034, -0.118, -0.028), (math.pi / 2, 0, 0)))
-    parts.append(block("nose", (0.02, 0.01, 0.028), dark, (0, -0.112, -0.072)))
-    return place(join(parts, "skull"), (0, 0, 0.13))
+def skull(bone, dark=None, far=False):
+    """A skull in the colour of the material `bone`; `far` ones have fewer faces."""
+    colour = bone.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value
+    tint = tuple(round(min(1.0, c * 1.75), 2) for c in colour[:3])
+    if far:
+        make = load("arenas/skull.glb", 360, 512, tint, height=0.25)
+    elif dice.random() < 0.3:
+        # Some have lost their jaw.
+        make = load("arenas/skull.glb", 1200, 1024, tint, height=0.2, keep=jawless)
+    else:
+        make = load("arenas/skull.glb", 1500, 1024, tint, height=0.25)
+    return make()
+
+
+def jawless(height):
+    return height > 0.29
 
 
 def skulls(static, bone, dark, count, low, high, y0=1.6):
@@ -138,7 +192,7 @@ def skull_heap(static, bone, dark, position, radius, count):
         a, r = i * 2.4, radius * math.sqrt(1 - t) * dice.uniform(0.8, 1.05)
         x, y = position[0] + math.cos(a) * r, position[1] + math.sin(a) * r * 0.7
         turn = math.atan2(x - position[0], -(y - position[1])) * 0.6
-        static.append(place(skull(bone, dark), (x, y, position[2] + t * radius * 0.85), (dice.uniform(-0.3, 0.3), dice.uniform(-0.3, 0.3), turn + dice.uniform(-0.5, 0.5))))
+        static.append(place(skull(bone, dark, far=True), (x, y, position[2] + t * radius * 0.85), (dice.uniform(-0.3, 0.3), dice.uniform(-0.3, 0.3), turn + dice.uniform(-0.5, 0.5))))
 
 
 def coffin(static, wood, metal, position, turn, open_by=0.35, scale=1.0):
@@ -179,11 +233,17 @@ def books(static, leather, paper, spots):
 
 
 def bottle(glass):
-    return lathe("bottle", [(0.0, 0), (0.042, 0.004), (0.045, 0.03), (0.045, 0.17), (0.016, 0.23), (0.015, 0.3), (0.019, 0.305), (0.0, 0.31)], glass, steps=12)
+    """Blown by hand, with a deep foot. Some have lost their neck."""
+    whole = [(0.0, 0.02), (0.03, 0.004), (0.043, 0.0), (0.048, 0.012), (0.049, 0.09), (0.046, 0.15), (0.034, 0.185), (0.018, 0.21), (0.0145, 0.24), (0.0145, 0.29), (0.02, 0.293), (0.02, 0.303), (0.0145, 0.306), (0.0, 0.3)]
+    if dice.random() < 0.3:
+        return lathe("bottle", [*whole[:7], (0.026, 0.196), (0.02, 0.18), (0.0, 0.03)], glass, steps=18, top=0.19)
+    return lathe("bottle", whole, glass, steps=18)
 
 
-def goblet(metal):
-    return lathe("goblet", [(0.045, 0), (0.04, 0.012), (0.01, 0.03), (0.01, 0.09), (0.035, 0.11), (0.05, 0.15), (0.046, 0.2), (0.04, 0.198), (0.02, 0.13)], metal, steps=12)
+def goblet(metal=None):
+    """One of three old cups."""
+    kind = dice.choice(("brass_goblet_01", "brass_goblet_02", "brass_goblet_03"))
+    return load("props/brass_goblets/brass_goblets.gltf", 900, 512, (0.95, 0.78, 0.58), only=kind, height=0.2)()
 
 
 def mask(colour, trim):
@@ -299,7 +359,7 @@ def firmament(static):
     cloth = plain("Cloth", (0.2, 0.018, 0.012), 0, 0.85)
     rubble(static, marble, 130, 5.4, 10.2, (0.04, 0.34))
     # The swords of an army of angels.
-    weapons(static, steel, gold, wood, 26, 5.6, 9.2)
+    weapons(static, "firmament", 26, 5.6, 9.2)
     for x, y, turn in ((-7.9, 5.6, 0.35), (8.0, 5.9, -0.35), (-10.6, 8.4, 0.3), (10.9, 8.0, -0.3)):
         banner(static, cloth, gold, (x, y, dice.uniform(3.2, 4.2)), 1.2, dice.uniform(2.0, 2.8), turn, stand=True)
 
@@ -337,11 +397,11 @@ def helheim(static):
         # The wind has filled them with snow.
         static.append(place(boulder("drift", (length * 0.4, 0.95, 0.5), snow, detail=3, seed=x0), (x0, y0, 0.1), (0, 0, turn)))
         banner(static, cloth, wood, (x0 + 0.3, y0 - 0.1, 3.4), 1.7, 2.0, turn * 0.4)
-    weapons(static, steel, steel, wood, 22, 6.2, 9.4)
+    weapons(static, "helheim", 22, 6.2, 9.4)
     skulls(static, bone, dark, 14, 6.0, 9.0)
     rubble(static, stone, 60, 5.9, 9.5, (0.05, 0.3))
     # Frozen waterfalls, with the light of the dead behind the ice.
-    ice = plain("OldIce", (0.2, 0.42, 0.55), 0.0, 0.12, (0.05, 0.25, 0.5), 0.5)
+    ice = forge.gemstone("OldIce", (0.28, 0.45, 0.56), (0.05, 0.2, 0.34), 0.4, 17)
     starts = [(side * (6.4 + 0.55 * k + dice.uniform(-0.2, 0.2)), dice.uniform(3.5, 9.5), dice.uniform(0.1, 0.34)) for side in (-1, 1) for k in range(12)]
     streams(static, ice, ("cliff",), starts, 0.0, 0.0, sides=6)
     for x, y, h, w in ((-17, 46, 19, 2.4), (-13, 50, 27, 3.0), (18, 44, 22, 2.6), (23, 50, 15, 2.2)):
@@ -376,12 +436,12 @@ def throne(static):
     gold = plain("OldGold", (0.45, 0.28, 0.1), 1.0, 0.4)
     iron = plain("BlackIron", (0.03, 0.026, 0.03), 0.9, 0.45)
     steel = plain("RedSteel", (0.3, 0.2, 0.21), 1.0, 0.36)
-    ruby = plain("LooseRuby", (0.32, 0.006, 0.02), 0.1, 0.07, (0.9, 0.01, 0.04), 0.7)
+    ruby = forge.gemstone("LooseRuby", (0.42, 0.01, 0.03), (1.0, 0.02, 0.05), 1.2, 6)
     bone = plain("PaleBone", (0.46, 0.38, 0.34), 0, 0.55)
     dark = plain("Dark", (0.01, 0.008, 0.01), 0, 0.9)
     flame = plain("LampFlame", (0, 0, 0), 0, 1, (1.0, 0.12, 0.1), 12)
     # Those who asked for mercy left their weapons and their heads.
-    weapons(static, steel, gold, iron, 24, 5.4, 8.6)
+    weapons(static, "throne", 24, 5.4, 8.6)
     skulls(static, bone, dark, 18, 5.4, 8.4)
     for x, y in ((-3.0, 8.0), (3.1, 7.9), (-5.6, 6.7), (5.7, 6.8)):
         skull_heap(static, bone, dark, (x, y, 0), 0.55, 24)
@@ -389,7 +449,7 @@ def throne(static):
     for i in range(60):
         x, y = around(5.0, 9.0)
         s = dice.uniform(0.03, 0.12)
-        static.append(place(lathe("gem", [(0.0, 0), (s, s * 0.7), (s * 0.7, s * 1.1), (0.0, s * 1.15)], ruby, steps=6), (x, y, 0), (dice.uniform(-0.6, 0.6), 0, dice.random() * 6)))
+        static.append(place(jewel(s, ruby), (x, y, 0.4 * s), (dice.uniform(0.5, 1.3), 0, dice.random() * 6)))
     for side in (-1, 1):
         for x, y, z in ((5.4, 6.9, 4.4), (4.9, 10.2, 5.2)):
             hanging(static, lantern(iron, flame), iron, (side * x, y, z), 12)
@@ -428,6 +488,11 @@ def masquerade(static):
         x, y = around(5.0, 8.6, 1.5)
         thing = bottle(glass) if i % 2 else goblet(gold)
         static.append(place(thing, (x, y, 0.045), (math.pi / 2, 0, dice.random() * 6)))
+    # Glass from the broken mirrors.
+    shards = plain("Splinter", (0.5, 0.5, 0.6), 1.0, 0.05)
+    for _ in range(110):
+        x, y = around(4.9, 9.4, 1.5)
+        static.append(place(forge.splinter(dice.uniform(0.02, 0.11), shards), (x, y, 0.004), (dice.uniform(-0.14, 0.14), dice.uniform(-0.14, 0.14), dice.random() * 6)))
     # Garlands sag from wall to wall.
     for y, z, sag in ((12.6, 7.4, 1.0), (10.4, 7.9, 1.3)):
         for span in range(3):
@@ -454,12 +519,15 @@ def aerie(static):
     skulls(static, bone, dark, 26, 4.9, 8.6, 1.8)
     skull_heap(static, bone, dark, (-4.4, 6.6, 0), 0.6, 26)
     skull_heap(static, bone, dark, (4.6, 7.0, 0), 0.7, 32)
-    weapons(static, steel, steel, wood, 26, 4.9, 8.4, 1.8)
+    weapons(static, "aerie", 26, 4.9, 8.4, 1.8)
     for _ in range(60):
         x, y = around(4.8, 8.8, 1.8)
         s = dice.uniform(0.14, 0.34)
         shape = [(0, 0, 0), (s * 0.16, s * 0.35, 0.02), (0, s, 0.05), (-s * 0.16, s * 0.35, 0.02)]
         static.append(place(build("quill", shape, [(0, 1, 2, 3)], quill), (x, y, 0.02), (0, 0, dice.random() * 6)))
+    for _ in range(34):
+        x, y = around(4.9, 8.8, 1.8)
+        static.append(place(forge.stick(dice.uniform(0.4, 1.5), 700), (x, y, 0.03)))
     for x, y, turn in ((-7.4, 5.4, 0.35), (7.6, 5.6, -0.3), (3.2, 8.6, 0.1)):
         banner(static, cloth, wood, (x, y, dice.uniform(2.4, 3.4)), 0.9, dice.uniform(1.4, 2.0), turn, stand=True)
     for x, y, z, h, w in ((-21, 56, -6, 24, 2.4), (-26, 62, -6, 18, 2.0), (15, 60, -6, 27, 2.5), (19, 66, -6, 20, 2.0), (17, 26, 12, 9, 1.5)):
@@ -502,7 +570,7 @@ def ninth(static):
     for x, y, z in ((-7.0, 7.4, 2.6), (7.2, 7.0, 3.0), (-4.7, 10.6, 3.7), (4.9, 11.0, 3.2), (-10.4, 9.6, 4.2), (10.6, 9.0, 3.8)):
         static.append(place(cage(iron, bone, dark), (x, y, z), (0, 0, dice.random())))
         static.append(pipe("line", [(x, y, z + 1.68), (x, y, 13)], [0.022, 0.022], iron, sides=5))
-    weapons(static, steel, iron, iron, 24, 5.4, 7.8)
+    weapons(static, "ninth", 24, 5.4, 7.8)
     skulls(static, bone, dark, 26, 5.4, 7.9)
     for x, y in ((-3.4, 7.9), (3.4, 7.9), (-6.2, 5.6), (6.2, 5.6)):
         skull_heap(static, bone, dark, (x, y, 0), 0.6, 26)

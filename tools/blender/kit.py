@@ -244,6 +244,6 @@ def export(out):
                 obj.data.name = obj.name
             obj.modifiers.new("triangles", "TRIANGULATE")
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_yup=True, export_apply=True, export_tangents=True,
-                              export_image_format="JPEG", export_image_quality=88, export_lights=False, export_cameras=False)
+                              export_image_format="JPEG", export_image_quality=82, export_lights=False, export_cameras=False)
     faces = sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
     print(f"{out}: {len(bpy.data.objects)} objects, about {faces} faces")

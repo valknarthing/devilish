@@ -350,10 +350,12 @@ fn build(
 }
 
 /// Finds the parts of the scenery that move or burn, once it has loaded.
+///
+/// The surfaces of a part are its children and carry its name too. They follow it by themselves.
 fn discover(
     mut commands: Commands,
     venue: Option<Res<Venue>>,
-    parts: Query<(Entity, &Name, &Transform), (Added<Name>, Without<Drift>)>,
+    parts: Query<(Entity, &Name, &Transform), (Added<Name>, Without<Drift>, Without<Mesh3d>)>,
 ) {
     let Some(venue) = venue else { return };
     for (entity, name, transform) in &parts {

@@ -27,6 +27,12 @@
   (High and Ultra). In the Aerie rain falls into the puddles
 - Fuller arenas: fallen weapons, skulls, rubble, banners, books, tombs, coffins, laid tables, masks,
   lanterns and cages; behind them stranded longships, frozen waterfalls, lava falls and far towers
+- Objects that hold up from close: forged swords, spears, axes and hammers with a look of their own in
+  every arena, real skulls, a rose window of leaded glass, a new throne between cloudy rubies, a
+  chandelier with curved arms and glass drops, an old tree with bark, and an engraved clock whose
+  pendulum is a ground blade. Damnations throw stone, ice and flesh with real surfaces
+- Flames and drops of the chandelier, and hands and gears of the clock, no longer move away from
+  the parts they belong to
 - Quitting no longer crashes the graphics driver when new shaders are requested at the last moment
 - Tools for generated music (MusicGen) and sound effects (Stable Audio Open) in `tools/audio/`
 - New sound effects for hits, swings, blocks, throws, falls, every magic and the Damnations,

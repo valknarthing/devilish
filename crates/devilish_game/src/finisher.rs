@@ -7,7 +7,7 @@ use devilish_sim::Phase;
 
 use crate::bridge::{Fleeting, Match};
 use crate::cli::{Gore, Options};
-use crate::fx::{Bones, Layer, Particle, Particles, Rubies, grave_hand, whirl};
+use crate::fx::{Bones, Layer, Particle, Particles, Piece, Pieces, grave_hand, whirl};
 use crate::model::{Act, Animator, Body, Looks, Magic, Part, PartKind, Scene, current_scene};
 
 /// Everything that a scene leaves behind. Removed before the next match.
@@ -47,12 +47,8 @@ struct Hole(u16, u16);
 /// Meshes and materials of everything that flies around.
 #[derive(Resource)]
 struct Stock {
-    lump: Handle<Mesh>,
     bat: Handle<Mesh>,
     hole: Handle<Mesh>,
-    flesh: Handle<StandardMaterial>,
-    ice: Handle<StandardMaterial>,
-    stone: Handle<StandardMaterial>,
     night: Handle<StandardMaterial>,
     lava: Handle<StandardMaterial>,
 }
@@ -81,29 +77,6 @@ fn surface(points: Vec<Vec3>, colors: Option<Vec<[f32; 4]>>) -> Mesh {
     }
     mesh.insert_indices(Indices::U32((0..count).collect()));
     mesh
-}
-
-/// A jagged stone or a piece of something worse, about one metre across.
-fn lump() -> Mesh {
-    let corner = |i: usize, j: usize| {
-        let (around, up) = (i as f32 / 7.0 * std::f32::consts::TAU, j as f32 / 4.0 - 0.5);
-        let wide = (0.25 - up * up).max(0.0).sqrt();
-        let rough = 1.0 + 0.38 * ((i % 7) as f32 * 2.4 + j as f32 * 1.7).sin();
-        Vec3::new(around.cos() * wide * rough, up, around.sin() * wide * rough)
-    };
-    let mut points = Vec::new();
-    for i in 0..7 {
-        for j in 0..4 {
-            let [a, b, c, d] = [
-                corner(i, j),
-                corner(i, j + 1),
-                corner(i + 1, j + 1),
-                corner(i + 1, j),
-            ];
-            points.extend([a, b, c, a, c, d]);
-        }
-    }
-    surface(points, None)
 }
 
 /// Both wings of a bat, spread, 40 cm wide.
@@ -162,17 +135,8 @@ fn stock(
     };
     let none = LinearRgba::BLACK;
     commands.insert_resource(Stock {
-        flesh: paint(Color::srgb(0.30, 0.02, 0.025), 0.25, none, false),
-        ice: paint(
-            Color::srgb(0.55, 0.78, 0.95),
-            0.1,
-            LinearRgba::rgb(0.03, 0.09, 0.17),
-            false,
-        ),
-        stone: paint(Color::srgb(0.17, 0.15, 0.15), 0.9, none, false),
         night: paint(Color::srgb(0.02, 0.012, 0.018), 0.8, none, false),
         lava: paint(Color::WHITE, 1.0, none, true),
-        lump: meshes.add(lump()),
         bat: meshes.add(bat()),
         hole: meshes.add(hole()),
     });
@@ -207,13 +171,13 @@ fn perform(
     bodies: Query<(&Body, &Transform, &GlobalTransform, &Animator)>,
     places: Query<&GlobalTransform>,
     children: Query<&Children>,
-    pieces: Query<(&Mesh3d, &MeshMaterial3d<crate::model::Surface>)>,
+    skins: Query<(&Mesh3d, &MeshMaterial3d<crate::model::Surface>)>,
     old: Query<Entity, With<Debris>>,
-    stores: (Res<Stock>, Res<Bones>, Res<Rubies>),
+    stores: (Res<Stock>, Res<Bones>, Res<Pieces>),
     mut particles: ResMut<Particles>,
     mut before: Local<u16>,
 ) {
-    let (stock, bones, rubies) = stores;
+    let (stock, bones, pieces) = stores;
     let Some((winner, scene, frame)) = current_scene(&fight.sim, &looks) else {
         if *before > 0 {
             for entity in &old {
@@ -340,7 +304,7 @@ fn perform(
                     let (mesh, material) = if bone {
                         (&bones.0, &bones.1)
                     } else {
-                        (&stock.lump, &stock.flesh)
+                        (pieces.mesh(Piece::Flesh, i), pieces.material(Piece::Flesh))
                     };
                     let flying = Flying {
                         velocity,
@@ -363,7 +327,7 @@ fn perform(
                     let size = particles.range(0.05, 0.2);
                     let shard = i % 3 == 0;
                     let scale = if shard {
-                        Vec3::new(size * 9.0, size * 2.4, size * 9.0)
+                        Vec3::new(size * 6.0, size * 2.6, size * 6.0)
                     } else {
                         Vec3::new(size * 1.1, size * 0.8, size)
                     };
@@ -378,8 +342,9 @@ fn perform(
                         radius: 0.05,
                         bloody: false,
                     };
-                    let mesh = if shard { &rubies.0 } else { &stock.lump };
-                    throw(mesh, &stock.ice, place, flying);
+                    let shape = if shard { Piece::Ice } else { Piece::Stone };
+                    let mesh = pieces.mesh(shape, i / 3 + i);
+                    throw(mesh, pieces.material(Piece::Ice), place, flying);
                 }
             }
             Act::Dissolve if runs && gore != Gore::Off => {
@@ -420,7 +385,7 @@ fn perform(
                     particles.glare = Some((at + Vec3::Y * 0.4, 2.0));
                     scorch(&mut particles, at);
                 }
-                for _ in 0..22 {
+                for i in 0..22 {
                     let out = particles.any();
                     let size = particles.range(0.06, 0.2);
                     let place = Transform::from_translation(at + out * 0.3 + Vec3::Y * 0.2)
@@ -432,7 +397,8 @@ fn perform(
                         radius: size * 0.4,
                         bloody: false,
                     };
-                    throw(&stock.lump, &stock.stone, place, flying);
+                    let mesh = pieces.mesh(Piece::Stone, i);
+                    throw(mesh, pieces.material(Piece::Stone), place, flying);
                 }
             }
             Act::Splash if fresh => {
@@ -644,7 +610,7 @@ fn perform(
     if gore == Gore::Off {
         burn_away(&mut particles, scene, frame, cast.hips, delta);
     }
-    for (foot, lean, size, thick) in crystals {
+    for (i, (foot, lean, size, thick)) in crystals.into_iter().enumerate() {
         let due = particles.range(0.0, 0.05);
         let lean = Quat::from_rotation_z(lean) * Quat::from_rotation_y(foot.x * 7.0);
         commands.spawn((
@@ -654,8 +620,8 @@ fn perform(
                 due: -due,
                 scale: Vec3::new(thick, size, thick),
             },
-            Mesh3d(rubies.0.clone()),
-            MeshMaterial3d(rubies.1.clone()),
+            Mesh3d(pieces.mesh(Piece::Ruby, i).clone()),
+            MeshMaterial3d(pieces.material(Piece::Ruby).clone()),
             Transform::from_translation(foot)
                 .with_rotation(lean)
                 .with_scale(Vec3::splat(0.001)),
@@ -709,7 +675,7 @@ fn perform(
             ))
             .with_children(|head| {
                 for piece in children.iter_descendants(entity).chain([entity]) {
-                    if let Ok((mesh, material)) = pieces.get(piece) {
+                    if let Ok((mesh, material)) = skins.get(piece) {
                         head.spawn((mesh.clone(), material.clone()));
                     }
                 }
