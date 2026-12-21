@@ -26,10 +26,9 @@ music:
       prompt: "cold black metal, tremolo picked guitars, blast beats, icy atmospheric synth pads, 170 bpm, E minor"
       seconds: 120
       loop: true
-      # Take 3 of the audition (large, seed 11), chosen by ear: a short one, 34 s. The settings
-      # here make its long version, music_helheim-460a5375fb.wav.
+      # The long version of take 3 of the first audition, chosen by ear.
       seed: 11
-      pick: music_helheim-3b6c0beb87.wav
+      pick: music_helheim-460a5375fb.wav
     music_cathedral:
       prompt: "gothic metal, thundering pipe organ, blast beats, vampire cathedral, dramatic, 160 bpm, A minor"
       seconds: 120
