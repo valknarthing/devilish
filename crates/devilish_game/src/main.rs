@@ -12,6 +12,7 @@ mod arena;
 mod audio;
 mod bridge;
 mod cli;
+mod cloth;
 mod controls;
 mod debug;
 mod finisher;
@@ -130,6 +131,7 @@ fn main() -> AppExit {
             stage::plugin,
             arena::plugin,
             model::plugin,
+            cloth::plugin,
             finisher::plugin,
             fx::plugin,
             (

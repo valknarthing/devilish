@@ -49,6 +49,7 @@ computer, dummy, random inputs, replay ─┤
 | `hud` | Bars, clock, seals, announcements |
 | `logo` | The logo of the menus: entrance, then movement to the beat of the title theme |
 | `optics` | Reflections, contact shadows, shafts of light and depth blur, for arenas with `optics` in their file and as the quality allows. Replaces the engine's depth blur shader with `lens.wesl`; compare the two when Bevy is updated |
+| `cloth` | Loose cloth and hair: strands of three bones with weight, air drag and a pull to their shape at rest. Legs push them aside, the floor holds them. Runs after the poses, only for the picture, with steps of at most 1/120 s |
 | `mirror` | The mirror image in the floor, for High and Ultra: a second camera below the floor draws a small picture without shadows, and the floor's material (`floor.wesl`) shows it, sharp in puddles and blurred on rough stone. `water` in the arena's `optics` is the share under water. Costs about 1 ms, mostly for the second view and hardly for its size |
 | `audio` | The announcer (`say_*`), sounds from events and from the frames of a move, a theme per arena and for the menus, music by phase of the match and for the endings |
 

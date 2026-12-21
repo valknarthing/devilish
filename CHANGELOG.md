@@ -31,6 +31,10 @@
 - Finer scenery: wrought fire bowls with real coals and an own crown in each arena, tongues of flame
   instead of soft dots, hewn steps before the throne, an engraved halo, lava with a crust, frozen
   waterfalls that cling to the rock, finer rubble, and open lamps in the cathedral
+- Cloth that moves: skirts, coats and loincloths of all fighters and the Queen's ponytail swing behind
+  the body, fall over raised legs, hang from lifted victims and spread out on the floor
+- Fixed: three of the seven splinters of the Queen's ruby shot were missing, and development builds
+  stopped with an error when she cast it
 - "Cast Out" leaves the tail of a comet instead of a column of dots
 - Objects that hold up from close: forged swords, spears, axes and hammers with a look of their own in
   every arena, real skulls, a rose window of leaded glass, a new throne between cloudy rubies, a

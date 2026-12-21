@@ -1506,7 +1506,7 @@ fn projectiles(
                 let angle = (i as f32 - 3.0) * 0.17 + 0.25;
                 let along = Vec3::new(angle.cos() * projectile.facing as f32, angle.sin(), 0.0);
                 let long = size * if i % 2 == 0 { 0.75 } else { 0.95 };
-                let place = at + along * size * 0.25 + Vec3::Z * (i % 3 - 1) as f32 * 0.08;
+                let place = at + along * size * 0.25 + Vec3::Z * ((i % 3) as f32 - 1.0) * 0.08;
                 commands.spawn((
                     Fleeting,
                     ProjectileLight,

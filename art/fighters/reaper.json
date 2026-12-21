@@ -5,6 +5,15 @@
     "Right": 1.6
   },
   "clips": "clips.json",
+  "cloth": {
+    "top": 1.04,
+    "strands": [
+      0,
+      75,
+      -75,
+      180
+    ]
+  },
   "attachments": [
     {
       "file": "reaper/scythe.glb",

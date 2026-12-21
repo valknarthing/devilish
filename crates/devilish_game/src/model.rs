@@ -1280,29 +1280,13 @@ fn show_parts(
 
 /// Bends a limb so that its end comes closer to `target`. `weight` goes from 0 to 1.
 fn bend(
-    bones: &mut Query<(&mut Transform, Option<&ChildOf>), Without<Body>>,
+    bones: &mut Bones,
     roots: &Query<&Transform, With<Body>>,
     joints: [Entity; 3],
     target: Vec3,
     weight: f32,
 ) {
-    let world = |bones: &Query<(&mut Transform, Option<&ChildOf>), Without<Body>>, bone| {
-        let mut matrix = GlobalTransform::IDENTITY;
-        let mut next = Some(bone);
-        while let Some(entity) = next {
-            if let Ok((transform, parent)) = bones.get(entity) {
-                matrix = *transform * matrix;
-                next = parent.map(ChildOf::parent);
-            } else {
-                if let Ok(transform) = roots.get(entity) {
-                    matrix = *transform * matrix;
-                }
-                next = None;
-            }
-        }
-        matrix
-    };
-    let places = joints.map(|joint| world(&*bones, joint));
+    let places = joints.map(|joint| world(bones, roots, joint));
     let [root, middle, end] = places.map(|place| place.translation());
     let (upper, lower) = (root.distance(middle), middle.distance(end));
     let aim = end.lerp(target, weight) - root;
@@ -1338,13 +1322,7 @@ fn bend(
 }
 
 /// Turns the hand of `weapon` so that the weapon points along `aim`.
-fn point(
-    bones: &mut Query<(&mut Transform, Option<&ChildOf>), Without<Body>>,
-    root: Quat,
-    weapon: Entity,
-    aim: Vec3,
-    weight: f32,
-) {
+fn point(bones: &mut Bones, root: Quat, weapon: Entity, aim: Vec3, weight: f32) {
     // Rotations from the hand up to the body.
     let Ok((own, Some(hand))) = bones.get(weapon) else {
         return;
@@ -1370,15 +1348,41 @@ fn point(
     }
 }
 
+/// All parts of the models below their roots.
+pub type Bones<'w, 's> =
+    Query<'w, 's, (&'static mut Transform, Option<&'static ChildOf>), Without<Body>>;
+
+/// Place of a bone in this picture, before Bevy has worked it out.
+pub fn world(
+    bones: &Bones,
+    roots: &Query<&Transform, With<Body>>,
+    bone: Entity,
+) -> GlobalTransform {
+    let mut matrix = GlobalTransform::IDENTITY;
+    let mut next = Some(bone);
+    while let Some(entity) = next {
+        if let Ok((transform, parent)) = bones.get(entity) {
+            matrix = *transform * matrix;
+            next = parent.map(ChildOf::parent);
+        } else {
+            if let Ok(transform) = roots.get(entity) {
+                matrix = *transform * matrix;
+            }
+            next = None;
+        }
+    }
+    matrix
+}
+
 /// Moves hands and feet from where the clip has them to where they have to be.
-fn place_limbs(
+pub fn place_limbs(
     fight: Res<Match>,
     looks: Res<Looks>,
     fixed: Res<Time<Fixed>>,
     bodies: Query<(Entity, &Body, &Animator)>,
     roots: Query<&Transform, With<Body>>,
     heads: Query<&GlobalTransform>,
-    mut bones: Query<(&mut Transform, Option<&ChildOf>), Without<Body>>,
+    mut bones: Bones,
 ) {
     let blend = fixed.overstep_fraction();
     for (entity, body, animator) in &bodies {

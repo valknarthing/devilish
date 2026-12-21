@@ -5,6 +5,17 @@
     "Right": 1.6
   },
   "clips": "clips.json",
+  "cloth": {
+    "top": 1.0,
+    "strands": [
+      0,
+      60,
+      -60,
+      115,
+      -115,
+      180
+    ]
+  },
   "attachments": [
     {
       "file": "lucifer/mace.glb",

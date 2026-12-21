@@ -18,7 +18,7 @@ Light, materials, floors and arenas: close to it in a still picture. Characters 
 | Faces and eyes, still | 3.5 | 4 | hair is a solid shape |
 | Faces, moving | 0 | 2.5 | no jaw, brow or eyelid bones, closed mouths |
 | Hands | 1.5 | 3 | no fingers, fists are baked |
-| Cloth and hair, moving | 0.5 | 3.5 | only wings and the Devil's tail move |
+| Cloth and hair, moving | 0.5 | 3.5 | only wings and the Devil's tail moved (cloth and the Queen's hair since then) |
 | Animation | 2.5 | 3.5 | generated clips, little weight and few transitions |
 | Menus | 3.5 | 4 | plain credits, no sign of gamepad type |
 
@@ -141,7 +141,7 @@ way for players to find each other (a room code over a small relay). Large.
 |---|---|---|---|
 | 1. Rules: findings 1 to 5 | fights feel fair and reliable | small to medium | 0 |
 | 2. Older scenery: fire bowls, steps, golden ring, lava, ice and flames are done; empty sky in "Carrion" and "Fallen Star" is open | even pictures | small | 0 |
-| 3. Swinging cloth, blinking eyes | largest step towards a current console | medium | 0 |
+| 3. Swinging cloth is done; blinking eyes are open | largest step towards a current console | small | 0 |
 | 4. Compressed textures | a third to a quarter of the memory, smaller cards | medium | 0 |
 | 5. Smoothing over time with sharpening | calm edges in motion | medium, risk of ghost images | 0 |
 | 6. Options and access | more players can play | small to medium | 0 |

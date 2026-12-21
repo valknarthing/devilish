@@ -5,6 +5,17 @@
     "Right": 1.6
   },
   "clips": "clips.json",
+  "cloth": {
+    "top": 0.98,
+    "strands": [
+      75,
+      -75,
+      120,
+      -120,
+      165,
+      -165
+    ]
+  },
   "attachments": [
     {
       "file": "marquis/rapier.glb",

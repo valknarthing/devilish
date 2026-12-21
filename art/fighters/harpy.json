@@ -1,6 +1,24 @@
 {
   "body": "harpy/rig/Character_output.glb",
   "clips": "clips.json",
+  "cloth": {
+    "top": 0.98,
+    "strands": [
+      0,
+      70,
+      -70
+    ],
+    "add": [
+      [
+        -0.085,
+        0.085,
+        0.5,
+        0.95,
+        0.04,
+        0.3
+      ]
+    ]
+  },
   "attachments": [
     {
       "file": "harpy/wing.glb",

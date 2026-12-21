@@ -5,6 +5,18 @@
     "Right": 1.6
   },
   "clips": "clips.json",
+  "cloth": {
+    "top": 1.0,
+    "strands": [
+      0,
+      55,
+      -55,
+      110,
+      -110,
+      160,
+      -160
+    ]
+  },
   "attachments": [
     {
       "file": "hel/sickle.glb",

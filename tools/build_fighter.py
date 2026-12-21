@@ -12,6 +12,7 @@ Needs numpy, scipy and Pillow. The recipe (JSON) names the rigged body, the clip
 - Attachments become children of bones. They can be mirrored. With `joints` they get a chain of
   bones of their own and can bend, like a tail.
 - Textures are painted, get relief and are stored as JPEG, see tools/paint.py.
+- Loose cloth and hair get strands of bones that the game swings (`cloth`), see tools/cloth.py.
 - Uneven eyes are replaced with round ones (`eyes`).
 """
 
@@ -22,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+import cloth
 from paint import ember, eye, paint
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -295,6 +297,7 @@ def cap(points, edges, outward):
 
 
 def add_mesh(out, source, material, points, normals, mirror=False, skin=None, indices=None):
+    """`skin` are the joints and weights of all vertices."""
     primitive = source.json["meshes"][0]["primitives"][0]
     if indices is None:
         indices = source.array(primitive["indices"])
@@ -307,8 +310,8 @@ def add_mesh(out, source, material, points, normals, mirror=False, skin=None, in
         "NORMAL": out.array(normals.astype("<f4")),
         "TEXCOORD_0": out.array(source.array(primitive["attributes"]["TEXCOORD_0"])),
     }
-    for name in ("JOINTS_0", "WEIGHTS_0") if skin else ():
-        attributes[name] = out.array(source.array(primitive["attributes"][name]))
+    if skin:
+        attributes["JOINTS_0"], attributes["WEIGHTS_0"] = map(out.array, skin)
     out.json["meshes"].append({"primitives": [
         {"attributes": attributes, "indices": out.array(indices), "material": material}]})
     return len(out.json["meshes"]) - 1
@@ -345,6 +348,29 @@ def add_chain(out, nodes, index_of, skeleton, armature, part, source, material, 
                               "inverseBindMatrices": out.array(binds.reshape(-1, 16).astype("<f4"))})
     nodes.append({"name": spot["name"], "mesh": mesh, "skin": len(out.json["skins"]) - 1})
     armature.setdefault("children", []).append(len(nodes) - 1)
+
+
+def add_cloth(out, body, nodes, index_of, skeleton, skin, points, triangles, joints, weights, recipe):
+    """Bones for loose cloth, see tools/cloth.py. Returns joints and weights with them."""
+    joints, weights, strands, _ = cloth.hang(
+        points / 100, triangles, joints, weights, recipe, len(skin["joints"]), skeleton.place["Hips"][0] / 100)
+    binds = body.array(body.json["skins"][0]["inverseBindMatrices"]).reshape(-1, 4, 4)
+    more = []
+    for number, (bone, line) in enumerate(strands):
+        parent, world = nodes[index_of[bone]], skeleton.world[bone][0]
+        bind = binds[skin["joints"].index(index_of[bone])]
+        # The last place has no bone, but the game wants to know where the hem is.
+        for step, place in enumerate(line * 100):
+            local = world.T @ (place - skeleton.place[bone][0])
+            nodes.append({"name": f"Cloth{number}_{step}", "translation": local.tolist()})
+            parent.setdefault("children", []).append(len(nodes) - 1)
+            if step < cloth.BONES:
+                skin["joints"].append(len(nodes) - 1)
+                away = np.eye(4)
+                away[3, :3] = -local  # glTF stores columns
+                more.append(bind @ away)
+    skin["inverseBindMatrices"] = out.array(np.vstack([binds, more]).reshape(-1, 16).astype("<f4"))
+    return joints, weights
 
 
 def painted(layers, source, points, weights, size):
@@ -439,7 +465,11 @@ def build(recipe_path, target):
     head_bones = [skin["joints"].index(index_of[b]) for b in ("Head", "head_end", "headfront")]
     on_head = (weights * np.isin(joints, head_bones)).sum(1) > 0.5
     inside = on_head[triangles].sum(1) >= 2
-    mesh_node["mesh"] = add_mesh(out, body, surface, points / unit, normals, skin=True,
+    follow = (joints, weights)
+    if "cloth" in recipe:
+        follow = add_cloth(out, body, nodes, index_of, skeleton, skin, points, triangles, joints, weights,
+                           recipe["cloth"])
+    mesh_node["mesh"] = add_mesh(out, body, surface, points / unit, normals, skin=follow,
                                  indices=triangles[~inside])
     armature = next(n for n in nodes if index_of["char1"] in n.get("children", []))
     out.json["materials"].append({"name": "Flesh", "doubleSided": True, "pbrMetallicRoughness": {
@@ -482,7 +512,7 @@ def build(recipe_path, target):
         parent.setdefault("children", []).append(len(nodes) - 1)
 
     # The head on the shoulders, the stump below it, and a loose head that is hidden at first.
-    face = add_mesh(out, body, surface, points / unit, normals, skin=True, indices=triangles[inside])
+    face = add_mesh(out, body, surface, points / unit, normals, skin=follow, indices=triangles[inside])
     if eyes:
         out.json["meshes"][face]["primitives"].append(add_eyes(np.zeros(3), unit, "Head"))
     add_node("Head_on", face, armature, skin=0)
