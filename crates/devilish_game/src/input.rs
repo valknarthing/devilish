@@ -27,7 +27,7 @@ pub struct Players {
     pub nav: [Nav; 2],
     /// Escape was pressed: back in menus, pause in a fight.
     pub escape: bool,
-    /// A gamepad in use was unplugged.
+    /// A gamepad in use was unplugged, or the window lost the focus.
     pub lost: bool,
     /// Key pressed in this frame, for the controls page.
     pub key: Option<KeyCode>,
@@ -35,6 +35,10 @@ pub struct Players {
     pub button: [Option<usize>; 2],
     /// Buttons that chose something in a menu and must be released before they count again.
     muted: [u16; 2],
+    /// Any key or button at all was pressed in this frame.
+    pub any: bool,
+    /// Directions do not move the cursor until all of them were released.
+    pub settle: bool,
     /// Held direction and the seconds until it repeats.
     repeat: [(u16, f32); 2],
 }
@@ -53,9 +57,11 @@ impl Players {
     }
 
     /// Ignores everything that is held right now until it is released.
+    /// Directions and the guard choose nothing and go on: nobody drops their guard by pausing.
     pub fn mute(&mut self) {
-        self.muted = self.held.map(|held| held.0);
-        self.held = [I::NONE; 2];
+        const KEPT: u16 = I::UP | I::DOWN | I::LEFT | I::RIGHT | I::BLOCK;
+        self.muted = self.held.map(|held| held.0 & !KEPT);
+        self.held = self.held.map(|held| I(held.0 & KEPT));
         self.pressed = [I::NONE; 2];
     }
 }
@@ -109,6 +115,13 @@ fn read(
     let controls = &save.settings.controls;
     players.key = keys.get_just_pressed().next().copied();
     players.escape = keys.just_pressed(KeyCode::Escape);
+    players.any = players.key.is_some_and(|key| key != KeyCode::F11)
+        || pads
+            .iter()
+            .any(|pad| pad.get_just_pressed().next().is_some());
+    // Bound to an action, the space bar does only that.
+    let taken = controls.keys.as_flattened().contains(&KeyCode::Space);
+    let mut directions = 0;
     for who in 0..2 {
         let (mut held, mut pressed) = (0, 0);
         for (key, (_, bits)) in controls.keys[who].into_iter().zip(ACTIONS) {
@@ -117,7 +130,8 @@ fn read(
         }
         // Enter and the lower buttons of a gamepad work in menus whatever is bound.
         let mut ok = pressed & I::LK != 0
-            || who == 0 && keys.any_just_pressed([KeyCode::Enter, KeyCode::Space]);
+            || who == 0 && keys.just_pressed(KeyCode::Enter)
+            || who == 0 && !taken && keys.just_pressed(KeyCode::Space);
         let mut back = pressed & I::HK != 0;
         let mut start = false;
         players.button[who] = None;
@@ -136,8 +150,12 @@ fn read(
                 .iter()
                 .position(|(button, _)| pad.just_pressed(*button));
         }
-        let (direction, step) = repeat(players.repeat[who], held & 15, time.delta_secs());
+        let (direction, mut step) = repeat(players.repeat[who], held & 15, time.delta_secs());
         players.repeat[who] = direction;
+        directions |= held & 15;
+        if players.settle {
+            step = 0;
+        }
         players.nav[who] = Nav {
             up: step & I::UP != 0,
             down: step & I::DOWN != 0,
@@ -153,6 +171,7 @@ fn read(
         players.held[who] = I(held);
         players.pressed[who] = players.pressed[who].with(pressed);
     }
+    players.settle &= directions != 0;
 }
 
 /// Directions that count in a menu now: at once when they change, then again and again.
@@ -202,6 +221,17 @@ mod tests {
             steps += i32::from(step == I::DOWN);
         }
         assert!((5..=7).contains(&steps), "{steps} steps in a second");
+    }
+
+    #[test]
+    fn a_menu_mutes_kicks_but_not_the_guard() {
+        let mut players = Players {
+            held: [I(I::DOWN | I::BLOCK | I::LK), I::NONE],
+            ..default()
+        };
+        players.mute();
+        assert_eq!(players.take()[0], I(I::DOWN | I::BLOCK));
+        assert_eq!(players.muted, [I::LK, 0]);
     }
 
     #[test]

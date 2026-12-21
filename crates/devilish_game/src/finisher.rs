@@ -46,11 +46,18 @@ struct Hole(u16, u16);
 
 /// Meshes and materials of everything that flies around.
 #[derive(Resource)]
-struct Stock {
+pub struct Stock {
     bat: Handle<Mesh>,
     hole: Handle<Mesh>,
     night: Handle<StandardMaterial>,
     lava: Handle<StandardMaterial>,
+}
+
+impl Stock {
+    /// Every shape with its material.
+    pub fn all(&self) -> [(&Handle<Mesh>, &Handle<StandardMaterial>); 2] {
+        [(&self.bat, &self.night), (&self.hole, &self.lava)]
+    }
 }
 
 /// Shows finishers.
@@ -60,6 +67,7 @@ pub fn plugin(app: &mut App) {
         (perform, fly, grow, flutter, open)
             .chain()
             .after(crate::model::place)
+            .before(crate::fx::fade)
             .run_if(resource_exists::<Looks>),
     );
 }
@@ -159,6 +167,12 @@ impl Cast {
     fn body(&self, part: f32) -> Vec3 {
         self.hips + (self.neck - self.hips) * part
     }
+}
+
+/// True if a beat that falls on every `every`th frame of `from..to` came since the last picture.
+fn due(last: u16, now: u16, (from, to): (u16, u16), every: u16) -> bool {
+    (last.saturating_add(1).max(from)..now.saturating_add(1).min(to))
+        .any(|frame| (frame - from).is_multiple_of(every))
 }
 
 fn perform(
@@ -269,7 +283,7 @@ fn perform(
                 let age = seconds(from);
                 if frame >= from && age < 2.6 && fight.sim.state.phase != Phase::Intro {
                     let pulse = (0.55 + 0.45 * (age * 11.0).sin()) * (1.0 - age / 2.6);
-                    let count = (delta * 420.0 * pulse).round() as usize;
+                    let count = particles.share(delta * 420.0 * pulse);
                     let up = Vec3::new(cast.facing * 0.22, 1.0, 0.1);
                     particles.blood(cast.neck, up, count, 3.6 * pulse + 0.4);
                 }
@@ -349,7 +363,7 @@ fn perform(
             }
             Act::Dissolve if runs && gore != Gore::Off => {
                 let part = seconds(from) / (f32::from(to - from) / 60.0);
-                for _ in 0..(delta * 700.0).ceil() as usize {
+                for _ in 0..particles.share(delta * 700.0) {
                     // From the head down.
                     let height = 1.1 - part * 2.6 + particles.range(-0.4, 0.4);
                     let at = cast.body(height) + particles.any() * 0.2;
@@ -407,7 +421,7 @@ fn perform(
                     particles.blood(cast.hips, along + Vec3::Y * 0.5, 150, 6.0);
                 }
             }
-            Act::Cut if runs && frame != last && (frame - from).is_multiple_of(7) => {
+            Act::Cut if due(last, frame, (from, to), 7) => {
                 let up = particles.range(-0.35, 0.5);
                 let at = cast.hips + Vec3::new(0.0, up, 0.22);
                 let slant = particles.range(-0.9, 0.9);
@@ -459,7 +473,7 @@ fn perform(
                 }
             }
             Act::Burn if runs => {
-                for _ in 0..(delta * 330.0).ceil() as usize {
+                for _ in 0..particles.share(delta * 330.0) {
                     let part = particles.range(-1.5, 1.1);
                     let force = particles.range(0.5, 1.0);
                     let at = cast.body(part) + particles.any() * 0.2;
@@ -470,7 +484,7 @@ fn perform(
                 particles.glare = Some((cast.hips, 0.75));
             }
             Act::Freeze if runs => {
-                for _ in 0..(delta * 240.0).ceil() as usize {
+                for _ in 0..particles.share(delta * 240.0) {
                     let around = particles.flat(0.42);
                     let part = particles.range(-1.6, 1.3);
                     let mist = particles.chance(0.2);
@@ -499,7 +513,7 @@ fn perform(
                         cast.chest + Vec3::new(cast.facing * 0.12, 0.33, 0.0),
                     )
                 };
-                for _ in 0..(delta * 260.0).ceil() as usize {
+                for _ in 0..particles.share(delta * 260.0) {
                     let start = if soul {
                         cast.hips + particles.flat(0.2) + Vec3::Y * particles.range(-0.5, 0.6)
                     } else {
@@ -523,7 +537,7 @@ fn perform(
                 whirl(&mut particles, foot, cast.hips.y + 1.2, delta);
             }
             Act::Bats if starts => bats.push(to),
-            Act::Hands if runs && frame != last && (frame - from).is_multiple_of(5) => {
+            Act::Hands if due(last, frame, (from, to), 5) => {
                 let off = particles.flat(0.62);
                 let foot = Vec3::new(cast.feet.x, 0.0, cast.feet.z) + off;
                 particles.sparks(foot, Vec3::Y, 5, 2.4, Magic::Grave.color());
@@ -535,12 +549,12 @@ fn perform(
                 let color = magic.color();
                 particles.add(Particle {
                     position: cast.hand,
-                    life: 0.0001,
+                    life: crate::fx::ONCE,
                     size: (0.3, 0.3),
                     color: color.map(|c| c * 0.5),
                     ..default()
                 });
-                for _ in 0..(delta * 90.0).ceil() as usize {
+                for _ in 0..particles.share(delta * 90.0) {
                     let out = particles.any() * 0.5;
                     particles.add(Particle {
                         position: cast.hand + out,
@@ -553,7 +567,7 @@ fn perform(
                 }
             }
             Act::Trail(magic) if runs => {
-                for _ in 0..(delta * 420.0).ceil() as usize {
+                for _ in 0..particles.share(delta * 420.0) {
                     let at = cast.hips + particles.any() * 0.34;
                     particles.add(Particle {
                         position: at,
@@ -574,19 +588,20 @@ fn perform(
                 particles.add(Particle {
                     position: at,
                     velocity: way * 0.45,
-                    life: 0.0001,
+                    life: crate::fx::ONCE,
                     size: (0.11, 0.11),
                     color: [16.0, 0.8, 1.4, 1.0],
                     stretch: 1.0,
                     ..default()
                 });
-                particles.sparks(at, -way, 3, 2.0, Magic::Ruby.color());
+                let count = particles.share(delta * 180.0);
+                particles.sparks(at, -way, count, 2.0, Magic::Ruby.color());
             }
-            Act::Bolt if runs && frame != last && (frame - from).is_multiple_of(6) => {
+            Act::Bolt if due(last, frame, (from, to), 6) => {
                 bolt(&mut particles, cast.hips);
             }
             Act::Feathers if runs => {
-                for _ in 0..(delta * 40.0).ceil() as usize {
+                for _ in 0..particles.share(delta * 40.0) {
                     let at = cast.hips + particles.any() * 0.6;
                     let velocity = particles.any() * 1.2;
                     particles.add(Particle {
@@ -688,7 +703,7 @@ fn burn_away(particles: &mut Particles, scene: &Scene, frame: u16, hips: Vec3, d
     if !(scene.strike..scene.strike + 96).contains(&frame) {
         return;
     }
-    for _ in 0..(delta * 420.0).ceil() as usize {
+    for _ in 0..particles.share(delta * 420.0) {
         let at = hips + particles.flat(0.4) + Vec3::Y * particles.range(-0.9, 0.4);
         particles.add(Particle {
             position: at,
@@ -771,7 +786,9 @@ fn fly(
             let roll = Vec3::new(piece.velocity.z, 0.0, -piece.velocity.x) / piece.radius;
             piece.spin = roll.clamp_length_max(14.0);
         } else if bleeds && piece.velocity.length() > 1.5 {
-            particles.blood(transform.translation, -piece.velocity * 0.12, 1, 1.0);
+            // Few enough that the drops of the burst itself are not crowded out.
+            let count = particles.share(delta * 30.0);
+            particles.blood(transform.translation, -piece.velocity * 0.12, count, 1.0);
         }
     }
 }
@@ -841,10 +858,31 @@ fn open(
         if size < 0.05 {
             continue;
         }
-        for _ in 0..(time.delta_secs() * 190.0 * size).ceil() as usize {
+        for _ in 0..particles.share(time.delta_secs() * 190.0 * size) {
             let off = particles.flat(1.0).normalize_or(Vec3::X) * size * 0.85;
             particles.flame(transform.translation + off, 0.8);
         }
         particles.glare = Some((transform.translation + Vec3::Y * 0.5, 0.8 * size));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_beat_is_lost_between_two_pictures() {
+        let run = (100, 130);
+        for pace in 1..=4 {
+            let mut last = 90;
+            let mut beats = 0;
+            while last < 160 {
+                beats += i32::from(due(last, last + pace, run, 7));
+                last += pace;
+            }
+            assert_eq!(beats, 5, "{pace} steps per picture");
+        }
+        // Nothing new while the picture stands still.
+        assert!(!due(107, 107, run, 7));
     }
 }

@@ -131,6 +131,12 @@ fn lay(
     }
 }
 
+/// Layers of what appears in the picture and in the mirror. Things that live for a single picture
+/// need it from the start, everything else gets it from [`share`].
+pub fn both() -> RenderLayers {
+    RenderLayers::from_layers(&[0, LAYER])
+}
+
 /// Everything else can be seen in the mirror.
 fn share(
     mut commands: Commands,
@@ -143,9 +149,7 @@ fn share(
     >,
 ) {
     for entity in &new {
-        commands
-            .entity(entity)
-            .try_insert(RenderLayers::from_layers(&[0, LAYER]));
+        commands.entity(entity).try_insert(both());
     }
 }
 

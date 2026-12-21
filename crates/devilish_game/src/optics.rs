@@ -186,6 +186,8 @@ fn tune(
         return;
     };
     if options.probe.is_some() || quality == Quality::Low {
+        // Better reflections of a higher quality may still be in place.
+        camera.insert(venue.def.surroundings(&mut images));
         return;
     }
     let (contrast, colour) = optics.grade;

@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::LazyLock;
 
 use bevy::app::AnimationSystems;
 use bevy::gltf::Gltf;
@@ -18,7 +19,7 @@ use serde::Deserialize;
 use devilish_sim::fighter::RISE_TIME;
 
 use crate::arena::Venue;
-use crate::bridge::{Match, to_scene};
+use crate::bridge::{Match, Moment};
 use crate::cli::{Gore, Options};
 use crate::save::{Quality, Save};
 
@@ -541,6 +542,16 @@ pub fn current_scene<'a>(sim: &Sim, looks: &'a Looks) -> Option<(usize, &'a Scen
     })
 }
 
+/// [`current_scene`] with the frame `blend` of the way between two steps.
+pub fn shown_scene<'a>(
+    fight: &Match,
+    looks: &'a Looks,
+    blend: f32,
+) -> Option<(usize, &'a Scene, f32)> {
+    let (winner, scene, _) = current_scene(&fight.sim, looks)?;
+    Some((winner, scene, fight.moment(1 - winner, blend).frame))
+}
+
 /// The looks of both fighters and the stage kill of the arena.
 #[derive(Resource)]
 pub struct Looks(pub [Look; 2], pub Scene);
@@ -902,7 +913,7 @@ fn bind(
 
 /// Keeps the outlines with their fighters.
 fn outline(
-    bodies: Query<(&Body, &Transform), Without<Outline>>,
+    bodies: Query<(&Body, &Transform, &Visibility), Without<Outline>>,
     mut lights: Query<(&Outline, &mut Transform, &mut PointLight)>,
     venue: Option<Res<Venue>>,
     fight: Res<Match>,
@@ -914,10 +925,14 @@ fn outline(
         .and_then(|venue| venue.def.optics.as_ref().map(|optics| optics.key))
         .unwrap_or(1.0);
     for (light, mut place, mut lamp) in &mut lights {
-        if light.offset.z > 0.0 {
-            lamp.intensity = KEY * key;
-        }
-        if let Some((_, body)) = bodies.iter().find(|(body, _)| body.who == light.who) {
+        if let Some((_, body, shown)) = bodies.iter().find(|(body, ..)| body.who == light.who) {
+            // Nothing is left to be lit of a fighter who is gone, only a white patch on the floor.
+            let wanted = match *shown {
+                Visibility::Hidden => 0.0,
+                _ if light.offset.z > 0.0 => KEY * key,
+                _ => RIM,
+            };
+            lamp.intensity = wanted - (wanted - lamp.intensity) * calm;
             // From the side the fighter looks at: the face is bright, the back stays dark.
             let facing = fight.sim.state.fighters[light.who].facing as f32;
             let side = light.offset.x * facing;
@@ -935,13 +950,14 @@ pub fn place(
     looks: Res<Looks>,
     mut bodies: Query<(&Body, &mut Transform)>,
 ) {
-    let scene = current_scene(&fight.sim, &looks);
+    let blend = fixed.overstep_fraction();
+    let scene = shown_scene(&fight, &looks, blend);
     for (body, mut transform) in &mut bodies {
         let facing = fight.sim.state.fighters[body.who].facing as f32;
-        transform.translation = fight.position(body.who, fixed.overstep_fraction());
+        transform.translation = fight.position(body.who, blend);
         if let Some((winner, scene, frame)) = scene {
             let way = fight.sim.state.fighters[winner].facing as f32;
-            let (mine, frame) = (winner == body.who, f32::from(frame));
+            let mine = winner == body.who;
             transform.translation = scene.place(mine, frame, transform.translation, way);
             let tilt = |get: fn(&(u16, f32, f32)) -> f32| {
                 let points: Vec<_> = scene.tilt.iter().map(|p| (p.0, get(p))).collect();
@@ -1023,17 +1039,17 @@ fn swing(from: f32, to: f32, time: f32) -> f32 {
 }
 
 /// Chooses the pose. `clock` only drives breathing and swaying.
-fn pose<'a>(sim: &Sim, who: usize, looks: &'a Looks, clock: f32) -> Pose<'a> {
+fn pose<'a>(sim: &Sim, who: usize, looks: &'a Looks, clock: f32, now: Moment) -> Pose<'a> {
     let (fighter, def, look) = (&sim.state.fighters[who], &sim.defs[who], &looks.0[who]);
-    let frame = f32::from(fighter.frame);
+    let frame = now.frame;
     let at = |clip, time| Pose {
         clip,
         time,
         crouch: 0.0,
     };
-    let travelled = (fighter.x * fighter.facing) as f32;
+    let travelled = now.x * fighter.facing as f32;
     let crouch = if fighter.ducking(def) { 1.0 } else { 0.0 };
-    let phase_frame = sim.state.phase_frame as f32;
+    let phase_frame = now.phase_frame;
     match fighter.action {
         Action::Idle if sim.state.phase == Phase::Intro && sim.state.round == 1 => {
             let (clip, from, to) = &look.intro;
@@ -1057,11 +1073,11 @@ fn pose<'a>(sim: &Sim, who: usize, looks: &'a Looks, clock: f32) -> Pose<'a> {
         Action::Land => at("jump", 1.35),
         // Legs tuck on the way up and reach for the floor on the way down.
         Action::Jump if fighter.vy > 0 => {
-            let speed = fighter.vy as f32 / def.jump_speed as f32;
+            let speed = now.vy / def.jump_speed as f32;
             at("jump", ramp(0.88, 0.56, speed))
         }
         Action::Jump => {
-            let speed = -fighter.vy as f32 / def.jump_speed as f32;
+            let speed = -now.vy / def.jump_speed as f32;
             at("jump", ramp(0.88, 1.2, speed))
         }
         Action::Block { .. } => Pose {
@@ -1112,7 +1128,7 @@ fn pose<'a>(sim: &Sim, who: usize, looks: &'a Looks, clock: f32) -> Pose<'a> {
             at(clip, time)
         }
         Action::Launched if fighter.vy > 0 => at("launch", ramp(0.0, 0.36, frame / 10.0)),
-        Action::Launched => at("launch", ramp(0.6, 0.36, fighter.y as f32 / 700.0)),
+        Action::Launched => at("launch", ramp(0.6, 0.36, now.y / 700.0)),
         // Finished on the feet: first the knees, then the floor.
         Action::Dead
             if matches!(sim.state.phase, Phase::MatchOver(_)) && frame <= phase_frame + 1.0 =>
@@ -1144,18 +1160,34 @@ fn pose<'a>(sim: &Sim, who: usize, looks: &'a Looks, clock: f32) -> Pose<'a> {
 fn animate(
     fight: Res<Match>,
     looks: Res<Looks>,
+    fixed: Res<Time<Fixed>>,
     time: Res<Time>,
     bodies: Query<(&Body, &Animator)>,
     mut players: Query<&mut AnimationPlayer>,
+    mut last: Local<u32>,
 ) {
+    let tick = fight.sim.state.tick;
+    let stepped = std::mem::replace(&mut *last, tick) != tick;
+    // Single steps through a paused fight change the pose although no time passes.
+    let delta = if time.delta_secs() == 0.0 && stepped {
+        1.0 / 60.0
+    } else {
+        time.delta_secs()
+    };
     for (Body { who, .. }, animator) in &bodies {
         let Ok(mut player) = players.get_mut(animator.player) else {
             continue;
         };
         // The players do not breathe in step.
         let clock = time.elapsed_secs() + *who as f32 * 0.7;
-        let pose = pose(&fight.sim, *who, &looks, clock);
-        let step = time.delta_secs() / FADE;
+        let pose = pose(
+            &fight.sim,
+            *who,
+            &looks,
+            clock,
+            fight.moment(*who, fixed.overstep_fraction()),
+        );
+        let step = delta / FADE;
         for (name, &(node, duration)) in &animator.clips {
             let (target, seek) = match name.as_str() {
                 name if name == pose.clip => {
@@ -1210,9 +1242,11 @@ fn vanish(
     }
 }
 
-/// Shows spectral weapons only while they are used, and removes severed heads.
+/// Shows spectral weapons only while they are used, and removes severed heads. Behind the curtain
+/// everything is shown, so that the shaders of rare parts are ready when they are needed.
 fn show_parts(
     fight: Res<Match>,
+    ready: Res<crate::loading::Ready>,
     looks: Res<Looks>,
     options: Res<Options>,
     parts: Query<(Entity, &Part)>,
@@ -1236,7 +1270,7 @@ fn show_parts(
             PartKind::Stump => beheaded == Some(part.who),
             PartKind::LooseHead => false,
         };
-        commands.entity(entity).insert(if visible {
+        commands.entity(entity).insert(if visible || !ready.0 {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -1340,18 +1374,20 @@ fn point(
 fn place_limbs(
     fight: Res<Match>,
     looks: Res<Looks>,
+    fixed: Res<Time<Fixed>>,
     bodies: Query<(Entity, &Body, &Animator)>,
     roots: Query<&Transform, With<Body>>,
     heads: Query<&GlobalTransform>,
     mut bones: Query<(&mut Transform, Option<&ChildOf>), Without<Body>>,
 ) {
+    let blend = fixed.overstep_fraction();
     for (entity, body, animator) in &bodies {
         let who = body.who;
         let Ok(root) = roots.get(entity) else {
             continue;
         };
         let fighter = &fight.sim.state.fighters[who];
-        let frame = f32::from(fighter.frame);
+        let frame = fight.moment(who, blend).frame;
         if let (Action::Attack(i), Some(strike)) = (
             fighter.action,
             current_strike(&fight.sim, who, &looks.0[who]),
@@ -1377,9 +1413,9 @@ fn place_limbs(
                 )
             }),
             (Action::Damning(_), _) => {
-                current_scene(&fight.sim, &looks).and_then(|(_, scene, frame)| {
+                shown_scene(&fight, &looks, blend).and_then(|(_, scene, frame)| {
                     let (from, to, aim) = scene.aim?;
-                    let (from, to, frame) = (f32::from(from), f32::from(to), f32::from(frame));
+                    let (from, to) = (f32::from(from), f32::from(to));
                     Some((aim, ((frame - from) / 10.0).min((to - frame) / 14.0)))
                 })
             }
@@ -1391,14 +1427,14 @@ fn place_limbs(
             let aim = root.rotation * Vec3::new(0.0, up, forward);
             point(&mut bones, root.rotation, weapon, aim, weight.min(1.0));
         }
-        let hold = match (fighter.action, current_scene(&fight.sim, &looks)) {
+        let hold = match (fighter.action, shown_scene(&fight, &looks, blend)) {
             (Action::Throwing(i), _) => {
                 let mv = &fight.sim.defs[who].moves[i];
                 let gripping =
                     current_strike(&fight.sim, who, &looks.0[who]).is_some_and(|s| s.grip);
                 mv.throw
                     .filter(|_| gripping)
-                    .map(|throw| (fighter.frame + 8, (0, throw.release)))
+                    .map(|throw| (frame + 8.0, (0, throw.release)))
             }
             (Action::Damning(_), Some((winner, scene, frame))) if winner == who => {
                 Some((frame, scene.grip))
@@ -1409,7 +1445,7 @@ fn place_limbs(
             && let Some((.., other)) = bodies.iter().find(|(_, body, _)| body.who != who)
             && let Ok(neck) = heads.get(other.neck)
         {
-            let (frame, from, to) = (f32::from(frame), f32::from(grip.0), f32::from(grip.1));
+            let (from, to) = (f32::from(grip.0), f32::from(grip.1));
             let weight = ((frame - from) / 14.0).min((to - frame) / 10.0);
             if weight > 0.0 {
                 // The palm in front of the throat, not inside it.
@@ -1574,6 +1610,7 @@ fn thrown(sim: &Sim, who: usize, look: &Look) -> bool {
 fn throw_weapon(
     mut commands: Commands,
     fight: Res<Match>,
+    fixed: Res<Time<Fixed>>,
     looks: Res<Looks>,
     old: Query<Entity, With<Flying>>,
     parts: Query<(Entity, &Part)>,
@@ -1599,11 +1636,14 @@ fn throw_weapon(
             if let Ok((mesh, material)) = surfaces.get(part) {
                 commands.spawn((
                     Flying,
+                    crate::mirror::both(),
                     mesh.clone(),
                     material.clone(),
-                    Transform::from_translation(to_scene(shot.x, shot.y) - along * 0.8)
-                        .with_rotation(turn)
-                        .with_scale(Vec3::splat(0.01)),
+                    Transform::from_translation(
+                        fight.shot(shot, fixed.overstep_fraction()) - along * 0.8,
+                    )
+                    .with_rotation(turn)
+                    .with_scale(Vec3::splat(0.01)),
                 ));
             }
         }
@@ -1615,6 +1655,7 @@ fn throw_weapon(
 fn add_mipmaps(
     mut events: MessageReader<AssetEvent<Image>>,
     mut images: ResMut<Assets<Image>>,
+    assets: Res<AssetServer>,
     save: Res<Save>,
 ) {
     use bevy::image::{ImageFilterMode, ImageSampler};
@@ -1623,18 +1664,22 @@ fn add_mipmaps(
         let AssetEvent::Added { id } = event else {
             continue;
         };
+        // Pictures of menus are drawn in their own size.
+        let model = assets
+            .get_path(*id)
+            .is_some_and(|path| path.path().extension().is_some_and(|end| end == "glb"));
         let fits = |image: &Image| {
             let shape = &image.texture_descriptor;
-            let side = image.width();
+            let (width, height) = (image.width(), image.height());
+            let plain = width == height && width >= 256 && width.is_power_of_two();
             shape.mip_level_count == 1
                 && shape.dimension == TextureDimension::D2
                 && matches!(
                     shape.format,
                     TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb
                 )
-                && side == image.height()
-                && side >= 256
-                && side.is_power_of_two()
+                && shape.size.depth_or_array_layers == 1
+                && (plain || model && width.min(height) >= 64)
                 && image.data.is_some()
         };
         if !images.get(*id).is_some_and(fits) {
@@ -1643,14 +1688,16 @@ fn add_mipmaps(
         let Some(mut image) = images.get_mut(*id) else {
             continue;
         };
-        let side = image.width() as usize;
+        let size = [image.width() as usize, image.height() as usize];
+        let side = size[0].max(size[1]);
+        let light = image.texture_descriptor.format == TextureFormat::Rgba8UnormSrgb;
         if let Some(data) = &mut image.data {
-            append_mipmaps(data, side);
+            append_mipmaps(data, size, light);
         }
         image.texture_descriptor.mip_level_count = side.ilog2() + 1;
         if side > 2048 && save.settings.quality < Quality::High {
             if let Some(data) = &mut image.data {
-                data.drain(..side * side * 4);
+                data.drain(..size[0] * size[1] * 4);
             }
             image.texture_descriptor.size.width /= 2;
             image.texture_descriptor.size.height /= 2;
@@ -1663,22 +1710,40 @@ fn add_mipmaps(
     }
 }
 
-/// Appends all smaller versions of a square RGBA image, on all cores.
-fn append_mipmaps(data: &mut Vec<u8>, mut side: usize) {
+/// Between the numbers in a file and amounts of light. The numbers are spaced for the eye:
+/// their plain average is darker than the pixels were.
+struct Gamma {
+    light: [u16; 256],
+    number: Vec<u8>,
+}
+
+static GAMMA: LazyLock<Gamma> = LazyLock::new(|| Gamma {
+    light: std::array::from_fn(|number| {
+        (Srgba::gamma_function(number as f32 / 255.0) * 65535.0).round() as u16
+    }),
+    number: (0..=u16::MAX)
+        .map(|light| {
+            (Srgba::gamma_function_inverse(f32::from(light) / 65535.0) * 255.0).round() as u8
+        })
+        .collect(),
+});
+
+/// Appends all smaller versions of an RGBA image, on all cores. `light` marks colours.
+fn append_mipmaps(data: &mut Vec<u8>, mut size: [usize; 2], light: bool) {
     let mut start = 0;
-    while side > 1 {
-        let half = side / 2;
+    while size != [1, 1] {
+        let half = size.map(|side| (side / 2).max(1));
         let end = data.len();
-        data.resize(end + half * half * 4, 0);
+        data.resize(end + half[0] * half[1] * 4, 0);
         let (large, small) = data.split_at_mut(end);
         let large = &large[start..];
         ComputeTaskPool::get_or_init(Default::default).scope(|scope| {
-            for (band, rows) in small.chunks_mut(half * 4 * ROWS).enumerate() {
-                scope.spawn(async move { halve(large, side, band * ROWS, rows) });
+            for (band, rows) in small.chunks_mut(half[0] * 4 * ROWS).enumerate() {
+                scope.spawn(async move { halve(large, size, band * ROWS, rows, light) });
             }
         });
         start = end;
-        side = half;
+        size = half;
     }
 }
 
@@ -1686,15 +1751,28 @@ fn append_mipmaps(data: &mut Vec<u8>, mut side: usize) {
 const ROWS: usize = 64;
 
 /// Fills rows of the picture of half the size, starting with row `first`.
-fn halve(large: &[u8], side: usize, first: usize, rows: &mut [u8]) {
-    for (y, row) in rows.chunks_exact_mut(side * 2).enumerate() {
-        let upper = 2 * (first + y) * side * 4;
-        let (above, below) = large[upper..upper + side * 8].split_at(side * 4);
-        let pairs = above.chunks_exact(8).zip(below.chunks_exact(8));
-        for (pixel, (a, b)) in row.chunks_exact_mut(4).zip(pairs) {
-            for i in 0..4 {
-                let sum = [a[i], a[i + 4], b[i], b[i + 4]].map(u16::from);
-                pixel[i] = (sum.iter().sum::<u16>() / 4) as u8;
+fn halve(large: &[u8], [width, height]: [usize; 2], first: usize, rows: &mut [u8], light: bool) {
+    let gamma = &*GAMMA;
+    let half = (width / 2).max(1);
+    // A single column or row is its own neighbour.
+    let right = if width > 1 { 4 } else { 0 };
+    let line = |y: usize| &large[y * width * 4..(y + 1) * width * 4];
+    for (y, row) in rows.chunks_exact_mut(half * 4).enumerate() {
+        let upper = 2 * (first + y);
+        let (above, below) = (line(upper), line((upper + 1).min(height - 1)));
+        for (x, pixel) in row.chunks_exact_mut(4).enumerate() {
+            for (i, value) in pixel.iter_mut().enumerate() {
+                let at = x * 8 + i;
+                let four = [above[at], above[at + right], below[at], below[at + right]];
+                *value = if light && i < 3 {
+                    let sum: u32 = four
+                        .iter()
+                        .map(|&number| u32::from(gamma.light[usize::from(number)]))
+                        .sum();
+                    gamma.number[(sum / 4) as usize]
+                } else {
+                    (four.iter().map(|&number| u16::from(number)).sum::<u16>() / 4) as u8
+                };
             }
         }
     }
@@ -1756,7 +1834,7 @@ mod tests {
     #[test]
     fn mipmaps_average_four_pixels() {
         let mut data: Vec<u8> = [0, 40, 80, 120].iter().flat_map(|&v| [v; 4]).collect();
-        append_mipmaps(&mut data, 2);
+        append_mipmaps(&mut data, [2, 2], false);
         assert_eq!(data.len(), 20);
         assert_eq!(data[16..], [60; 4]);
     }
@@ -1766,11 +1844,28 @@ mod tests {
         // More rows than one task handles; each pixel holds the number of its row.
         let side = 256;
         let mut data: Vec<u8> = (0..side).flat_map(|y| vec![y as u8; side * 4]).collect();
-        append_mipmaps(&mut data, side);
+        append_mipmaps(&mut data, [side; 2], false);
         let half = &data[side * side * 4..];
         for y in 0..side / 2 {
             assert_eq!(usize::from(half[y * side * 2]), 2 * y);
             assert_eq!(usize::from(half[(y + 1) * side * 2 - 1]), 2 * y);
+        }
+    }
+
+    #[test]
+    fn mipmaps_keep_the_brightness_and_fit_any_shape() {
+        // Black beside white gives half the light, which is a bright grey for the eye.
+        let mut data: Vec<u8> = [0, 255].iter().flat_map(|&v| [v, v, v, 255]).collect();
+        append_mipmaps(&mut data, [2, 1], true);
+        assert_eq!(data[8..], [188, 188, 188, 255]);
+        for size in [[1024, 512], [1536, 1536], [96, 65]] {
+            let mut data = vec![100; size[0] * size[1] * 4];
+            append_mipmaps(&mut data, size, true);
+            let levels = size[0].max(size[1]).ilog2();
+            let sides = |level: u32| size.map(|side| (side >> level).max(1));
+            let pixels: usize = (0..=levels).map(|i| sides(i)[0] * sides(i)[1]).sum();
+            assert_eq!(data.len(), pixels * 4);
+            assert!(data.iter().all(|&v| v == 100));
         }
     }
 

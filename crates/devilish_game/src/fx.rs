@@ -29,6 +29,10 @@ use crate::stage::Eye;
 const MAX_PARTICLES: usize = 2600;
 /// Positions remembered for a weapon trail.
 const TRAIL: usize = 14;
+/// Seconds between two points of a trail, whatever the frame rate.
+const TRAIL_STEP: f32 = 0.9 / 60.0;
+/// Life of particles that are made anew for every picture.
+pub const ONCE: f32 = 0.0001;
 
 /// How a particle is drawn, from the first layer to the last.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -269,6 +273,13 @@ impl Particles {
         self.list.push_back(particle);
     }
 
+    /// Removes everything that is still in the air or on the floor.
+    pub fn clear(&mut self) {
+        self.list.clear();
+        self.waves.clear();
+        (self.glare, self.blow) = (None, None);
+    }
+
     /// All particles, oldest first.
     pub fn iter(&self) -> impl Iterator<Item = &Particle> {
         self.list.iter()
@@ -295,6 +306,11 @@ impl Particles {
     /// True in `share` of all cases.
     pub fn chance(&mut self, share: f32) -> bool {
         self.range(0.0, 1.0) < share
+    }
+
+    /// Whole number for `amount` that is right on average, however short a frame is.
+    pub fn share(&mut self, amount: f32) -> usize {
+        amount as usize + usize::from(self.chance(amount.fract()))
     }
 
     /// Random point in a horizontal circle.
@@ -553,13 +569,23 @@ impl Particles {
 
     /// A short bright flash.
     pub fn flash(&mut self, at: Vec3, size: f32, color: [f32; 4]) {
-        self.add(Particle {
-            position: at,
-            life: 0.11,
-            size: (size, size * 1.9),
-            color,
-            ..default()
-        });
+        // White-hot in the middle, ragged further out: a large plain spot would look like a disc.
+        for (share, strength, sprite) in [
+            (1.0, 0.35, Sprite::Smoke),
+            (0.75, 0.6, Sprite::Smoke),
+            (0.4, 1.4, Sprite::Dot),
+        ] {
+            let turn = self.range(0.0, std::f32::consts::TAU);
+            self.add(Particle {
+                position: at,
+                life: 0.11,
+                size: (size * share, size * share * 1.9),
+                color: color.map(|c| c * strength),
+                sprite,
+                turn: (turn, 1.5),
+                ..default()
+            });
+        }
     }
 
     /// A figure dissolves into black shreds.
@@ -633,14 +659,14 @@ struct Canvas(Layer);
 
 /// Short light of an impact.
 #[derive(Component)]
-struct ImpactLight(f32);
+pub struct ImpactLight(f32);
 
 #[derive(Component)]
 struct ProjectileLight;
 
 /// Recent positions of a weapon: tip and middle.
 #[derive(Resource, Default)]
-struct Trails([VecDeque<(Vec3, Vec3)>; 2]);
+struct Trails([VecDeque<(Vec3, Vec3)>; 2], [f32; 2]);
 
 /// Draws all effects.
 pub fn plugin(app: &mut App) {
@@ -650,6 +676,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(
             Update,
             (
+                clean,
                 react,
                 raise_hands,
                 grow_rubies,
@@ -967,13 +994,26 @@ fn react(
     }
 }
 
+/// A new fight starts on a clean floor.
+fn clean(
+    fight: Res<Match>,
+    mut last: Local<u32>,
+    mut particles: ResMut<Particles>,
+    mut trails: ResMut<Trails>,
+) {
+    if std::mem::replace(&mut *last, fight.sim.state.tick) > fight.sim.state.tick {
+        particles.clear();
+        trails.0 = Default::default();
+    }
+}
+
 /// Cold mist around slowed fighters.
 fn frost(time: Res<Time>, fight: Res<Match>, mut particles: ResMut<Particles>) {
     for who in 0..2 {
         if fight.sim.state.fighters[who].slowed == 0 {
             continue;
         }
-        for _ in 0..(time.delta_secs() * 90.0).ceil() as usize {
+        for _ in 0..particles.share(time.delta_secs() * 90.0) {
             let at = fight.position(who, 1.0) + particles.flat(0.4);
             let height = particles.range(0.0, 1.7);
             let life = particles.range(0.4, 0.9);
@@ -1007,7 +1047,7 @@ fn drink(time: Res<Time>, fight: Res<Match>, looks: Res<Looks>, mut particles: R
         // The mouth of someone who leans forward.
         let home = fight.position(who, 1.0) + Vec3::new(facing * 0.5, 1.3, 0.1);
         let from = fight.position(1 - who, 1.0) + Vec3::Y * 1.45;
-        for _ in 0..(time.delta_secs() * 160.0).ceil() as usize {
+        for _ in 0..particles.share(time.delta_secs() * 160.0) {
             let life = particles.range(0.25, 0.5);
             let start = from + particles.any() * 0.12;
             let swirl = particles.any() * 0.5;
@@ -1084,6 +1124,12 @@ impl Pieces {
 
     pub fn material(&self, piece: Piece) -> &Handle<StandardMaterial> {
         &self.materials[piece as usize]
+    }
+
+    /// Every shape with its material.
+    pub fn all(&self) -> impl Iterator<Item = (&Handle<Mesh>, &Handle<StandardMaterial>)> {
+        let materials = self.materials.iter().flat_map(|one| [one; 3]);
+        self.meshes.iter().zip(materials)
     }
 }
 
@@ -1307,7 +1353,7 @@ fn move_hands(
     }
 }
 
-fn fade(
+pub fn fade(
     time: Res<Time>,
     mut lights: Query<(&mut ImpactLight, &mut PointLight, &mut Transform)>,
     mut particles: ResMut<Particles>,
@@ -1339,7 +1385,8 @@ fn fade(
         particle.age += if particle.age == 0.0 {
             f32::MIN_POSITIVE
         } else {
-            delta
+            // Also while time stands still.
+            delta.max(ONCE)
         };
         if particle.flat {
             continue;
@@ -1381,6 +1428,7 @@ fn projectiles(
     mut commands: Commands,
     time: Res<Time>,
     fight: Res<Match>,
+    fixed: Res<Time<Fixed>>,
     looks: Res<Looks>,
     old: Query<Entity, With<ProjectileLight>>,
     pieces: Res<Pieces>,
@@ -1396,7 +1444,7 @@ fn projectiles(
             continue;
         }
         let color = magic.color();
-        let at = to_scene(projectile.x, projectile.y);
+        let at = fight.shot(projectile, fixed.overstep_fraction());
         let size = fight
             .sim
             .projectile_def(projectile)
@@ -1410,11 +1458,12 @@ fn projectiles(
                 range: 6.0,
                 ..default()
             },
+            crate::mirror::both(),
             Transform::from_translation(at + Vec3::Z * 0.2),
         ));
         if magic == Magic::Thrown || magic == Magic::Hellfire {
             let back = Vec3::X * -projectile.facing as f32;
-            for _ in 0..(time.delta_secs() * 240.0).ceil() as usize {
+            for _ in 0..particles.share(time.delta_secs() * 240.0) {
                 let off = particles.any() * 0.1 + back * particles.range(0.0, 0.9);
                 particles.flame(at + off, 0.8);
             }
@@ -1425,7 +1474,7 @@ fn projectiles(
             continue;
         }
         // The body is redrawn every frame.
-        let once = 0.0001;
+        let once = ONCE;
         let pulse = 1.0 + 0.12 * (time.elapsed_secs() * 40.0).sin();
         for (scale, strength) in [(1.5, 0.28), (0.7, 0.8), (0.3, 2.0)] {
             particles.add(Particle {
@@ -1458,6 +1507,7 @@ fn projectiles(
                 commands.spawn((
                     Fleeting,
                     ProjectileLight,
+                    crate::mirror::both(),
                     Mesh3d(pieces.mesh(Piece::Ruby, i).clone()),
                     MeshMaterial3d(pieces.material(Piece::Ruby).clone()),
                     Transform::from_translation(place)
@@ -1465,7 +1515,8 @@ fn projectiles(
                         .with_scale(Vec3::new(0.8, long, 0.8)),
                 ));
                 let speed = Vec3::X * projectile.facing as f32 * 4.0;
-                particles.sparks(place, speed, 1, 1.0, color);
+                let count = particles.share(time.delta_secs() * 60.0);
+                particles.sparks(place, speed, count, 1.0, color);
             }
             continue;
         }
@@ -1485,7 +1536,7 @@ fn projectiles(
                 });
             }
         }
-        for _ in 0..(time.delta_secs() * 160.0).ceil() as usize {
+        for _ in 0..particles.share(time.delta_secs() * 160.0) {
             let off = particles.any() * size * 0.35;
             let life = particles.range(0.2, 0.55);
             particles.add(Particle {
@@ -1503,7 +1554,7 @@ fn projectiles(
 
 /// A whirlwind that stands on `foot` and is `height` metres tall.
 pub fn whirl(particles: &mut Particles, foot: Vec3, height: f32, delta: f32) {
-    for _ in 0..(delta * 1500.0).ceil() as usize {
+    for _ in 0..particles.share(delta * 1500.0) {
         let up = particles.range(0.0, 1.0);
         let angle = particles.range(0.0, std::f32::consts::TAU);
         let radius = (0.05 + 0.5 * up * up) * particles.range(0.85, 1.1);
@@ -1609,7 +1660,7 @@ fn burn(
             commands.entity(entity).despawn();
             continue;
         }
-        for _ in 0..(time.delta_secs() * 170.0).ceil() as usize {
+        for _ in 0..particles.share(time.delta_secs() * 170.0) {
             let off = particles.flat(0.16);
             particles.flame(place.translation + off, (pyre.0 * 2.2).min(1.2));
         }
@@ -1620,6 +1671,7 @@ fn burn(
 fn record_trails(
     fight: Res<Match>,
     looks: Res<Looks>,
+    time: Res<Time>,
     parts: Query<(&Part, &GlobalTransform)>,
     mut trails: ResMut<Trails>,
     mut particles: ResMut<Particles>,
@@ -1638,7 +1690,11 @@ fn record_trails(
             _ => current_strike(sim, part.who, look)
                 .is_some_and(|strike| strike.weapon || (!look.spectral && strike.swings())),
         };
-        let trail = &mut trails.0[part.who];
+        let Trails(trails, clocks) = &mut *trails;
+        let (trail, clock) = (&mut trails[part.who], &mut clocks[part.who]);
+        *clock += time.delta_secs();
+        // Fast screens move the newest point until the next one is due.
+        let ripe = *clock >= TRAIL_STEP;
         if striking {
             let (_, length) = look.weapon;
             let point = |share| place.transform_point(Vec3::Y * length * share);
@@ -1646,11 +1702,18 @@ fn record_trails(
             if frozen && trail.front().is_some_and(rests) {
                 continue;
             }
-            trail.push_front((point(1.0), point(0.55)));
-            trail.truncate(TRAIL);
+            let newest = (point(1.0), point(0.55));
+            if let Some(front) = trail.front_mut().filter(|_| !ripe) {
+                *front = newest;
+                continue;
+            }
+            let passed = std::mem::take(clock).min(0.1);
+            trail.push_front(newest);
+            // Slow screens record fewer points in the same time.
+            trail.truncate(((TRAIL as f32 / 60.0 / passed) as usize).clamp(4, TRAIL));
             // The edge sheds embers, and hellfire burns along it.
             if let [new, old, ..] = trail.make_contiguous() {
-                let speed = (new.0 - old.0) * 20.0;
+                let speed = (new.0 - old.0) / (3.0 * passed);
                 if speed.length() > 1.5 {
                     let color = look.magic.color();
                     let at = new.0.lerp(new.1, particles.range(0.0, 0.5));
@@ -1660,7 +1723,8 @@ fn record_trails(
                     }
                 }
             }
-        } else if !frozen {
+        } else if !frozen && ripe {
+            *clock = 0.0;
             trail.pop_back();
         }
     }
@@ -1947,6 +2011,19 @@ mod tests {
                     assert_eq!(splat(kind, along, side), 0.0);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn every_frame_rate_makes_the_same_number_of_particles() {
+        for rate in [30, 60, 144, 240] {
+            let mut particles = Particles::default();
+            let seconds = 50;
+            let made: usize = (0..rate * seconds)
+                .map(|_| particles.share(40.0 / rate as f32))
+                .sum();
+            let each = made as f32 / seconds as f32;
+            assert!((36.0..44.0).contains(&each), "{each} at {rate}");
         }
     }
 

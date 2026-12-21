@@ -10,7 +10,7 @@ use serde::Deserialize;
 
 use crate::bridge::{AssetFolder, Match};
 use crate::fx::{Layer, Particle, Particles};
-use crate::model::{Looks, Scene, current_scene, prop_at};
+use crate::model::{Looks, Scene, prop_at, shown_scene};
 use crate::optics::Optics;
 use crate::save::{Quality, Save};
 use crate::stage::Eye;
@@ -227,7 +227,9 @@ pub fn plugin(app: &mut App) {
             Update,
             (
                 discover,
-                (drift, turn, swing, burn, weather, storm).run_if(resource_exists::<Venue>),
+                (drift, turn, swing, burn, weather, storm)
+                    .before(crate::fx::fade)
+                    .run_if(resource_exists::<Venue>),
             ),
         );
 }
@@ -238,6 +240,22 @@ const fn srgb((r, g, b): Rgb) -> Color {
 
 fn vec4((r, g, b): Rgb, w: f32) -> Vec4 {
     Vec4::new(r, g, b, w)
+}
+
+impl ArenaDef {
+    /// Plain light from all sides. Gives metal something to reflect.
+    pub fn surroundings(&self, images: &mut Assets<Image>) -> EnvironmentMapLight {
+        let (intensity, above, around, below) = self.ambient;
+        EnvironmentMapLight {
+            intensity,
+            ..EnvironmentMapLight::hemispherical_gradient(
+                images,
+                srgb(above),
+                srgb(around),
+                srgb(below),
+            )
+        }
+    }
 }
 
 fn build(
@@ -270,23 +288,13 @@ fn build(
         }
     };
     let (color, density) = def.fog;
-    let (intensity, above, around, below) = def.ambient;
     commands.entity(*camera).insert((
         DistanceFog {
             color: srgb(color),
             falloff: FogFalloff::ExponentialSquared { density },
             ..default()
         },
-        // Gives metal something to reflect.
-        EnvironmentMapLight {
-            intensity,
-            ..EnvironmentMapLight::hemispherical_gradient(
-                &mut images,
-                srgb(above),
-                srgb(around),
-                srgb(below),
-            )
-        },
+        def.surroundings(&mut images),
     ));
     let file = format!("arenas/{id}.glb");
     commands.spawn((
@@ -425,12 +433,13 @@ fn turn(time: Res<Time>, mut parts: Query<(&Spin, &mut Transform)>) {
 
 fn swing(
     time: Res<Time>,
+    fixed: Res<Time<Fixed>>,
     fight: Res<Match>,
     looks: Res<Looks>,
     mut parts: Query<(&Name, &Swing, &mut Transform)>,
 ) {
     let t = time.elapsed_secs();
-    let scene = current_scene(&fight.sim, &looks);
+    let scene = shown_scene(&fight, &looks, fixed.overstep_fraction());
     for (name, part, mut transform) in &mut parts {
         let angle = (t * part.pace + part.phase).sin() * part.angle;
         *transform = part.home;
@@ -439,7 +448,7 @@ fn swing(
         if let Some((_, scene, frame)) = scene
             && let Some(prop) = scene.props.iter().find(|prop| prop.0 == name.as_str())
         {
-            let (place, angle) = prop_at(prop, part.home.translation, frame.into());
+            let (place, angle) = prop_at(prop, part.home.translation, frame);
             transform.translation = place;
             if let Some(angle) = angle {
                 transform.rotation = part.home.rotation * Quat::from_rotation_z(angle);
@@ -469,15 +478,16 @@ fn storm(
         // Ends a flash that is already visible.
         *power = 0.0;
         *due = 1.0;
+    } else {
+        *due -= time.delta_secs();
+        if *due <= 0.0 {
+            *due = particles.range(3.5, 9.0);
+            *power = particles.range(0.6, 1.0);
+        } else if *power <= 0.0 {
+            return;
+        }
+        *power = (*power - time.delta_secs() * 2.2).max(0.0);
     }
-    *due -= time.delta_secs();
-    if *due <= 0.0 {
-        *due = particles.range(3.5, 9.0);
-        *power = particles.range(0.6, 1.0);
-    } else if *due < 0.0 || *power <= 0.0 {
-        return;
-    }
-    *power = (*power - time.delta_secs() * 2.2).max(0.0);
     // Flickers twice before it dies.
     let flash = *power * (0.6 + 0.4 * (*power * 34.0).sin());
     for (_, sky) in skies.iter_mut() {

@@ -7,7 +7,8 @@ use bevy::light::DirectionalLightShadowMap;
 use bevy::post_process::bloom::Bloom;
 use bevy::post_process::effect_stack::Vignette;
 use bevy::prelude::*;
-use bevy::render::render_resource::TextureFormat;
+use bevy::render::render_resource::{AsBindGroup, TextureFormat};
+use bevy::shader::ShaderRef;
 use bevy::window::PrimaryWindow;
 use devilish_sim::{Event, Phase};
 
@@ -15,7 +16,7 @@ use crate::arena::Flare;
 use crate::bridge::{FightEvent, Match};
 use crate::cli::Options;
 use crate::flow::Flow;
-use crate::model::{Body, Looks, Shot, current_scene};
+use crate::model::{Body, Looks, Shot, current_scene, shown_scene};
 use crate::save::{Quality, Save};
 
 /// Colours of the visual identity.
@@ -45,7 +46,8 @@ pub struct Eye;
 
 /// Moves the camera.
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Shake>()
+    app.add_plugins(UiMaterialPlugin::<Enlarged>::default())
+        .init_resource::<Shake>()
         .insert_resource(ClearColor(palette::IRON))
         .add_systems(PreStartup, spawn_camera)
         .init_resource::<Aim>()
@@ -57,12 +59,25 @@ pub fn plugin(app: &mut App) {
 #[derive(Component)]
 struct Screen;
 
+/// The scene, enlarged along its edges instead of in steps, see `enlarge.wesl`.
+#[derive(Asset, AsBindGroup, TypePath, Clone)]
+struct Enlarged {
+    #[texture(0)]
+    scene: Handle<Image>,
+}
+
+impl UiMaterial for Enlarged {
+    fn fragment_shader() -> ShaderRef {
+        "shaders/enlarge.wesl".into()
+    }
+}
+
 /// Largest height of the scene in pixels. Text and displays always use every pixel.
 fn lines(quality: Quality) -> u32 {
     match quality {
         Quality::Low => 900,
         Quality::Medium => 1080,
-        Quality::High => 1200,
+        Quality::High => 1160,
         Quality::Ultra => u32::MAX,
     }
 }
@@ -83,6 +98,7 @@ fn limit_resolution(
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&mut RenderTarget, &mut Projection), With<Eye>>,
     mut images: ResMut<Assets<Image>>,
+    mut enlarged: ResMut<Assets<Enlarged>>,
     old: Query<Entity, With<Screen>>,
     mut last: Local<Option<UVec2>>,
 ) {
@@ -117,7 +133,7 @@ fn limit_resolution(
     ));
     commands.spawn((
         Screen,
-        ImageNode::new(image).with_mode(NodeImageMode::Stretch),
+        MaterialNode(enlarged.add(Enlarged { scene: image })),
         Node {
             position_type: PositionType::Absolute,
             width: percent(100),
@@ -229,11 +245,11 @@ fn react(
     }
 }
 
-/// Keeps both fighters in view.
 /// Distance to what the camera of a film scene looks at.
 #[derive(Resource, Default)]
 pub struct Aim(pub Option<f32>);
 
+/// Keeps both fighters in view.
 pub fn follow(
     mut aim: ResMut<Aim>,
     fight: Res<Match>,
@@ -254,11 +270,11 @@ pub fn follow(
     let wobble = Vec3::new((t * 1.3).sin(), (t * 1.7).cos(), 0.0) * shake.0;
     shake.0 = (shake.0 - time.delta_secs() * 0.4).max(0.0);
     let blend = fixed.overstep_fraction();
-    if let Some((winner, scene, frame)) = current_scene(&fight.sim, &looks) {
+    if let Some((winner, scene, frame)) = shown_scene(&fight, &looks, blend) {
         let facing = fight.sim.state.fighters[winner].facing as f32;
         let origin = fight.position(winner, blend);
-        let (eye, focus) = shot_at(&scene.shots, frame.into());
-        let fixed = frame >= scene.grounds;
+        let (eye, focus) = shot_at(&scene.shots, frame);
+        let fixed = frame >= f32::from(scene.grounds);
         let place = |(x, y, z): (f32, f32, f32)| {
             if fixed {
                 Vec3::new(x, y, z)
@@ -320,7 +336,7 @@ mod tests {
         let size = |x, y, quality| reduced(UVec2::new(x, y), quality);
         assert_eq!(
             size(3840, 2160, Quality::High),
-            Some(UVec2::new(2133, 1200))
+            Some(UVec2::new(2062, 1160))
         );
         assert_eq!(size(2560, 1080, Quality::High), None);
         assert_eq!(size(1920, 1080, Quality::Low), Some(UVec2::new(1600, 900)));

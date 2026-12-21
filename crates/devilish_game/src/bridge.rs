@@ -8,6 +8,7 @@ use bevy::prelude::*;
 use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
 use devilish_sim::data::{Dir, Kind, MAX_METER, Trigger};
 use devilish_sim::rng::Rng;
+use devilish_sim::world::Projectile;
 use devilish_sim::{
     Action, Ai, Event, FPS, FighterDef, InputFrame, MoveDef, Phase, Replay, Rules, Stance, Tally,
     World as Sim,
@@ -15,12 +16,12 @@ use devilish_sim::{
 
 use crate::arena::home;
 use crate::cli::Options;
-use crate::flow::{Drill, Flow, Mode, Setup, Side};
+use crate::flow::{Drill, Flow, Mode, Screen, Setup, Side};
 use crate::input::Players;
 use crate::loading::Ready;
 use crate::model::{Body, Looks};
 use crate::quit::Leave;
-use crate::training::Training;
+use crate::training::{Tape, Training};
 
 /// Millimetres per metre.
 const MM: f32 = 1000.0;
@@ -75,7 +76,9 @@ pub struct Match {
     /// The simulation.
     pub sim: Sim,
     /// Positions before the latest step, for smooth motion between steps.
-    pub previous: [(i32, i32); 2],
+    previous: [(i32, i32); 2],
+    /// State of the match before the latest step, for the same reason.
+    before: Before,
     source: Source,
     recording: Replay,
     /// ID of the arena.
@@ -86,6 +89,43 @@ pub struct Match {
     first: u32,
     /// Commands the game types for players who pressed the button for specials.
     typing: [VecDeque<InputFrame>; 2],
+}
+
+/// What has to be known of a step to draw pictures between it and the next one.
+#[derive(Clone, Default)]
+struct Before {
+    actions: [Option<(Action, u16, i32)>; 2],
+    phase: Option<(Phase, u32)>,
+    shots: Vec<Projectile>,
+}
+
+impl Before {
+    fn new(sim: &Sim) -> Self {
+        let state = &sim.state;
+        Self {
+            actions: state
+                .fighters
+                .each_ref()
+                .map(|f| Some((f.action, f.frame, f.vy))),
+            phase: Some((state.phase, state.phase_frame)),
+            shots: state.projectiles.clone(),
+        }
+    }
+}
+
+/// A fighter between two steps.
+#[derive(Clone, Copy, Debug)]
+pub struct Moment {
+    /// Frame of the action.
+    pub frame: f32,
+    /// Frame of the phase of the match.
+    pub phase_frame: f32,
+    /// Position along the arena.
+    pub x: f32,
+    /// Height.
+    pub y: f32,
+    /// Upward speed.
+    pub vy: f32,
 }
 
 /// Reads a fighter file.
@@ -216,6 +256,7 @@ impl Match {
         Self {
             recording: Replay::new(&sim),
             previous: positions(&sim),
+            before: Before::new(&sim),
             arena: home(&sim.defs[1].id).to_string(),
             tally: Tally::default(),
             first: sim.state.tick,
@@ -246,6 +287,7 @@ impl Match {
     fn begin_again(&mut self) {
         self.tally = Tally::default();
         self.previous = positions(&self.sim);
+        self.before = Before::new(&self.sim);
         self.recording = Replay::new(&self.sim);
         self.first = 0;
         self.typing = Default::default();
@@ -263,6 +305,11 @@ impl Match {
             }
         }
         live
+    }
+
+    /// True if only player one is a person.
+    fn alone(&self) -> bool {
+        matches!(&self.source, Source::Sides([Side::Player, other], _) if *other != Side::Player)
     }
 
     /// Steps since this match began.
@@ -311,6 +358,42 @@ impl Match {
         let (x, y) = self.previous[who];
         let now = &self.sim.state.fighters[who];
         to_scene(x, y).lerp(to_scene(now.x, now.y), blend)
+    }
+
+    /// The fighter `blend` of the way from the previous to the current step.
+    pub fn moment(&self, who: usize, blend: f32) -> Moment {
+        let state = &self.sim.state;
+        let now = &state.fighters[who];
+        let mix = |a: f32, b: f32| a + (b - a) * blend;
+        // A new action starts at its first frame, and a reset does not run backwards.
+        let same = self.before.actions[who]
+            .filter(|&(action, frame, _)| action == now.action && frame <= now.frame);
+        let phase = self
+            .before
+            .phase
+            .filter(|&(phase, frame)| phase == state.phase && frame <= state.phase_frame);
+        let (x, y) = self.previous[who];
+        Moment {
+            frame: same.map_or(now.frame.into(), |(_, frame, _)| {
+                mix(frame.into(), now.frame.into())
+            }),
+            phase_frame: phase.map_or(state.phase_frame as f32, |(_, frame)| {
+                mix(frame as f32, state.phase_frame as f32)
+            }),
+            x: mix(x as f32, now.x as f32),
+            y: mix(y as f32, now.y as f32),
+            vy: same.map_or(now.vy as f32, |(.., vy)| mix(vy as f32, now.vy as f32)),
+        }
+    }
+
+    /// Scene position of a projectile, `blend` of the way from the previous to the current step.
+    pub fn shot(&self, now: &Projectile, blend: f32) -> Vec3 {
+        let at = to_scene(now.x, now.y);
+        let old = self.before.shots.iter().find(|old| {
+            (old.owner, old.move_index) == (now.owner, now.move_index)
+                && (old.age == now.age || old.age + 1 == now.age)
+        });
+        old.map_or(at, |old| to_scene(old.x, old.y).lerp(at, blend))
     }
 }
 
@@ -480,7 +563,8 @@ pub fn plugin(app: &mut App) {
         .add_systems(PreUpdate, begin)
         .add_systems(Update, single_step)
         .add_systems(FixedUpdate, step)
-        .add_systems(Last, (save_recording, screenshot));
+        // The program ends right after the wish to quit: the recording has to notice it at once.
+        .add_systems(Last, (save_recording.after(crate::quit::leave), screenshot));
 }
 
 /// Replaces the match. Everything that belongs to the old one disappears.
@@ -490,6 +574,7 @@ pub fn begin(
     assets: Res<AssetFolder>,
     old: Query<Entity, Or<(With<Body>, With<Fleeting>)>>,
     mut ready: ResMut<Ready>,
+    mut flow: ResMut<Flow>,
     mut exit: MessageWriter<AppExit>,
 ) {
     if upcoming.0.is_none() {
@@ -510,15 +595,27 @@ pub fn begin(
         }
         Err(message) => {
             error!("{message}");
-            exit.write(AppExit::error());
+            if !flow.bypass_change_detection().retreat() {
+                exit.write(AppExit::error());
+            }
         }
     }
 }
 
 /// F3 advances a paused fight by one frame.
-fn single_step(keys: Res<ButtonInput<KeyCode>>, pause: Res<Pause>, mut fight: ResMut<Match>) {
-    if pause.0 && keys.just_pressed(KeyCode::F3) {
-        advance(&mut fight, [InputFrame::NONE; 2]);
+fn single_step(
+    keys: Res<ButtonInput<KeyCode>>,
+    pause: Res<Pause>,
+    flow: Res<Flow>,
+    mut fight: ResMut<Match>,
+    mut messages: MessageWriter<FightEvent>,
+) {
+    // Elsewhere it would let the clock run while the computer stands still.
+    let allowed = matches!(flow.mode, Mode::Training | Mode::Direct) && flow.screen != Screen::Card;
+    if pause.0 && allowed && keys.just_pressed(KeyCode::F3) {
+        for event in advance(&mut fight, [InputFrame::NONE; 2]) {
+            messages.write(FightEvent(event));
+        }
     }
 }
 
@@ -543,8 +640,20 @@ fn step(
         let inputs = fight.next_inputs([InputFrame::NONE; 2], &mut training, &flow.drill);
         advance(&mut fight, inputs);
     }
-    let wanted = players.specials();
-    let live = fight.type_specials(players.take(), wanted);
+    let mut wanted = players.specials();
+    let mut live = players.take();
+    if fight.alone() {
+        // Whoever plays alone may pick up any gamepad and use the whole keyboard.
+        live = [live[0].with(live[1].0), InputFrame::NONE];
+        wanted = [wanted[0] || wanted[1], false];
+    }
+    let live = if training.state == Tape::Recording {
+        // Player one controls the dummy, with its moves and from its side.
+        let [_, typed] = fight.type_specials([InputFrame::NONE, live[0]], [false, wanted[0]]);
+        [typed, InputFrame::NONE]
+    } else {
+        fight.type_specials(live, wanted)
+    };
     let inputs = fight.next_inputs(live, &mut training, &flow.drill);
     let events = advance(&mut fight, inputs);
     if flow.mode == Mode::Training && fight.sim.state.phase == Phase::Fight {
@@ -557,6 +666,7 @@ fn step(
 
 fn advance(fight: &mut Match, inputs: [InputFrame; 2]) -> Vec<Event> {
     fight.previous = positions(&fight.sim);
+    fight.before = Before::new(&fight.sim);
     fight.recording.push(inputs);
     let events = fight.sim.step(inputs);
     fight.tally.observe(0, &fight.sim, &events);
@@ -610,6 +720,26 @@ fn screenshot(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pictures_between_steps_move_evenly() {
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let def = load(&assets, "lucifer").unwrap();
+        let sim = close_fight([def.clone(), def], Rules::default(), 2400);
+        let mut fight = Match::new(sim, Source::sides([Side::Player; 2], 1));
+        let walk = [InputFrame(InputFrame::RIGHT), InputFrame::NONE];
+        for _ in 0..5 {
+            advance(&mut fight, walk);
+        }
+        let [a, b, c] = [0.0, 0.5, 1.0].map(|blend| fight.moment(0, blend));
+        assert_eq!((a.frame + 1.0, b.frame * 2.0), (c.frame, a.frame + c.frame));
+        assert!(a.x < b.x && b.x < c.x);
+        // A new action does not start with the end of the old one.
+        advance(&mut fight, [InputFrame(InputFrame::LP), InputFrame::NONE]);
+        let fighter = &fight.sim.state.fighters[0];
+        assert!(matches!(fighter.action, Action::Attack(_)));
+        assert_eq!(fight.moment(0, 0.0).frame, f32::from(fighter.frame));
+    }
 
     /// Every move of every fighter can be performed with the inputs made for it.
     #[test]

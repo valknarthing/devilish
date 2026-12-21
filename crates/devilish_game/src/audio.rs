@@ -52,7 +52,6 @@ pub struct Beat {
 }
 
 /// Loudness in decibels.
-const MUSIC: f32 = -15.0;
 const EFFECTS: f32 = -7.0;
 const VOICE: f32 = -3.0;
 /// Music and stingers step back for the announcer.
@@ -505,12 +504,24 @@ fn music(
     } else {
         "music_fight"
     };
+    let hush = if pause.0 && flow.screen != Screen::Card {
+        -12.0
+    } else if current_scene(&fight.sim, &looks).is_some() {
+        // Room for the sounds of a finisher.
+        -5.0
+    } else if voice.speaking.is_some() {
+        RESPECT
+    } else {
+        0.0
+    };
+    let volume = decibels(save.settings.music) + hush;
     let fade = |time| AudioTween::linear(Duration::from_millis(time));
     if current != Some(track) {
         debug!("music: {track}");
         channel.stop().fade_out(fade(800));
         let mut start = channel.play(sounds.files[track][0].clone());
-        start.with_volume(MUSIC).fade_in(fade(400));
+        // Set again below only when it changes, so it must be right from the start.
+        start.with_volume(volume).fade_in(fade(400));
         if track != "music_victory" {
             start.looped();
         }
@@ -523,17 +534,6 @@ fn music(
     {
         beat.position = channel.state(instance).position();
     }
-    let hush = if pause.0 && flow.screen != Screen::Card {
-        -12.0
-    } else if current_scene(&fight.sim, &looks).is_some() {
-        // Room for the sounds of a finisher.
-        -5.0
-    } else if voice.speaking.is_some() {
-        RESPECT
-    } else {
-        0.0
-    };
-    let volume = decibels(save.settings.music) + hush;
     if *last != Some(volume) {
         *last = Some(volume);
         channel.set_volume(volume).fade_in(fade(250));

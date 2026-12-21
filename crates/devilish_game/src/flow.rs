@@ -20,6 +20,8 @@ const DEMO: f32 = 60.0;
 const SCORES: f32 = 10.0;
 /// Seconds to decide whether to go on.
 const COUNTDOWN: u32 = 9;
+/// Seconds after a match in which buttons still belong to the fight.
+const REFLEX: f32 = 0.6;
 /// Shortest time of the versus card.
 const CARD: f32 = 2.6;
 /// Columns of the selection screen.
@@ -434,6 +436,15 @@ impl Flow {
         self.show(Screen::Menu);
     }
 
+    /// A match could not be prepared: back to the menu. False if even that has failed.
+    pub fn retreat(&mut self) -> bool {
+        let possible = !self.in_menus() && self.mode != Mode::Direct;
+        if possible {
+            self.leave();
+        }
+        possible
+    }
+
     fn title(&mut self) {
         self.orders.push(Order::Backdrop);
         self.show(Screen::Title);
@@ -496,6 +507,10 @@ impl Flow {
             return;
         }
         if !nav.any() {
+            return;
+        }
+        // Kicks meant for the fight must not choose anything here.
+        if matches!(self.screen, Screen::Continue | Screen::Result) && self.age < REFLEX {
             return;
         }
         match self.screen {
@@ -721,7 +736,11 @@ impl Flow {
                 let rules = self.rules(save.settings.seconds);
                 self.fight([fighter, opponent], rules, [Side::Player, side]);
             }
-            Mode::Versus | Mode::Demo | Mode::Direct => {
+            Mode::Demo => {
+                let rules = self.rules(save.settings.seconds);
+                self.fight([fighter, opponent], rules, [Side::Computer(75); 2]);
+            }
+            Mode::Versus | Mode::Direct => {
                 let rules = self.rules(save.settings.seconds);
                 self.fight([fighter, opponent], rules, [Side::Player; 2]);
             }
@@ -1287,6 +1306,11 @@ mod tests {
             };
             self.flow.finished(outcome, &mut self.save);
             self.orders.extend(self.flow.take_orders());
+            // The last kicks of the fight choose nothing.
+            let screen = self.flow.screen;
+            self.ok();
+            assert_eq!(self.flow.screen, screen);
+            self.wait(0.9);
         }
 
         /// Plays Arcade to the end and back to the menu. Returns true if the Devil was freed.

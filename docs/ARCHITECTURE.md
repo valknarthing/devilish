@@ -38,7 +38,7 @@ computer, dummy, random inputs, replay ─┤
 | `rumble` | Shakes gamepads |
 | `save` | Progress, settings, highscores as JSON, with a backup. Damaged files are kept, not overwritten |
 | `training` | Dummy, recorder, measured frame advantage |
-| `loading` | Black curtain until models, arena and shaders are ready. The match waits for it |
+| `loading` | Black curtain until models, arena and shaders are ready. The match waits for it. Things that appear only later (severed heads, stones, bats) stand before the camera behind it, so their shaders are built in time: add new ones to `rehearse` |
 | `model` | Fighters: clips, limb placement, weapons, wings, severed heads, and their material (`fighter.wesl`): velvet, light through skin and feathers, glow that grows with the Sin meter |
 | `stage` | Camera, shake, slow motion, image effects, picture quality |
 | `arena` | Scenery, sky, light, fog, fire, weather, from `assets/arenas/*.ron` |
@@ -61,10 +61,11 @@ replays need nothing new.
 
 ## Picture quality
 
-Quality limits the height of the scene to 900, 1080, 1440 or unlimited lines. If the window is larger,
-the 3D camera draws into an image that a second camera shows enlarged. The interface is always drawn
-with every pixel of the window. Measured on a GeForce RTX 3060 and a 3840x2160 screen in the Ninth
-Circle: 62 to 66 frames per second with high quality, about 155 with low quality.
+Quality limits the height of the scene to 900, 1080, 1160 or unlimited lines. If the window is larger,
+the 3D camera draws into an image that a second camera shows enlarged. `enlarge.wesl` does that along
+the edges, so slanted lines do not turn into steps; it costs about 0.4 ms at 3840x2160. The interface
+is always drawn with every pixel of the window. Measured on a GeForce RTX 3060 and a 3840x2160 screen in the Ninth
+Circle: 62 frames per second with high quality, about 125 with low quality, 22 with ultra.
 
 ## Damnations
 

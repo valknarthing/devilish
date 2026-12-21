@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
-use bevy::window::WindowMode;
+use bevy::window::{WindowCloseRequested, WindowFocused, WindowMode};
 use devilish_sim::Phase;
 
 use crate::audio::Jingles;
@@ -51,8 +51,44 @@ pub fn plugin(app: &mut App) {
     })
     .add_systems(
         Update,
-        (script, drive, obey, apply_settings).chain().in_set(Drive),
-    );
+        (script, watch_focus, drive, obey, apply_settings)
+            .chain()
+            .in_set(Drive),
+    )
+    .add_systems(PostUpdate, keep_settings);
+}
+
+/// Pauses when another program comes to the front. Automated runs go on.
+fn watch_focus(
+    mut events: MessageReader<WindowFocused>,
+    options: Res<Options>,
+    mut players: ResMut<Players>,
+) {
+    let automated = options.script.is_some()
+        || options.screenshot_at.is_some()
+        || options.mash.is_some()
+        || options.replay.is_some()
+        || options.autoplay;
+    if events.read().any(|event| !event.focused) && !automated {
+        players.lost = true;
+    }
+}
+
+/// Whoever closes the window on the options page means what they have set there.
+fn keep_settings(
+    mut wishes: MessageReader<Leave>,
+    mut closed: MessageReader<WindowCloseRequested>,
+    flow: Res<Flow>,
+    save: Res<Save>,
+    place: Res<Place>,
+) {
+    let leaving = wishes.read().count() + closed.read().count() > 0;
+    if leaving
+        && matches!(flow.screen, Screen::Options | Screen::Controls)
+        && let Err(problem) = save.store(&place)
+    {
+        error!("cannot save: {problem}");
+    }
 }
 
 fn drive(
@@ -65,6 +101,7 @@ fn drive(
     mut players: ResMut<Players>,
     mut pause: ResMut<Pause>,
     mut training: ResMut<Training>,
+    mut clock: ResMut<Time<Virtual>>,
 ) {
     let flow = flow.bypass_change_detection();
     let before = flow.screen;
@@ -72,12 +109,15 @@ fn drive(
     flow.tick(time.delta_secs().min(0.1), ready.0);
     let mut navs = std::mem::take(&mut players.nav);
     if flow.waiting {
-        if players.escape {
+        // Start is never bound: players without a keyboard get out too.
+        if players.escape || navs.iter().any(|nav| nav.start) {
             flow.stop_waiting();
         } else {
             let mut changed = save.bypass_change_detection().clone();
             flow.bind(players.key, players.button, &mut changed);
             save.set_if_neq(changed);
+            // The new key is still held and may be a direction now.
+            players.settle = !flow.waiting;
         }
         return;
     }
@@ -87,9 +127,17 @@ fn drive(
         // Only for going back: it must never confirm anything.
         navs[0].ok = false;
     }
-    if std::mem::take(&mut players.lost) && flow.fighting() && flow.mode != Mode::Demo {
+    // On the card the fight is about to begin and has to wait then.
+    if flow.screen != Screen::Card
+        && std::mem::take(&mut players.lost)
+        && flow.fighting()
+        && flow.mode != Mode::Demo
+    {
         // Nobody loses a round to an empty battery.
         navs[0].start = true;
+    }
+    if players.any && (flow.screen == Screen::Title || flow.fighting() && flow.mode == Mode::Demo) {
+        navs[0].ok = true;
     }
     if flow.fighting() && flow.mode != Mode::Demo {
         // Kicks are kicks here, not choices.
@@ -130,6 +178,12 @@ fn drive(
         players.mute();
     }
     pause.set_if_neq(Pause(flow.paused()));
+    // Behind the card everything has to settle, but a paused fight is a still picture.
+    if flow.paused() && flow.screen != Screen::Card {
+        clock.pause();
+    } else {
+        clock.unpause();
+    }
 }
 
 fn obey(
@@ -192,7 +246,9 @@ fn obey(
             Ok(next) => upcoming.0 = Some(next),
             Err(problem) => {
                 error!("{problem}");
-                exit.write(AppExit::error());
+                if !flow.bypass_change_detection().retreat() {
+                    exit.write(AppExit::error());
+                }
             }
         }
     }
@@ -201,11 +257,15 @@ fn obey(
 fn apply_settings(
     mut save: ResMut<Save>,
     keys: Res<ButtonInput<KeyCode>>,
+    place: Res<Place>,
     mut options: ResMut<Options>,
     mut window: Single<&mut Window>,
 ) {
     if keys.just_pressed(KeyCode::F11) {
         save.settings.fullscreen = !save.settings.fullscreen;
+        if let Err(problem) = save.store(&place) {
+            error!("cannot save: {problem}");
+        }
     }
     // Automated runs keep their window.
     let free = options.script.is_none() && options.screenshot_at.is_none();

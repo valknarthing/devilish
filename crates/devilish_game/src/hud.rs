@@ -379,7 +379,8 @@ fn announcement(fight: &Match, looks: &Looks, hidden: bool) -> (String, String) 
     match state.phase {
         Phase::Intro if state.phase_frame < 18 => line("", ""),
         Phase::Intro => {
-            let decisive = state.wins == [fight.sim.rules.rounds_to_win - 1; 2];
+            let needed = fight.sim.rules.rounds_to_win;
+            let decisive = needed > 1 && state.wins == [needed - 1; 2];
             let number = ["I", "II", "III", "IV", "V"][usize::from(state.round - 1).min(4)];
             line(
                 &format!("Round {number}"),

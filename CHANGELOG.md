@@ -6,7 +6,8 @@
   screen, then moves to the beat of the title theme
 - New light in all arenas: armour reflects the surroundings, light falls between columns and through
   windows, fires glow in the haze and cast shadows, floors shine, and the background is softly blurred
-- High picture quality draws at most 1200 lines on large screens, to stay above 60 pictures a second
+- High picture quality draws at most 1160 lines on large screens, to stay above 60 pictures a second,
+  and enlarges them along their edges: slanted lines and feathers no longer turn into steps
 - Menus keep their size after changing the picture quality
 - Repainted fighters: metal, engraved edges, cloth, leather, skin and feathers have their own
   colours instead of one tint; paler outline lights, new portraits and colours for mirror matches
@@ -33,6 +34,15 @@
   pendulum is a ground blade. Damnations throw stone, ice and flesh with real surfaces
 - Flames and drops of the chandelier, and hands and gears of the clock, no longer move away from
   the parts they belong to
+- Movement is smooth on screens with more than 60 pictures a second: limbs, weapons and projectiles
+  follow between the steps of the rules, and effects look the same at every speed
+- Fine textures no longer flicker or darken in the distance, and flashes are no longer flat discs
+- The game pauses when its window loses the focus or a gamepad is lost, stores options when the
+  window is closed on them, and returns to the menu if a match cannot be loaded
+- Severed heads, stones and bats no longer appear late in the first Damnations after a new installation
+- A press left over from the fight no longer skips the result or the offer to continue
+- Music at volume 0 is silent, and new pieces start at the chosen volume
+- Losers kneel on the floor in "Bow", "Last Hour" and "Harvest" instead of above it
 - Quitting no longer crashes the graphics driver when new shaders are requested at the last moment
 - Tools for generated music (MusicGen) and sound effects (Stable Audio Open) in `tools/audio/`
 - New sound effects for hits, swings, blocks, throws, falls, every magic and the Damnations,

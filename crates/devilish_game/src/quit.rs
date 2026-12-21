@@ -23,7 +23,7 @@ pub struct Leave;
 
 /// Number of shaders that are being compiled.
 #[derive(Resource, Clone, Default)]
-struct Busy(Arc<AtomicUsize>);
+pub struct Busy(Arc<AtomicUsize>);
 
 /// Ends the game properly.
 pub fn plugin(app: &mut App) {
@@ -41,7 +41,7 @@ fn count(cache: Res<PipelineCache>, busy: Res<Busy>) {
         .store(cache.waiting_pipelines().count(), Ordering::Relaxed);
 }
 
-fn leave(
+pub fn leave(
     mut wishes: MessageReader<Leave>,
     mut closed: MessageReader<WindowCloseRequested>,
     time: Res<Time<Real>>,

@@ -17,4 +17,5 @@
 | Voice of the announcer | designed and spoken for this project with [ElevenLabs](https://elevenlabs.io), `tools/audio/voice.py` | terms of the paid ElevenLabs plan, to be checked before a public release |
 | Older sounds and the fallback music | made for this project, `tools/build_audio.py` | project |
 | Instruments of the music | FluidR3 GM sound font by Frank Wen | MIT |
+| Method for enlarging the picture in `assets/shaders/enlarge.wesl` | after [FidelityFX Super Resolution 1.0](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (EASU) by AMD, Copyright (c) 2021 Advanced Micro Devices, Inc., rewritten for this project | MIT, text at the end of the shader |
 | Sound playback | [bevy_kira_audio](https://github.com/NiklasEi/bevy_kira_audio) | MIT or Apache-2.0 |

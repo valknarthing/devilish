@@ -699,11 +699,17 @@ fn result(pen: &Pen, page: Parent, flow: &Flow, cast: &Cast) {
         return;
     }
     pen.frame(page, (560.0, 320.0, 800.0, 620.0));
+    // A victory in Survival has the longest list.
+    let step = if flow.mode == Mode::Survival {
+        50.0
+    } else {
+        56.0
+    };
     let mut y = 360.0;
     let mut row = |page: Parent, name: &str, value: String, color: Color| {
         pen.line(page, (630.0, y, 660.0), -1, name, 42.0, color, false);
         pen.line(page, (630.0, y, 660.0), 1, &value, 42.0, color, false);
-        y += 56.0;
+        y += step;
     };
     let won = winner == Some(0);
     if won {
