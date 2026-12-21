@@ -28,6 +28,10 @@
   (High and Ultra). In the Aerie rain falls into the puddles
 - Fuller arenas: fallen weapons, skulls, rubble, banners, books, tombs, coffins, laid tables, masks,
   lanterns and cages; behind them stranded longships, frozen waterfalls, lava falls and far towers
+- Finer scenery: wrought fire bowls with real coals and an own crown in each arena, tongues of flame
+  instead of soft dots, hewn steps before the throne, an engraved halo, lava with a crust, frozen
+  waterfalls that cling to the rock, finer rubble, and open lamps in the cathedral
+- "Cast Out" leaves the tail of a comet instead of a column of dots
 - Objects that hold up from close: forged swords, spears, axes and hammers with a look of their own in
   every arena, real skulls, a rose window of leaded glass, a new throne between cloudy rubies, a
   chandelier with curved arms and glass drops, an old tree with bark, and an engraved clock whose

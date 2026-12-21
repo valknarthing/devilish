@@ -12,6 +12,7 @@ from mathutils import Matrix, Vector, noise
 
 sys.path.insert(0, str(Path(__file__).parent))
 import forge
+import scenery
 from clutter import dress
 from kit import (CENTRE, ROOT, band, bevel, boulder, build, copy, export, join, lamp, lathe, place, plain, prism, prop,
                  scene, textured)
@@ -135,13 +136,9 @@ def arch(name, span, spring, rise, depth, width, mat, pointed=True, steps=14):
     return build(name, verts, faces, mat, smooth=False)
 
 
-def brazier(number, position, iron, coals, rim):
-    parts = [lathe("stand", [(0.34, 0), (0.3, 0.06), (0.07, 0.16), (0.055, 0.8), (0.09, 0.86), (0.055, 0.92), (0.07, 1.16)], iron, steps=16),
-             lathe("bowl", [(0.07, 1.14), (0.3, 1.2), (0.47, 1.4), (0.5, 1.46), (0.45, 1.45), (0.3, 1.33)], iron, steps=24),
-             lathe("rim", [(0.5, 1.43), (0.53, 1.46), (0.5, 1.49), (0.46, 1.46)], rim, steps=24),
-             lathe("coals", [(0.44, 1.38), (0.3, 1.43), (0.1, 1.45)], coals, steps=12)]
-    place(join(parts, "brazier"), position)
-    lamp(f"lamp_{number}", Vector(position) + Vector((0, 0, 1.6)))
+def brazier(number, position, kind):
+    # Four parts used to take two random numbers each.
+    scenery.aside(lambda: scenery.brazier(number, position, kind), 8)
 
 
 def chain(name, points, mat, link=0.22, thick=0.035):
@@ -255,7 +252,7 @@ def helheim():
     for i, (x, y, s) in enumerate([(-24, 40, 15), (-6, 60, 22), (15, 52, 18), (34, 44, 14), (-42, 52, 20)]):
         static.append(place(boulder("mountain", (s, s * 0.7, s * 1.1), snow if i % 2 else rock, detail=5, seed=i + 20), (x, y, -2)))
     for number, (x, y) in enumerate(((-4.4, 4.9), (4.4, 4.9), (-3.4, 10.0), (3.4, 10.0))):
-        brazier(number, (x, y, 0.03), iron, rune, silver)
+        brazier(number, (x, y, 0.03), "helheim")
     dress("helheim", static)
     join(static, "ground")
     prop("helgate", 7.6, (0, 13.2, -0.1))
@@ -354,7 +351,8 @@ def cathedral():
     prop("altar", 5.6, (0, 14.6, 0.6))
     # A chandelier of iron that swings.
     for number, (x, y, z) in enumerate(((0, 6.8, 6.2), (0, 11.4, 7.0))):
-        parts = [lathe("hoop", [(1.1, 0), (1.16, 0.04), (1.1, 0.12), (1.04, 0.04), (1.1, 0)], iron, steps=32)]
+        # Two open hoops with a lattice between them.
+        parts = scenery.aside(lambda: scenery.hoops(1.1, 0.0, 0.12, iron), 2)
         parts += [box("bar", (2.2, 0.06, 0.05), iron, (0, 0, 0.03), (0, 0, a)) for a in (0, math.pi / 2)]
         bits = []
         for k in range(12):
@@ -392,8 +390,8 @@ def throne():
             static.append(place(bevel(hexagon, 0.02), (x, y, random.uniform(-0.014, 0))))
     for i in range(9):
         crack((0, 6.5, 0), math.pi + math.pi * (i + 0.5) / 9, random.uniform(4, 9), 0.024, vein, static, limit=12)
-    for k in range(4):
-        static.append(place(prism("step", ring(4.2 - k * 0.5, 6), 0.22 * k, 0.22 * (k + 1), floor), (0, 10.6, 0)))
+    hewn = textured("Hewn", "marble_01", (0.2, 0.15, 0.17), 0.45)
+    static.append(scenery.aside(lambda: scenery.stairs(4.2, 4, 0.22, 0.5, hewn, gold, (0, 10.6, 0)), 8))
     # Pillars: bundles of black hexagonal rods, broken off at different heights.
     for side in (-1, 1):
         for n, (x, y) in enumerate(((6.4, 4.6), (7.0, 8.6), (7.2, 12.8), (10.8, 6.2), (11.5, 11.0))):
@@ -427,7 +425,7 @@ def throne():
             static.append(build("banner", verts, faces, velvet, smooth=True))
             static.append(box("pole", (2.0, 0.06, 0.06), gold, (x, y + 1.4, 8.2)))
     for number, (x, y) in enumerate(((-4.2, 5.0), (4.2, 5.0), (-3.3, 9.0), (3.3, 9.0))):
-        brazier(number, (x, y, 0), iron, vein, gold)
+        brazier(number, (x, y, 0), "throne")
     dress("throne", static)
     join(static, "ground")
     prop("throne_2", 7.0, (0, 10.9, 0.88), metal=True)
@@ -667,7 +665,7 @@ def ossuary():
             points.append(CENTRE + Vector((math.cos(a) * 12 * math.cos(b), math.sin(a) * 11 * math.cos(b), 5.5 + 6.5 * math.sin(b))))
         static.append(tube("rib", points, [0.34] * 9, wall, sides=6))
     for number, (x, y) in enumerate(((-3.9, 5.4), (3.9, 5.4), (-6.9, 7.6), (6.9, 7.6))):
-        brazier(number, (x, y, 0), iron, ghost, brass)
+        brazier(number, (x, y, 0), "ossuary")
     for x, y in ((-5.2, 4.5), (5.4, 4.4), (-2.4, 9.6), (2.6, 9.5), (-8.2, 4.0), (8.3, 4.2)):
         candles((x, y, 0), 10, 0.5, wax, flame, static)
     # Loose bones.
@@ -796,7 +794,7 @@ def ninth():
         static.append(place(boulder("cliff", (s, s * 0.7, h), rock, detail=5, seed=i + 50), (x, y, -2)))
     static.append(box("shelf", (13, 8, 1.4), rock, (0, 19.5, -1.4)))
     for number, (x, y) in enumerate(((-4.4, 4.8), (4.4, 4.8), (-2.6, 10.6), (2.6, 10.6))):
-        brazier(number, (x, y, 0), iron, glow, gold)
+        brazier(number, (x, y, 0), "ninth")
     # Seven chains, one for every fighter who comes here. All are broken.
     for k in range(7):
         a = math.pi * (k + 0.5) / 7

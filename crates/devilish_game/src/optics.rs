@@ -299,7 +299,7 @@ fn torches(
     }
 }
 
-/// Lets light through the windows.
+/// Lets light through the windows and leaves out shadows that nobody would see.
 fn polish(
     mut commands: Commands,
     venue: Option<Res<Venue>>,
@@ -315,7 +315,9 @@ fn polish(
             let Ok(name) = surfaces.get(part) else {
                 continue;
             };
-            if name.0.starts_with("Glass") || name.0 == "Moon" {
+            if name.0.starts_with("Glass")
+                || ["Moon", "OldIce", "LavaFall", "Coal", "BowlTrim"].contains(&name.0.as_str())
+            {
                 commands.entity(part).insert(NotShadowCaster);
             }
         }

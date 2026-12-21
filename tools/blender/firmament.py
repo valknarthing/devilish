@@ -11,8 +11,9 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
+import scenery
 from clutter import dress
-from kit import CENTRE, band, bevel, boulder, build, column, export, join, lamp, lathe, place, plain, prism, prop, textured
+from kit import CENTRE, band, bevel, boulder, build, column, export, join, lathe, place, plain, prism, prop, textured
 
 FLOOR = textured("Floor", "marble_01", (0.17, 0.165, 0.2), 0.62)
 MARBLE = textured("Marble", "marble_rock_02", (0.30, 0.29, 0.33))
@@ -125,23 +126,15 @@ for i in range(46):
     a = random.uniform(0.1, math.pi - 0.1)
     d = random.uniform(5.6, 10.2)
     size = random.uniform(0.08, 0.42)
-    stone = boulder("rubble", (size, size * 0.8, size * 0.7), MARBLE, detail=2, seed=i)
+    stone = boulder("rubble", (size, size * 0.8, size * 0.7), MARBLE, detail=3 if size > 0.2 else 2, seed=i, tile=1.4)
     static.append(place(stone, CENTRE + Vector((math.cos(a) * d, math.sin(a) * d * 0.9, size * 0.25)), (random.random() * 6, 0, random.random() * 6)))
 fallen = lathe("fallen", [(0.46, 0), (0.45, 1.2), (0.43, 2.4), (0.43, 2.9)], MARBLE, steps=80, flute=0.11, top=2.6)
 static.append(place(fallen, (-5.9, 6.6, 0.44), (math.pi / 2, 0, 1.1)))
 
 # Fire bowls.
 for number, (x, y) in enumerate(((-4.3, 4.6), (4.3, 4.6), (-8.3, 1.9), (8.3, 1.9))):
-    bowl = [lathe("stand", [(0.34, 0), (0.3, 0.06), (0.07, 0.16), (0.055, 0.8), (0.09, 0.86), (0.055, 0.92), (0.07, 1.16)], IRON, steps=16),
-            lathe("bowl", [(0.07, 1.14), (0.3, 1.2), (0.47, 1.4), (0.5, 1.46), (0.45, 1.45), (0.3, 1.33)], IRON, steps=24),
-            lathe("rim", [(0.5, 1.43), (0.53, 1.46), (0.5, 1.49), (0.46, 1.46)], GOLD, steps=24),
-            lathe("coals", [(0.44, 1.38), (0.3, 1.43), (0.1, 1.45)], CRACK, steps=12)]
-    for k in range(4):
-        a = math.pi * k / 2 + 0.4
-        spike = prism("spike", [(-0.02, -0.05), (0.02, -0.05), (0, 0.06)], 0, 0.34, IRON)
-        bowl.append(place(spike, (math.cos(a) * 0.5, math.sin(a) * 0.5, 1.42), (0, 0.25 * math.cos(a), a)))
-    static.append(place(join(bowl, f"brazier_{number}"), (x, y, 0)))
-    lamp(f"lamp_{number}", (x, y, 1.6))
+    # The older bowl took sixteen random numbers.
+    scenery.aside(lambda: scenery.brazier(number, (x, y, 0), "firmament"), 16)
 
 # The mourning angel.
 prop("angel", 6.6, (0, 7.6, 0))
@@ -150,31 +143,9 @@ dress("firmament", static)
 join(static, "ground")
 
 # The broken halo in the sky.
+halo = scenery.engraved()
 for number, (start, end) in enumerate(((0.2, 1.25), (1.4, 2.5), (2.7, 3.35), (3.75, 4.9), (5.0, 5.95))):
-    verts, faces, parts = [], [], []
-    steps = max(8, int((end - start) * 26))
-    shape = [(-0.35, -0.3), (0.35, -0.42), (0.5, 0), (0.35, 0.42), (-0.35, 0.3)]
-    for i in range(steps + 1):
-        a = start + (end - start) * i / steps
-        ragged = random.uniform(-0.03, 0.03) if i in (0, steps) else 0
-        for r, depth in shape:
-            rr = 10.5 + r * 1.2
-            verts.append((rr * math.cos(a + ragged), depth, rr * math.sin(a + ragged)))
-    n = len(shape)
-    for i in range(steps):
-        for k in range(n):
-            m = (k + 1) % n
-            faces.append((i * n + k, i * n + m, (i + 1) * n + m, (i + 1) * n + k))
-    faces += [tuple(reversed(range(n))), tuple(range(steps * n, steps * n + n))]
-    parts.append(build("arc", verts, faces, GOLD))
-    count = max(1, int((end - start) / 0.26))
-    for k in range(count):
-        a = start + (end - start) * (k + 0.5) / count
-        length = 2.6 if k % 2 == 0 else 1.2
-        d, t = Vector((math.cos(a), 0, math.sin(a))), Vector((-math.sin(a), 0, math.cos(a)))
-        base = d * 11.0
-        spike = [base + t * 0.3, base + Vector((0, 0.16, 0)), base - t * 0.3, base - Vector((0, 0.16, 0)), base + d * length]
-        parts.append(build("ray", spike, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], GOLD))
+    parts = scenery.aside(lambda: scenery.halo_arc(start, end, halo))
     piece = join(parts, f"halo_{number}")
     middle = (start + end) / 2
     piece.location = Vector((math.cos(middle), 0, math.sin(middle))) * random.uniform(0.1, 1.0) + Vector((0, 25, 11.5))

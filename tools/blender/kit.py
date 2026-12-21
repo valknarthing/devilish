@@ -127,7 +127,7 @@ def lathe(name, profile, mat, steps=40, flute=0.0, top=None, **extra):
     return build(name, verts, faces, mat, smooth=True, **extra)
 
 
-def boulder(name, size, mat, detail=4, flat=False, seed=0.0):
+def boulder(name, size, mat, detail=4, flat=False, seed=0.0, tile=3.0):
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=detail, radius=1)
     ball = bpy.context.object
     verts = []
@@ -145,7 +145,7 @@ def boulder(name, size, mat, detail=4, flat=False, seed=0.0):
         verts.append(Vector(a * b for a, b in zip(p, size)))
     faces = [tuple(poly.vertices) for poly in ball.data.polygons]
     bpy.data.objects.remove(ball)
-    return build(name, verts, faces, mat, tile=3.0)
+    return build(name, verts, faces, mat, tile=tile)
 
 
 def column(name, stone, metal, height=6.4, broken=None):

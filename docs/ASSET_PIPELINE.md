@@ -60,6 +60,8 @@ Then renew the pictures: `tools/build_portraits.sh` and `tools/build_busts.sh`.
 Weapons, bones, rubble and other small things in all arenas come from `tools/blender/clutter.py`.
 What is seen from close in the Damnations (weapons, crystals, clock, window, candles, tree) is made in
 `tools/blender/forge.py`, which also paints their surfaces and loads the models in `art/raw/props/`.
+Fire bowls, steps, the halo, lava and frozen waterfalls are in `tools/blender/scenery.py`. Its random
+numbers are its own, so changes there do not move anything else.
 Rubies, stones, ice and flesh that fly around are in `assets/models/pieces.glb`:
 `blender -b --factory-startup -P tools/blender/pieces.py -- assets/models/pieces.glb`.
 The game finds them by their number, so their order must stay.

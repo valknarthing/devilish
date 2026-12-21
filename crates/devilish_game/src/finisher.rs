@@ -190,6 +190,7 @@ fn perform(
     stores: (Res<Stock>, Res<Bones>, Res<Pieces>),
     mut particles: ResMut<Particles>,
     mut before: Local<u16>,
+    mut flight: Local<Vec3>,
 ) {
     let (stock, bones, pieces) = stores;
     let Some((winner, scene, frame)) = current_scene(&fight.sim, &looks) else {
@@ -567,18 +568,39 @@ fn perform(
                 }
             }
             Act::Trail(magic) if runs => {
-                for _ in 0..particles.share(delta * 420.0) {
-                    let at = cast.hips + particles.any() * 0.34;
+                // Fire that streams behind the body, like the tail of a comet.
+                let moved = cast.hips - *flight;
+                *flight = cast.hips;
+                let wind = if (0.001..2.0).contains(&moved.length()) {
+                    -moved.normalize()
+                } else {
+                    Vec3::Y
+                };
+                let [r, g, b, _] = magic.color();
+                for _ in 0..particles.share(delta * 300.0) {
+                    let along = particles.range(0.0, 1.0);
+                    let at = cast.hips - moved * along * f32::from(moved.length() < 2.0)
+                        + particles.any() * 0.26;
+                    let core = particles.chance(0.3);
+                    let (speed, turn) = (particles.range(2.0, 5.0), particles.range(0.0, 6.3));
+                    let velocity = wind * speed + particles.any() * 0.5;
+                    let shine = if core { 0.6 } else { 0.28 };
                     particles.add(Particle {
                         position: at,
-                        velocity: Vec3::Y * 0.4,
-                        life: 0.5,
-                        size: (0.17, 0.02),
-                        color: magic.color().map(|c| c * 0.45),
-                        drift: 1.5,
+                        velocity,
+                        life: if core { 0.35 } else { 0.55 },
+                        size: (if core { 0.17 } else { 0.26 }, 0.05),
+                        color: [r * shine, g * shine, b * shine, 0.55],
+                        stretch: 0.2,
+                        drag: 1.0,
+                        drift: 0.8,
+                        sprite: crate::fx::Sprite::Flame,
+                        turn: (turn, 0.0),
                         ..default()
                     });
                 }
+                let count = particles.share(delta * 70.0);
+                particles.embers(cast.hips, count, [r, g, b, 1.0], 1.6);
             }
             Act::Shard if runs => {
                 let part = seconds(from) / (f32::from(to - from) / 60.0);

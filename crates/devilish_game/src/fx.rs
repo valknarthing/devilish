@@ -4,7 +4,7 @@
 //! covers. A fight needs a few hundred at most, so this stays cheap and easy to follow.
 
 use std::collections::VecDeque;
-use std::f32::consts::FRAC_1_SQRT_2;
+use std::f32::consts::{FRAC_1_SQRT_2, PI};
 
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::NoFrustumCulling;
@@ -163,12 +163,13 @@ impl Sprite {
                 (soft * (0.35 + 1.1 * cloud) - 0.12).clamp(0.0, 1.0)
             }
             Self::Flame => {
-                // A teardrop, round at the bottom and pointed at the top, eaten by noise.
-                let width = (1.0 - (y + 1.0) * 0.5).max(0.0).powf(0.6) * 0.75 + 0.08;
-                let shape =
-                    (1.0 - (x / width).powi(2)).max(0.0) * (1.0 - y.max(-1.0).abs().powi(3));
-                let lick = fractal(x * 3.0, y * 1.6 + 5.0);
-                (shape * (0.55 + lick) - 0.15).clamp(0.0, 1.0)
+                // Broad below, winding and pointed above, torn by noise the more the higher.
+                let high = ((y + 1.0) * 0.5).clamp(0.0, 1.0);
+                let x = x + 0.42 * high * (y * 3.4 + 0.8).sin() * (1.0 - 0.4 * high);
+                let width = (1.0 - high).powf(0.7) * 0.62 + 0.05;
+                let shape = (1.0 - (x / width).powi(2)).max(0.0) * (1.0 - y.abs().powi(4)).max(0.0);
+                let lick = fractal(x * 4.2, y * 1.5 + 5.0);
+                (shape * (0.75 + 0.9 * lick) - 0.12 - 0.5 * high * (1.0 - lick)).clamp(0.0, 1.0)
             }
             Self::Streak => (-x.abs() * 9.0).exp() * (1.0 - y * y).max(0.0),
             Self::Wisp => {
@@ -395,14 +396,16 @@ impl Particles {
             self.sparks(at, Vec3::Y, 1, 3.0 * force, [14.0, 4.0, 0.7, 1.0]);
         }
         let life = self.range(0.18, 0.42);
+        let (wide, turn) = (self.range(0.11, 0.24), self.range(0.0, 6.3));
         self.add(Particle {
             position: at,
             velocity,
             life,
-            size: (0.16 * force, 0.03),
+            size: (wide * force, 0.05),
             color: [5.0, 1.0, 0.12, 0.6],
-            stretch: 0.07,
+            stretch: 0.1,
             soft: 0.5,
+            turn: (turn, 0.0),
             sprite: Sprite::Flame,
             ..default()
         });
@@ -1863,7 +1866,9 @@ fn draw(
             (right * size, Vec3::Y.cross(right) * size)
         } else if streak.length() > size {
             let side = streak.cross(view).normalize_or(Vec3::X) * size;
-            (side, streak)
+            // Every other flame is mirrored.
+            let mirrored = particle.sprite == Sprite::Flame && particle.turn.0 > PI;
+            (if mirrored { -side } else { side }, streak)
         } else {
             let angle = particle.turn.0 + particle.turn.1 * particle.age;
             let (sin, cos) = angle.sin_cos();

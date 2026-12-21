@@ -10,6 +10,7 @@ import random
 from mathutils import Matrix, Vector
 
 import forge
+import scenery
 from forge import jewel, load, worn
 from kit import boulder, build, join, lathe, place, plain, prism, textured
 
@@ -48,7 +49,7 @@ def rubble(static, mat, count, low, high, size=(0.05, 0.4), y0=1.6):
         # Many small stones, few large ones.
         s = size[0] + (size[1] - size[0]) * dice.random() ** 3
         x, y = around(low, high, y0)
-        stone = boulder("rubble", (s, s * dice.uniform(0.6, 1), s * dice.uniform(0.45, 0.9)), mat, detail=2, seed=i * 0.7 + 100)
+        stone = boulder("rubble", (s, s * dice.uniform(0.6, 1), s * dice.uniform(0.45, 0.9)), mat, detail=3 if s > 0.2 else 2, seed=i * 0.7 + 100, tile=1.4)
         static.append(place(stone, (x, y, s * 0.2), (0, 0, dice.random() * 6)))
 
 
@@ -313,41 +314,6 @@ def tower(static, stone, glow, position, height, width, spire=1.0):
     static.append(place(join(parts, "tower"), position, (0, 0, dice.uniform(-0.1, 0.1))))
 
 
-def streams(static, mat, names, starts, end, flat=0.05, sides=7):
-    """Lava or ice that runs down over the rocks called `names`, from (x, height), `width` thick."""
-    rocks = [(o, o.matrix_world.inverted()) for o in static if o.name.startswith(names)]
-
-    def surface(x, z):
-        """The nearest rock behind the fight, seen from the front."""
-        hits = []
-        for rock, inverse in rocks:
-            start, far = inverse @ Vector((x, 11, z)), inverse @ Vector((x, 60, z))
-            found, at, _, _ = rock.ray_cast(start, (far - start).normalized())
-            if found:
-                hits.append((rock.matrix_world @ at).y)
-        return min(hits, default=None)
-
-    def flush(path, width):
-        if len(path) > 3:
-            radii = [width * (0.35 + 0.65 * k / len(path)) * dice.uniform(0.7, 1.3) for k in range(len(path))]
-            radii[0] = width * 0.1
-            static.append(pipe("fall", path, radii, mat, sides=sides))
-
-    for x, z, width in starts:
-        path = []
-        while z > end:
-            y = surface(x, z)
-            # Where one rock ends and the next is far behind, the stream begins again.
-            if path and (y is None or abs(y - path[-1][1]) > 0.9):
-                flush(path, width)
-                path = []
-            if y is not None:
-                path.append((x, y - flat, z))
-            x += dice.uniform(-0.16, 0.16)
-            z -= 0.3
-        flush(path, width)
-
-
 # ---------------------------------------------------------------------------------------------
 
 
@@ -401,9 +367,9 @@ def helheim(static):
     skulls(static, bone, dark, 14, 6.0, 9.0)
     rubble(static, stone, 60, 5.9, 9.5, (0.05, 0.3))
     # Frozen waterfalls, with the light of the dead behind the ice.
-    ice = forge.gemstone("OldIce", (0.28, 0.45, 0.56), (0.05, 0.2, 0.34), 0.4, 17)
-    starts = [(side * (6.4 + 0.55 * k + dice.uniform(-0.2, 0.2)), dice.uniform(3.5, 9.5), dice.uniform(0.1, 0.34)) for side in (-1, 1) for k in range(12)]
-    streams(static, ice, ("cliff",), starts, 0.0, 0.0, sides=6)
+    ice = forge.gemstone("OldIce", (0.5, 0.66, 0.76), (0.05, 0.19, 0.32), 0.4, 17, 0.24)
+    falls = [(side * x, z, w) for side in (-1, 1) for x, z, w in ((6.9, 6.6, 1.5), (8.7, 8.8, 2.1), (10.8, 7.2, 1.7), (12.9, 9.4, 2.3))]
+    scenery.aside(lambda: scenery.ice_falls(static, ("cliff",), falls, 0.0, ice))
     for x, y, h, w in ((-17, 46, 19, 2.4), (-13, 50, 27, 3.0), (18, 44, 22, 2.6), (23, 50, 15, 2.2)):
         tower(static, stone, light, (x, y, 0), h, w, 1.3)
 
@@ -576,7 +542,8 @@ def ninth(static):
         skull_heap(static, bone, dark, (x, y, 0), 0.6, 26)
     rubble(static, stone, 80, 5.2, 8.0, (0.04, 0.3))
     # Lava runs down the cliffs, and the Devil's city stands behind them.
-    streams(static, ember, ("cliff", "under"), ((-9.6, 9, 0.13), (-12.6, 11.5, 0.2), (-15.2, 8, 0.12), (9.8, 10, 0.16), (13.0, 12.5, 0.22), (16.4, 9, 0.13), (-19, 13, 0.24), (20, 14, 0.24)), -1.2)
+    falls = ((-9.6, 9, 0.24), (-12.6, 11.5, 0.42), (-15.2, 8, 0.24), (9.8, 10, 0.3), (13.0, 12.5, 0.45), (16.4, 9, 0.26), (-19, 13, 0.5), (20, 14, 0.5))
+    scenery.aside(lambda: scenery.lava_falls(static, ("cliff", "under"), falls, -1.2))
     for x, y, h, w in ((-9, 34, 22, 1.9), (9.5, 35, 25, 2.1), (-17, 42, 30, 2.8), (18, 43, 27, 2.6), (-27, 46, 22, 2.6), (28, 46, 24, 2.6)):
         tower(static, rock, ember, (x, y, -2), h, w, 1.4)
 

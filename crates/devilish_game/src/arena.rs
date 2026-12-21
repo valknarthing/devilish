@@ -9,7 +9,7 @@ use bevy::shader::ShaderRef;
 use serde::Deserialize;
 
 use crate::bridge::{AssetFolder, Match};
-use crate::fx::{Layer, Particle, Particles};
+use crate::fx::{self, Layer, Particle, Particles};
 use crate::model::{Looks, Scene, prop_at, shown_scene};
 use crate::optics::Optics;
 use crate::save::{Quality, Save};
@@ -532,12 +532,16 @@ fn burn(
             soft: 0.6,
             ..default()
         });
-        fire.due += time.delta_secs() * 46.0;
+        fire.due += time.delta_secs() * 64.0;
         while fire.due >= 1.0 {
             fire.due -= 1.0;
             let around = particles.flat(0.3);
             let spark = particles.chance(0.12);
-            let speed = particles.range(0.9, 1.9);
+            let speed = particles.range(0.9, 2.1);
+            // The core is hotter and lower than the tongues around it.
+            let core = particles.chance(0.35);
+            let turn = particles.range(0.0, 6.3);
+            let wide = particles.range(0.16, 0.29);
             let position = place.translation() + around - Vec3::Y * 0.14;
             let [r, g, b, a] = flame;
             particles.add(if spark {
@@ -553,11 +557,20 @@ fn burn(
             } else {
                 Particle {
                     position,
-                    velocity: Vec3::new(-around.x * 1.2, speed, -around.z * 1.2),
-                    life: 0.5,
-                    size: (0.3, 0.06),
-                    color: [r, g, b, a],
-                    stretch: 0.14,
+                    velocity: Vec3::new(-around.x * 1.1, speed, -around.z * 1.1)
+                        * if core { 0.6 } else { 1.0 },
+                    life: if core { 0.4 } else { 0.55 },
+                    size: (if core { wide * 1.1 } else { wide }, 0.05),
+                    color: if core {
+                        [r * 1.3 + 0.8, g * 1.5 + 0.7, b * 1.4 + 0.4, a]
+                    } else {
+                        [r, g, b, a]
+                    },
+                    stretch: if core { 0.26 } else { 0.2 },
+                    drift: 0.6,
+                    sprite: fx::Sprite::Flame,
+                    turn: (turn, 0.0),
+                    soft: 0.15,
                     ..default()
                 }
             });
