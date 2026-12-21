@@ -20,7 +20,145 @@
           "bone": "RightHand",
           "grip": "Right"
         }
+      ],
+      "paint": [
+        {
+          "to": "#6d7886",
+          "contrast": 1.2,
+          "polish": 0.7
+        },
+        {
+          "to": "#d2c09a",
+          "hue": [
+            40,
+            25
+          ],
+          "colour": [
+            0.15,
+            0.3
+          ],
+          "value": [
+            0.35,
+            0.5
+          ]
+        }
       ]
+    }
+  ],
+  "paint": [
+    {
+      "to": "#2b2046",
+      "metal": [
+        0.25,
+        0.1
+      ],
+      "value": [
+        0.5,
+        0.4
+      ],
+      "contrast": 1.1
+    },
+    {
+      "to": "#4a3024",
+      "metal": [
+        0.25,
+        0.1
+      ],
+      "hue": [
+        25,
+        30
+      ],
+      "colour": [
+        0.2,
+        0.3
+      ],
+      "value": [
+        0.5,
+        0.4
+      ]
+    },
+    {
+      "to": "#77828e",
+      "metal": [
+        0.15,
+        0.35
+      ],
+      "contrast": 1.25,
+      "polish": 0.65
+    },
+    {
+      "to": "#cfd8e0",
+      "metal": [
+        0.15,
+        0.35
+      ],
+      "value": [
+        0.42,
+        0.55
+      ],
+      "polish": 0.6
+    },
+    {
+      "to": "#b3a3bd",
+      "metal": [
+        0.35,
+        0.15
+      ],
+      "value": [
+        0.48,
+        0.6
+      ],
+      "contrast": 1.3
+    },
+    {
+      "to": "#5c5669",
+      "bones": [
+        "Head",
+        "headfront",
+        "head_end"
+      ],
+      "value": [
+        0.55,
+        0.45
+      ],
+      "metal": [
+        0.4,
+        0.2
+      ]
+    },
+    {
+      "to": "#74727f",
+      "bones": [
+        "Head",
+        "headfront",
+        "head_end"
+      ],
+      "metal": [
+        0.15,
+        0.35
+      ],
+      "polish": 1.4
+    },
+    {
+      "to": "#d6a850",
+      "bones": [
+        "Head",
+        "headfront",
+        "head_end"
+      ],
+      "metal": [
+        0.2,
+        0.4
+      ],
+      "hue": [
+        42,
+        30
+      ],
+      "colour": [
+        0.08,
+        0.16
+      ],
+      "polish": 0.6
     }
   ]
 }

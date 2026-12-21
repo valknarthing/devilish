@@ -391,9 +391,8 @@ pub struct Look {
     guard: Option<(f32, f32)>,
     /// Colours of player two when both choose this fighter.
     second: Dye,
-    /// Own colours on top of the textures, and the light that outlines the fighter.
-    #[serde(default)]
-    pub grade: Grade,
+    /// Colour of the light behind the fighter.
+    rim: (f32, f32, f32),
     intro: (String, f32, f32),
     victory: (String, f32, f32),
     strikes: HashMap<String, Strike>,
@@ -452,64 +451,6 @@ fn skin_or_gold([r, g, b]: [f32; 3]) -> f32 {
         0.0
     };
     warm * smooth(0.28, 0.45, high)
-}
-
-/// Makes a fighter stand out: tinted armour, stronger colours and a coloured outline.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-pub struct Grade {
-    /// Colour of metal, leather and cloth that has almost none.
-    tint: (f32, f32, f32),
-    /// Strengthens weak colours more than strong ones; greys stay grey.
-    vibrance: f32,
-    /// Colour of the light behind the fighter.
-    pub rim: (f32, f32, f32),
-}
-
-impl Default for Grade {
-    fn default() -> Self {
-        Self {
-            tint: (1.0, 1.0, 1.0),
-            vibrance: 0.0,
-            rim: (1.0, 0.85, 0.7),
-        }
-    }
-}
-
-impl Grade {
-    /// Recolours RGBA pixels.
-    fn apply(&self, pixels: &mut [u8]) {
-        let dye = Dye {
-            hue: 0.0,
-            lift: 1.0,
-            tint: self.tint,
-        };
-        if self.tint != (1.0, 1.0, 1.0) {
-            dye.apply(pixels);
-        }
-        if self.vibrance == 0.0 {
-            return;
-        }
-        for pixel in pixels.as_chunks_mut::<4>().0 {
-            let own = [0, 1, 2].map(|i| f32::from(pixel[i]) / 255.0);
-            let (high, low) = (
-                own[0].max(own[1]).max(own[2]),
-                own[0].min(own[1]).min(own[2]),
-            );
-            if high <= 0.0 {
-                continue;
-            }
-            let colourful = (high - low) / high;
-            let spare = 1.0 - skin_or_gold(own);
-            let gain =
-                1.0 + self.vibrance * spare * (1.0 - colourful) * smooth(0.05, 0.2, colourful);
-            let grey = 0.299 * own[0] + 0.587 * own[1] + 0.114 * own[2];
-            for i in 0..3 {
-                let value = grey + (own[i] - grey) * gain;
-                pixel[i] = (value.clamp(0.0, 1.0) * 255.0) as u8;
-            }
-        }
-    }
 }
 
 /// 0 below `from`, 1 above `to`, and a soft step between them.
@@ -717,12 +658,12 @@ struct Outline {
 }
 
 /// Brightness of the outlines in lumens.
-const RIM: f32 = 1_000_000.0;
-const KEY: f32 = 170_000.0;
+const RIM: f32 = 450_000.0;
+const KEY: f32 = 260_000.0;
 
 fn spawn(mut commands: Commands, assets: Res<AssetServer>, looks: Res<Looks>) {
     for (who, look) in looks.0.iter().enumerate() {
-        let (r, g, b) = look.grade.rim;
+        let (r, g, b) = look.rim;
         let lights = [
             (Color::srgb(r, g, b), RIM, Vec3::new(0.0, 2.3, -1.4)),
             (Color::srgb(1.0, 0.96, 0.9), KEY, Vec3::new(0.0, 1.6, 2.4)),
@@ -819,13 +760,12 @@ fn bind(
                     let mut material = material;
                     let picture = material.base_color_texture.as_ref();
                     let look = &looks.0[body.who];
-                    if let Some(mut image) = picture.and_then(|it| images.get(it)).cloned()
+                    if twins
+                        && body.who == 1
+                        && let Some(mut image) = picture.and_then(|it| images.get(it)).cloned()
                         && let Some(pixels) = &mut image.data
                     {
-                        look.grade.apply(pixels);
-                        if twins && body.who == 1 {
-                            look.second.apply(pixels);
-                        }
+                        look.second.apply(pixels);
                         material.base_color_texture = Some(images.add(image));
                     }
                     materials.add(material)
@@ -1642,37 +1582,6 @@ mod tests {
         for i in 4..12 {
             assert!(after[i].abs_diff(before[i]) <= 12, "{after:?}");
         }
-    }
-
-    #[test]
-    fn vibrance_strengthens_colour_but_spares_grey_and_skin() {
-        let grade = Grade {
-            vibrance: 1.5,
-            ..Grade::default()
-        };
-        // Dull red cloth, pure grey, pale skin.
-        let before = [120, 80, 75, 255, 128, 128, 128, 255, 220, 170, 140, 255];
-        let mut after = before;
-        grade.apply(&mut after);
-        let colour = |p: &[u8]| i32::from(p[0]) - i32::from(p[2]);
-        assert!(
-            colour(&after[0..4]) > colour(&before[0..4]) + 10,
-            "{after:?}"
-        );
-        for i in 4..12 {
-            assert!(after[i].abs_diff(before[i]) <= 6, "{after:?}");
-        }
-    }
-
-    #[test]
-    fn a_tint_colours_dark_iron_but_keeps_it_dark() {
-        let grade = Grade {
-            tint: (1.5, 0.7, 0.7),
-            ..Grade::default()
-        };
-        let mut iron = [40, 40, 40, 255];
-        grade.apply(&mut iron);
-        assert!(iron[0] > iron[2] + 15 && iron[0] < 70, "{iron:?}");
     }
 
     #[test]

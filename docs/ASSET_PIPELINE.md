@@ -27,6 +27,11 @@ cargo run --example view -- assets/models/lucifer.glb out.png 4 0.2,0.4   # fift
 for. The build also cuts the head off and caps the wound. The result holds the parts `Head_on`,
 `Stump` and `Head_loose`, and the game shows what is needed.
 
+The list `paint` in a recipe gives every material its own colour: `tools/paint.py` tells metal,
+engraved edges, cloth, leather, skin and hair apart by the metal map, the original colours, the
+bones and the place on the body. It starts from the raw textures, so change a colour and build again.
+Then renew the pictures: `tools/build_portraits.sh` and `tools/build_busts.sh`.
+
 ## Arena, interface, sound
 
 | Result | Command | Needs |

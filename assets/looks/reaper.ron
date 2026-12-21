@@ -8,9 +8,9 @@
     spectral: true,
     magic: Soul,
     // Colours of player two against the same fighter.
-    second: (hue: 0.0, lift: 3.0, tint: (1.2, 1.1, 0.95)),
-    // Own colours on the textures, and the light behind the fighter.
-    grade: (tint: (0.70, 1.18, 1.18), vibrance: 1.0, rim: (0.3, 1.0, 0.85)),
+    second: (hue: 215.0, lift: 1.5, tint: (1.1, 1.05, 0.95)),
+    // Light behind the fighter.
+    rim: (0.65, 1.0, 0.9),
     intro: ("rise", 2.4, 5.4),
     victory: ("taunt", 1.4, 4.6),
     strikes: {

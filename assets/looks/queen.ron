@@ -8,9 +8,9 @@
     spells: {"spikes": Crystal, "decree": Crystal, "wrath": Crystal},
     idle: ("decree", 0.0, 0.35),
     // Colours of player two against the same fighter.
-    second: (hue: 130.0, lift: 1.8, tint: (0.75, 1.2, 0.9)),
-    // Own colours on the textures, and the light behind the fighter.
-    grade: (tint: (1.67, 0.55, 0.73), vibrance: 1.4, rim: (1.0, 0.18, 0.35)),
+    second: (hue: 60.0, lift: 1.0, tint: (1.1, 1.0, 0.8)),
+    // Light behind the fighter.
+    rim: (1.0, 0.62, 0.72),
     intro: ("rise_cast", 0.1, 2.4),
     victory: ("decree", 0.9, 1.6),
     strikes: {

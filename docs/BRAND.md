@@ -38,9 +38,19 @@ where the script cannot be read. The horned D stays the sigil of the interface.
 
 ## Fighter colours
 
-Every fighter has a signature colour, set as `grade` in `assets/looks/<id>.ron`: a tint for armour
-and cloth, stronger colours, and the light that outlines them. Lucifer gold, Hel ice blue, Lord
-crimson, Queen ruby, Marquis violet, Harpy bronze, Reaper teal, the Devil fire red.
+Every fighter wears several colours, one per material, set as `paint` in `art/fighters/<id>.json`.
+The light behind a fighter (`rim` in `assets/looks/<id>.ron`) stays pale, so it does not drown them.
+
+| Fighter | Colours | Player two in a mirror match |
+|---|---|---|
+| Lucifer | black steel, gold, royal blue, violet wings | red cloth, ash wings |
+| Hel | lilac skin, silver steel, violet cloth, bone | drowned green |
+| Lord | blue steel, crimson coat, rubies | brass and petrol |
+| Queen | black steel, silver edges, ruby red | amber |
+| Marquis | plum velvet, gold embroidery, silver, white | bottle green |
+| Harpy | gold, petrol wings with sand tips, dark leather | rose red wings |
+| Reaper | black iron, bronze edges, bone, blood red cloth | blue cloth |
+| Devil | fire red skin, black iron, gold edges | violet skin |
 
 ## Type
 

@@ -7,9 +7,9 @@
     magic: Blood,
     idle: ("jump_attack", 0.0, 1.0),
     // Colours of player two against the same fighter.
-    second: (hue: 225.0, lift: 1.9, tint: (0.7, 0.85, 1.4)),
-    // Own colours on the textures, and the light behind the fighter.
-    grade: (tint: (1.60, 0.61, 0.67), vibrance: 1.4, rim: (1.0, 0.22, 0.18)),
+    second: (hue: 200.0, lift: 1.0, tint: (1.15, 1.0, 0.8)),
+    // Light behind the fighter.
+    rim: (0.8, 0.88, 1.0),
     intro: ("descend", 1.5, 3.6),
     victory: ("double_combo", 2.0, 2.6),
     strikes: {

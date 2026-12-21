@@ -4,7 +4,8 @@
 
 - New logo: the script in black iron, grown over with burnt brown thorns. It is forged on the title
   screen, then moves to the beat of the title theme
-- Vibrant fighters: signature colours on armour and cloth, coloured outline lights, a front light
+- Repainted fighters: metal, engraved edges, cloth, leather, skin and feathers have their own
+  colours instead of one tint; paler outline lights, new portraits and colours for mirror matches
 - Upstyled effects: star flares, shock rings, light streaks, embers and smoke on every hit; cold
   sparks on blocks; ember trails and white-hot edges on weapons; a burst for Infernal Wrath
 - Tools for generated music (MusicGen) and sound effects (Stable Audio Open) in `tools/audio/`

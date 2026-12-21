@@ -22,6 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
+from paint import paint
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "art" / "raw"
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -83,18 +85,24 @@ class Writer:
         self.json["accessors"].append(acc)
         return len(self.json["accessors"]) - 1
 
-    def material(self, source, index, size):
-        """Copies a material with smaller textures."""
+    def material(self, source, index, size, painter=None):
+        """Copies a material with smaller textures, painted by `painter(colours, surface)`."""
         material = json.loads(json.dumps(source.json["materials"][index]))
         slots = [material.get("normalTexture"), material.get("emissiveTexture")]
         pbr = material.get("pbrMetallicRoughness", {})
         slots += [pbr.get("baseColorTexture"), pbr.get("metallicRoughnessTexture")]
-        for slot in filter(None, slots):
+        slots = [slot for slot in slots if slot]
+        files = []
+        for slot in slots:
             image = source.json["images"][source.json["textures"][slot["index"]]["source"]]
             small = subprocess.run(
                 ["ffmpeg", "-loglevel", "error", "-i", "-", "-vf", f"scale={size}:{size}:flags=area",
                  "-pix_fmt", "yuvj444p", "-q:v", "2", "-f", "mjpeg", "-"],
                 input=source.view(image["bufferView"]), capture_output=True, check=True).stdout
+            files.append(small)
+        if painter:
+            files[-2:] = painter(*files[-2:])
+        for slot, small in zip(slots, files):
             self.json["images"].append({"bufferView": self.view(small), "mimeType": "image/jpeg"})
             self.json["textures"].append({"source": len(self.json["images"]) - 1, "sampler": 0})
             slot["index"] = len(self.json["textures"]) - 1
@@ -340,6 +348,16 @@ def add_chain(out, nodes, index_of, skeleton, armature, part, source, material, 
     armature.setdefault("children", []).append(len(nodes) - 1)
 
 
+def painter(layers, source, points, weights):
+    """Paints the textures of a mesh, see tools/paint.py."""
+    if not layers:
+        return None
+    primitive = source.json["meshes"][0]["primitives"][0]
+    uv = source.array(primitive["attributes"]["TEXCOORD_0"]).astype(float)
+    triangles = source.array(primitive["indices"]).reshape(-1, 3)
+    return lambda base, surface: paint(layers, base, surface, uv, triangles, points, weights)
+
+
 def build(recipe_path, target):
     recipe = json.loads(Path(recipe_path).read_text())
     size = recipe.get("texture_size", 2048)
@@ -367,7 +385,10 @@ def build(recipe_path, target):
         bone = skin["joints"].index(index_of[side + "Hand"])
         grips[side] = fist(points, normals, (weights * (joints == bone)).sum(1), side, skeleton, grip)
     mesh_node = next(n for n in nodes if "mesh" in n)
-    surface = out.material(body, primitive["material"], size)
+    names = [nodes[joint].get("name") for joint in skin["joints"]]
+    shares = {name: (weights * (joints == i)).sum(1) for i, name in enumerate(names)}
+    surface = out.material(body, primitive["material"], size,
+                           painter(recipe.get("paint"), body, points / 100, shares))
     triangles = body.array(primitive["indices"]).reshape(-1, 3)
     head_bones = [skin["joints"].index(index_of[b]) for b in ("Head", "head_end", "headfront")]
     on_head = (weights * np.isin(joints, head_bones)).sum(1) > 0.5
@@ -416,9 +437,11 @@ def build(recipe_path, target):
         source = Glb(RAW / part["file"])
         attributes = source.json["meshes"][0]["primitives"][0]["attributes"]
         points, normals = (source.array(attributes[a]).astype(float) for a in ("POSITION", "NORMAL"))
+        low = points.min(0)
+        brush = painter(part.get("paint"), source, (points - low) / np.ptp(points, axis=0), {})
         points -= part["origin"]
         points *= 100.0 * part["height"] / np.ptp(points[:, 1])
-        material = out.material(source, 0, part.get("texture_size", 1024))
+        material = out.material(source, 0, part.get("texture_size", 1024), brush)
         if "joints" in part:
             add_chain(out, nodes, index_of, skeleton, armature, part, source, material, points, normals)
             continue

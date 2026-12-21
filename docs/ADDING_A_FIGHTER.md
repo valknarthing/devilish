@@ -48,7 +48,7 @@ The computer needs no extra work: it reads the frame data.
 - `strikes` name a part of a clip: it runs `from` to `hit` during startup, and from `hit` to `to`
   afterwards. Choose `hit` by the tip of the weapon.
 - `moves` connects the moves with strikes.
-- `second` are the colours in mirror matches.
+- `second` are the colours in mirror matches, `rim` is the light behind the fighter.
 - `damnations` hold one `Scene` for each Damnation. Start from an existing scene with the same idea.
 
 Look at the result often:
@@ -62,7 +62,7 @@ cargo run -- --p1 <id> --finisher <damnation>
 ## 4. Words and pictures
 
 - `assets/stories.ron`: wish, taunt, and an ending in three parts.
-- `assets/ui/portraits/<id>.png`: a cropped picture of the model viewer.
+- `assets/ui/portraits/<id>.png`: add the fighter to `tools/build_portraits.sh` and run it.
 - `assets/ui/busts/<id>.png`: add the height of the face in `tools/build_busts.sh` and run it.
 
 ## 5. Arena
