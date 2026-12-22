@@ -46,7 +46,9 @@ All of these work without `--film` too, except `--film-from`, `--film-to` and `-
    `masters/NAME.mp4` (4K, with sound), `NAME.plain.wav` (the sounds without music, for the
    trailer), `NAME.cues.txt` and the screenshots in `stills/`. The frames are deleted afterwards.
    A take that is done is skipped until its options change; `--preview` films everything small and
-   fast to check the ranges, `--only 'combo_*'` films some shots.
+   fast to check the ranges, `--only 'combo_*'` films some shots, `--again` films done shots
+   again, `--gore full` films one gore level, and `--plan FILE` reads another list, for checks.
+   The list holds all 16 Damnations and the 8 stage kills.
 2. **`tools/media/stills.py`** makes the store pictures in their exact sizes from the screenshots:
    1920x1080 screenshots, the capsules of a Steam page, the cover and banner of itch.io, and
    profile and banner pictures for social media. The background of the pictures with the logo is the

@@ -12,7 +12,8 @@ opens on a hidden workspace and never takes the focus. The pictures go to `targe
 are joined with the mixed sound (`mix.py`) into `target/media/VERSION/masters/NAME.mp4`, the
 pictures named in `stills` are kept in `.../stills`, and the frames are deleted again.
 
-A shot that is done is skipped, unless its options changed: delete its master to film it again.
+A shot that is done is skipped, unless its options changed or `--again` is given. `--gore full`
+films only one gore level.
 Needs ffmpeg (with NVENC, or libx264 with --cpu) and numpy.
 """
 
@@ -76,7 +77,7 @@ class Take:
         return hashlib.sha1(text.encode()).hexdigest()[:12]
 
 
-def takes(plan, patterns, preview):
+def takes(plan, patterns, preview, gores=None):
     defaults = plan["defaults"]
     for shot in plan["shot"]:
         if patterns and not any(fnmatch.fnmatch(shot["name"], p) for p in patterns):
@@ -84,6 +85,8 @@ def takes(plan, patterns, preview):
         displays = shot.get("displays", defaults["displays"])
         for shown in (["shown", "clean"] if displays == "both" else [displays]):
             for gore in shot.get("gore", [None]):
+                if gores and gore and gore not in gores:
+                    continue
                 yield Take(shot, defaults, shown, gore, preview)
 
 
@@ -194,10 +197,14 @@ def main():
     parser.add_argument("--keep-frames", action="store_true")
     parser.add_argument("--cpu", action="store_true", help="encode with libx264 instead of NVENC")
     parser.add_argument("--no-build", action="store_true")
+    parser.add_argument("--again", action="store_true", help="film again even if a take is done")
+    parser.add_argument("--plan", type=pathlib.Path, default=TOOLS / "shots.toml",
+                        help="another list of shots, for example for checks")
+    parser.add_argument("--gore", nargs="*", default=[], help="only these gore levels, for example full")
     args = parser.parse_args()
 
-    plan = tomllib.loads((TOOLS / "shots.toml").read_text())
-    todo = list(takes(plan, args.only, args.preview))
+    plan = tomllib.loads(args.plan.read_text())
+    todo = list(takes(plan, args.only, args.preview, args.gore))
     out = ROOT / "target" / "media" / ("preview" if args.preview else version())
     if args.list:
         for take in todo:
@@ -215,7 +222,8 @@ def main():
         for take in todo:
             sidecar = out / "masters" / f"{take.name}.json"
             master = out / "masters" / f"{take.name}.mp4"
-            if master.exists() and sidecar.exists() and json.loads(sidecar.read_text())["key"] == take.key():
+            done = master.exists() and sidecar.exists() and json.loads(sidecar.read_text())["key"] == take.key()
+            if done and not args.again:
                 print(f"done already: {take.name}")
                 continue
             frames = ROOT / "target" / "media" / "frames" / take.name

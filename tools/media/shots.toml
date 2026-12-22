@@ -196,7 +196,7 @@ args = ["--p1", "lucifer", "--p2", "hel", "--arena", "firmament", "--finisher", 
 frames = [30, 660]
 displays = "shown"
 gore = ["full", "reduced"]
-stills = [300]
+stills = [570]
 
 [[shot]]
 name = "damnation_hel"
@@ -204,7 +204,7 @@ args = ["--p1", "hel", "--p2", "marquis", "--arena", "helheim", "--finisher", "g
 frames = [30, 660]
 displays = "shown"
 gore = ["full", "reduced"]
-stills = [300]
+stills = [390]
 
 [[shot]]
 name = "damnation_lord"
@@ -212,7 +212,7 @@ args = ["--p1", "lord", "--p2", "harpy", "--arena", "cathedral", "--finisher", "
 frames = [30, 660]
 displays = "shown"
 gore = ["full", "reduced"]
-stills = [300]
+stills = [240]
 
 [[shot]]
 name = "damnation_queen"
@@ -220,7 +220,7 @@ args = ["--p1", "queen", "--p2", "lord", "--arena", "throne", "--finisher", "ver
 frames = [30, 660]
 displays = "shown"
 gore = ["full", "reduced"]
-stills = [300]
+stills = [540]
 
 [[shot]]
 name = "damnation_marquis"
@@ -228,7 +228,7 @@ args = ["--p1", "marquis", "--p2", "reaper", "--arena", "masquerade", "--finishe
 frames = [30, 660]
 displays = "shown"
 gore = ["full", "reduced"]
-stills = [300]
+stills = [360]
 
 [[shot]]
 name = "damnation_harpy"
@@ -236,7 +236,7 @@ args = ["--p1", "harpy", "--p2", "queen", "--arena", "aerie", "--finisher", "tem
 frames = [30, 660]
 displays = "shown"
 gore = ["full", "reduced"]
-stills = [300]
+stills = [210]
 
 [[shot]]
 name = "damnation_reaper"
@@ -244,7 +244,7 @@ args = ["--p1", "reaper", "--p2", "devil", "--arena", "ossuary", "--finisher", "
 frames = [30, 660]
 displays = "shown"
 gore = ["full", "reduced"]
-stills = [300]
+stills = [360]
 
 [[shot]]
 name = "damnation_devil"
@@ -252,20 +252,134 @@ args = ["--p1", "devil", "--p2", "lucifer", "--arena", "ninth", "--finisher", "h
 frames = [30, 660]
 displays = "shown"
 gore = ["full", "reduced"]
-stills = [300]
+stills = [540]
 
 [[shot]]
 name = "stage_ninth"
 args = ["--p1", "lord", "--p2", "hel", "--arena", "ninth", "--finisher", "stage"]
-frames = [30, 540]
+frames = [30, 700]
 displays = "shown"
 gore = ["full", "reduced"]
-stills = [240]
+stills = [390]
 
 [[shot]]
 name = "stage_cathedral"
 args = ["--p1", "queen", "--p2", "harpy", "--arena", "cathedral", "--finisher", "stage"]
-frames = [30, 540]
+frames = [30, 700]
 displays = "shown"
 gore = ["full", "reduced"]
-stills = [240]
+stills = [390]
+
+# The other Damnation of every fighter, and the stage kills of the other arenas.
+
+[[shot]]
+name = "damnation_bow"
+args = ["--p1", "lucifer", "--p2", "reaper", "--arena", "firmament", "--finisher", "bow"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [420]
+
+[[shot]]
+name = "damnation_frostbite"
+args = ["--p1", "hel", "--p2", "lord", "--arena", "helheim", "--finisher", "frostbite"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [390]
+
+[[shot]]
+name = "damnation_communion"
+args = ["--p1", "lord", "--p2", "marquis", "--arena", "cathedral", "--finisher", "communion"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [390]
+
+[[shot]]
+name = "damnation_crown"
+args = ["--p1", "queen", "--p2", "lucifer", "--arena", "throne", "--finisher", "crown"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [300]
+
+[[shot]]
+name = "damnation_thousand_cuts"
+args = ["--p1", "marquis", "--p2", "queen", "--arena", "masquerade", "--finisher", "thousand_cuts"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [270]
+
+[[shot]]
+name = "damnation_carrion"
+args = ["--p1", "harpy", "--p2", "hel", "--arena", "aerie", "--finisher", "carrion"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [300]
+
+[[shot]]
+name = "damnation_last_hour"
+args = ["--p1", "reaper", "--p2", "lord", "--arena", "ossuary", "--finisher", "last_hour"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [360]
+
+[[shot]]
+name = "damnation_skewer"
+args = ["--p1", "devil", "--p2", "marquis", "--arena", "ninth", "--finisher", "skewer"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [450]
+
+[[shot]]
+name = "stage_firmament"
+args = ["--p1", "lucifer", "--p2", "harpy", "--arena", "firmament", "--finisher", "stage"]
+frames = [30, 700]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [570]
+
+[[shot]]
+name = "stage_helheim"
+args = ["--p1", "hel", "--p2", "reaper", "--arena", "helheim", "--finisher", "stage"]
+frames = [30, 700]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [360]
+
+[[shot]]
+name = "stage_throne"
+args = ["--p1", "queen", "--p2", "marquis", "--arena", "throne", "--finisher", "stage"]
+frames = [30, 700]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [390]
+
+[[shot]]
+name = "stage_masquerade"
+args = ["--p1", "marquis", "--p2", "lord", "--arena", "masquerade", "--finisher", "stage"]
+frames = [30, 700]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [360]
+
+[[shot]]
+name = "stage_aerie"
+args = ["--p1", "harpy", "--p2", "devil", "--arena", "aerie", "--finisher", "stage"]
+frames = [30, 700]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [540]
+
+[[shot]]
+name = "stage_ossuary"
+args = ["--p1", "reaper", "--p2", "lucifer", "--arena", "ossuary", "--finisher", "stage"]
+frames = [30, 700]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [390]

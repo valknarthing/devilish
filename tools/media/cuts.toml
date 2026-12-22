@@ -24,6 +24,12 @@ take = "wrath_devil_clean"
 start = 0.5
 seconds = 4.5
 
+[[gif]]
+name = "damnation"
+take = "damnation_hel_reduced"
+start = 2.6
+seconds = 3.6
+
 # Clips for social media: vertical 1080x1920 with the logo above, or square 1080x1080.
 [[social]]
 name = "combos"
@@ -41,10 +47,10 @@ parts = [
 name = "damnations"
 format = "vertical"
 parts = [
-    { take = "damnation_queen_reduced", start = 1.2, seconds = 4.6, title = { en = "Damnation", de = "Verdammnis" } },
-    { take = "damnation_harpy_reduced", start = 1.2, seconds = 4.4 },
+    { take = "damnation_queen_reduced", start = 1.5, seconds = 4.3, title = { en = "Damnation", de = "Verdammnis" } },
+    { take = "damnation_harpy_reduced", start = 1.5, seconds = 4.2 },
     { take = "stage_ninth_reduced", start = 1.5, seconds = 4.5, title = { en = "Stage kill", de = "Tod durch die Arena" } },
-    { take = "damnation_reaper_reduced", start = 1.2, seconds = 4.4 },
+    { take = "damnation_reaper_reduced", start = 1.5, seconds = 4.3 },
 ]
 
 [[social]]
@@ -121,7 +127,7 @@ screens = [
     "wrath_devil_clean_00200",
     "arena_masquerade_00300",
     "select_00380",
-    "damnation_lord_reduced_00300",
+    "damnation_lord_reduced_00240",
     "fight_reaper_harpy_01200",
 ]
 
@@ -145,7 +151,7 @@ parts = [{ take = "wrath_lucifer_clean", start = 0.6, seconds = 4.5 }]
 
 [[site.clip]]
 name = "damnation"
-parts = [{ take = "damnation_harpy_reduced", start = 1.2, seconds = 4.4 }]
+parts = [{ take = "damnation_harpy_reduced", start = 1.5, seconds = 4.2 }]
 
 [[site.clip]]
 name = "combo_lucifer"
