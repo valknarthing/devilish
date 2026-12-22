@@ -41,7 +41,7 @@ computer, dummy, random inputs, replay ─┤
 | `training` | Dummy, recorder, measured frame advantage |
 | `school` | Lessons and combo trials: partner, goals, new attempts. The combos lie in `assets/trials.ron`, their logic in `devilish_sim::trials`, and a test performs each one against all fighters |
 | `loading` | Black curtain until models, arena and shaders are ready. The match waits for it. Things that appear only later (severed heads, stones, bats) stand before the camera behind it, so their shaders are built in time: add new ones to `rehearse` |
-| `model` | Fighters: clips, limb placement, weapons, wings, severed heads, and their material (`fighter.wesl`): velvet, light through skin and feathers, glow that grows with the Sin meter |
+| `model` | Fighters: clips, limb placement, weapons, wings, severed heads, and their material (`fighter.wesl`): velvet, light through skin and feathers, glow that grows with the Sin meter. Clips blend with smoothstep and a length per kind of action (`fade_length`): 0.05 s into strikes, 0.04 s into hits, 0.16 s between standing, walking and blocking. `sway` turns head and spine toward the opponent and springs them away from a hit; it runs after the poses and before the limbs are placed |
 | `stage` | Camera, shake, slow motion, image effects, picture quality |
 | `arena` | Scenery, sky, light, fog, fire, weather, from `assets/arenas/*.ron` |
 | `finisher` | What happens to the loser of a Damnation: cut, burnt, frozen, dissolved, taken |
@@ -50,7 +50,8 @@ computer, dummy, random inputs, replay ─┤
 | `air` | What effects do to their surroundings: lights that follow bright particles, the material of smoke and fire (`vapour.wesl`), and hot air, shock waves and smears in the finished picture (`ripple.wesl`) |
 | `hud` | Bars, clock, seals, announcements |
 | `logo` | The logo of the menus: entrance, then movement to the beat of the title theme |
-| `optics` | Reflections, contact shadows, shafts of light and depth blur, for arenas with `optics` in their file and as the quality allows. Replaces the engine's depth blur shader with `lens.wesl`; compare the two when Bevy is updated |
+| `optics` | Reflections, contact shadows, shafts of light and depth blur, for arenas with `optics` in their file and as the quality allows. Replaces the engine's depth blur shader with `lens.wesl`; compare the two when Bevy is updated. Also the edge smoothing (SMAA, TAA or DLSS) and motion blur |
+| `upscale` | NVIDIA DLSS, only with the `dlss` feature: finds out whether it works and puts it on the camera. See `docs/DLSS.md` |
 | `cloth` | Loose cloth and hair: strands of three bones with weight, air drag and a pull to their shape at rest. Legs push them aside, the floor holds them. Runs after the poses, only for the picture, with steps of at most 1/120 s |
 | `mirror` | The mirror image in the floor, for High and Ultra: a second camera below the floor draws a small picture without shadows, and the floor's material (`floor.wesl`) shows it, sharp in puddles and blurred on rough stone. `water` in the arena's `optics` is the share under water. Costs about 1 ms, mostly for the second view and hardly for its size |
 | `audio` | The announcer (`say_*`), sounds from events and from the frames of a move, a theme per arena and for the menus, music by phase of the match and for the endings |
@@ -70,6 +71,16 @@ the 3D camera draws into an image that a second camera shows enlarged. `enlarge.
 the edges, so slanted lines do not turn into steps; it costs about 0.4 ms at 3840x2160. The interface
 is always drawn with every pixel of the window. Measured on a GeForce RTX 3060 and a 3840x2160 screen in the Ninth
 Circle: 62 frames per second with high quality, about 125 with low quality, 22 with ultra.
+
+Edge smoothing is SMAA by default. TAA and DLSS learn from earlier pictures and need motion
+vectors; fighters and the scenery have them, but the particles of `fx` are rebuilt every frame and
+have none, so with TAA and DLSS sparks and blood are a little softer. DLSS works at the size the
+scene is drawn in (DLAA) and leaves the enlarging to `enlarge.wesl`. Film mode and probes always
+use SMAA, so media stays the same from run to run. Motion blur is on for high and ultra quality
+unless switched off or calm; `steady_blur` shortens the shutter when pictures take longer than
+1/60 s, so the smear covers the same time. The ripple pass runs after motion blur and before bloom.
+Measured at 3840x2160 on ultra, fighting: 23 pictures a second with SMAA, 21 with SMAA and motion
+blur, 22 with TAA and motion blur, 18 with DLSS and motion blur, 33 with DLSS and 1440 lines.
 
 ## Damnations
 
@@ -153,8 +164,9 @@ simulation crate, so tests play complete Arcade runs without graphics.
 ## Releases
 
 1. Set the version in `Cargo.toml` and the heading in `CHANGELOG.md`.
-2. Run all checks from `AGENTS.md`, then `tools/package.sh`. It builds both systems in a container
-   with an old C library, adds the licences of all libraries, and writes `target/package/`. Gitea accepts files up
+2. Run all checks from `AGENTS.md`, then `DLSS_SDK=... tools/package.sh`. It builds both systems in a container
+   with an old C library, adds the licences of all libraries, puts DLSS into the Linux package
+   (`docs/DLSS.md`), and writes `target/package/`. Gitea accepts files up
    to 100 MB, so every package is split into parts that unpack into the same folder.
 3. Commit, push, and create the release with the packages and `SHA256SUMS`.
 

@@ -11,7 +11,7 @@ use devilish_sim::{Difficulty, Ladder, Rules, Tally};
 use crate::arena::{ARENAS, home};
 use crate::cli::Gore;
 use crate::controls::{ACTIONS, Controls, DIRECTIONS};
-use crate::save::{LOUDEST, Quality, Save};
+use crate::save::{LOUDEST, Quality, Save, Smoothing};
 use crate::school::{LESSONS, PARTNER, PUPIL};
 use crate::words::Language;
 
@@ -281,7 +281,9 @@ pub enum Choice {
     Controls,
     Credits,
     Quality,
+    Smoothing,
     Lines,
+    Blur,
     Frames,
     Fullscreen,
     Large,
@@ -296,7 +298,9 @@ impl Choice {
         match screen {
             Screen::Picture => &[
                 Self::Quality,
+                Self::Smoothing,
                 Self::Lines,
+                Self::Blur,
                 Self::Frames,
                 Self::Fullscreen,
                 Self::Back,
@@ -332,7 +336,9 @@ impl Choice {
             Self::Controls => "Controls",
             Self::Credits => "Credits",
             Self::Quality => "Picture quality",
+            Self::Smoothing => "Edge smoothing",
             Self::Lines => "Sharpness",
+            Self::Blur => "Motion blur",
             Self::Frames => "Pictures a second",
             Self::Fullscreen => "Full screen",
             Self::Large => "Small print",
@@ -1311,6 +1317,15 @@ impl Flow {
                 let all = [Quality::Low, Quality::Medium, Quality::High, Quality::Ultra];
                 set.quality = turn(&all, set.quality, side);
             }
+            Choice::Smoothing => {
+                let all: &[Smoothing] = if crate::optics::dlss_ready() {
+                    &[Smoothing::Smaa, Smoothing::Taa, Smoothing::Dlss]
+                } else {
+                    &[Smoothing::Smaa, Smoothing::Taa]
+                };
+                set.smoothing = turn(all, set.smoothing, side);
+            }
+            Choice::Blur => set.motion_blur = !set.motion_blur,
             Choice::Lines => set.lines = turn(&LINES, set.lines, side),
             Choice::Frames => set.frames = turn(&FRAMES, set.frames, side),
             Choice::Fullscreen => set.fullscreen = !set.fullscreen,
@@ -1884,8 +1899,14 @@ mod tests {
         player.ok();
         assert_eq!(player.save.settings.quality, Quality::Ultra);
         player.down(1);
+        player.right(1);
+        assert_eq!(player.save.settings.smoothing, Smoothing::Taa);
+        player.down(1);
         player.right(5);
         assert_eq!(player.save.settings.lines, u32::MAX);
+        player.down(1);
+        player.right(1);
+        assert!(!player.save.settings.motion_blur);
         player.down(1);
         player.right(2);
         assert_eq!(player.save.settings.frames, 60);

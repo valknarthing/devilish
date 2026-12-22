@@ -5,6 +5,7 @@ use bevy::core_pipeline::schedule::Core3dSystems;
 use bevy::ecs::schedule::ScheduleConfigs;
 use bevy::ecs::system::BoxedSystem;
 use bevy::post_process::bloom::bloom;
+use bevy::post_process::motion_blur::motion_blur;
 use bevy::prelude::*;
 use bevy::render::RenderApp;
 use bevy::render::extract_component::ExtractComponent;
@@ -78,9 +79,12 @@ impl FullscreenMaterial for Ripple {
         "shaders/ripple.wesl".into()
     }
     // The passes swap the picture between two textures: without a fixed order they
-    // overwrite each other. All others come after the bloom.
+    // overwrite each other. Motion blur comes first, all others after the bloom.
     fn schedule_configs(system: ScheduleConfigs<BoxedSystem>) -> ScheduleConfigs<BoxedSystem> {
-        system.in_set(Core3dSystems::PostProcess).before(bloom)
+        system
+            .in_set(Core3dSystems::PostProcess)
+            .after(motion_blur)
+            .before(bloom)
     }
 }
 

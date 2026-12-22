@@ -5,12 +5,14 @@
 //! taken with `--arena ID --probe FILE`.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
+use bevy::anti_alias::taa::TemporalAntiAliasing;
 use bevy::asset::RenderAssetUsages;
 use bevy::asset::io::embedded::EmbeddedAssetRegistry;
 use bevy::camera::RenderTarget;
-use bevy::core_pipeline::prepass::{DepthPrepass, NormalPrepass};
+use bevy::core_pipeline::prepass::{DepthPrepass, MotionVectorPrepass, NormalPrepass};
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::gltf::GltfMaterialName;
 use bevy::light::{
@@ -24,7 +26,9 @@ use bevy::pbr::{
 use bevy::post_process::bloom::Bloom;
 use bevy::post_process::dof::{DepthOfField, DepthOfFieldMode};
 use bevy::post_process::effect_stack::Vignette;
+use bevy::post_process::motion_blur::MotionBlur;
 use bevy::prelude::*;
+use bevy::render::camera::{MipBias, TemporalJitter};
 use bevy::render::gpu_readback::{Readback, ReadbackComplete};
 use bevy::render::render_resource::{
     Extent3d, TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor,
@@ -39,7 +43,7 @@ use crate::cli::Options;
 use crate::flow::Flow;
 use crate::loading::Ready;
 use crate::quit::Leave;
-use crate::save::{Quality, Save};
+use crate::save::{Quality, Save, Smoothing};
 use crate::stage::Aim;
 use crate::stage::Eye;
 
@@ -51,6 +55,61 @@ const SIDE: usize = (PROBE * PROBE * 8) as usize;
 const SETTLE: u32 = 36;
 /// Where the probe stands: between the fighters, at the height of the chest.
 const STAND: Vec3 = Vec3::new(0.0, 1.3, 0.6);
+
+/// Set once DLSS has been found to work on this machine.
+static DLSS: AtomicBool = AtomicBool::new(false);
+
+/// True if DLSS works here: an NVIDIA RTX card, Vulkan, and a build with the `dlss` feature.
+pub fn dlss_ready() -> bool {
+    DLSS.load(Ordering::Relaxed)
+}
+
+/// Records whether DLSS works here.
+#[cfg_attr(not(feature = "dlss"), allow(dead_code))]
+pub fn set_dlss_ready(ready: bool) {
+    DLSS.store(ready, Ordering::Relaxed);
+}
+
+/// The edge smoothing in use: what was chosen, if it works here. Films always use SMAA, so that
+/// takes stay alike.
+pub fn smoothing(save: &Save, options: &Options) -> Smoothing {
+    match save.settings.smoothing {
+        _ if options.film.is_some() || options.probe.is_some() => Smoothing::Smaa,
+        Smoothing::Dlss if !dlss_ready() => Smoothing::Smaa,
+        chosen => chosen,
+    }
+}
+
+/// True if fast movements blur: chosen, not calm, and on high or ultra quality.
+pub fn blurs(save: &Save, options: &Options) -> bool {
+    let set = &save.settings;
+    set.motion_blur && !set.calm && set.quality >= Quality::High && options.probe.is_none()
+}
+
+/// Part of a picture at 60 a second during which movement blurs.
+const SHUTTER: f32 = 0.4;
+
+/// The blur of the engine follows the movement of one picture: with fewer pictures a second it
+/// would grow long. A shorter shutter keeps it as long as at 60 pictures a second.
+fn steady_blur(time: Res<Time>, mut blurs: Query<&mut MotionBlur>, mut pace: Local<f32>) {
+    let delta = time.delta_secs().clamp(1.0 / 240.0, 0.25);
+    *pace = if *pace == 0.0 {
+        delta
+    } else {
+        *pace + (delta - *pace) * 0.1
+    };
+    for mut blur in &mut blurs {
+        let wanted = shutter(*pace);
+        if (blur.shutter_angle - wanted).abs() > 0.01 {
+            blur.shutter_angle = wanted;
+        }
+    }
+}
+
+/// Shutter for pictures that take `pace` seconds.
+fn shutter(pace: f32) -> f32 {
+    (SHUTTER * (1.0 / 60.0) / pace).min(SHUTTER)
+}
 
 /// What an arena wants to look like.
 #[derive(Clone, Debug, Deserialize)]
@@ -91,6 +150,7 @@ pub fn plugin(app: &mut App) {
         Update,
         (
             tune,
+            steady_blur,
             torches,
             polish,
             focus.run_if(resource_exists::<Venue>),
@@ -134,6 +194,11 @@ fn cube(path: &Path) -> Option<Image> {
 }
 
 type Everything = (
+    TemporalAntiAliasing,
+    TemporalJitter,
+    MipBias,
+    MotionBlur,
+    MotionVectorPrepass,
     ScreenSpaceAmbientOcclusion,
     ContactShadows,
     DepthPrepass,
@@ -154,11 +219,13 @@ fn tune(
     mut beams: Query<(Entity, &Flare, &mut DirectionalLight)>,
     haze: Query<Entity, With<Haze>>,
     mut images: ResMut<Assets<Image>>,
-    mut last: Local<Option<Quality>>,
+    mut last: Local<Option<(Quality, Smoothing, bool)>>,
 ) {
     let Some(venue) = venue else { return };
     let quality = save.settings.quality;
-    if last.replace(quality) == Some(quality) && !venue.is_changed() {
+    let (smoothing, blurs) = (smoothing(&save, &options), blurs(&save, &options));
+    let wanted = (quality, smoothing, blurs);
+    if last.replace(wanted) == Some(wanted) && !venue.is_changed() {
         return;
     }
     for (entity, _, mut light) in &mut beams {
@@ -173,13 +240,33 @@ fn tune(
         size: if quality == Quality::Ultra { 1024 } else { 512 },
     });
     let mut camera = commands.entity(*camera);
-    camera.remove::<Everything>().insert(Smaa {
-        preset: match quality {
-            Quality::Low => SmaaPreset::Medium,
-            Quality::Ultra => SmaaPreset::Ultra,
-            _ => SmaaPreset::High,
-        },
-    });
+    camera.remove::<Everything>().remove::<Smaa>();
+    crate::upscale::remove(&mut camera);
+    match smoothing {
+        Smoothing::Smaa => {
+            camera.insert(Smaa {
+                preset: match quality {
+                    Quality::Low => SmaaPreset::Medium,
+                    Quality::Ultra => SmaaPreset::Ultra,
+                    _ => SmaaPreset::High,
+                },
+            });
+        }
+        Smoothing::Taa => {
+            camera.insert(TemporalAntiAliasing::default());
+        }
+        Smoothing::Dlss => crate::upscale::insert(&mut camera),
+    }
+    if blurs {
+        // A short shutter: fast strikes smear, standing bodies stay sharp.
+        camera.insert((
+            MotionBlur {
+                shutter_angle: SHUTTER,
+                samples: if quality == Quality::Ultra { 3 } else { 2 },
+            },
+            DepthPrepass,
+        ));
+    }
     // Generated reflections would go on replacing the plain ones of the next arena.
     camera.remove::<GeneratedEnvironmentMapLight>();
     let Some(optics) = &venue.def.optics else {
@@ -483,4 +570,17 @@ fn probe(
             }
         },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blur_stays_as_long_with_fewer_pictures() {
+        assert_eq!(shutter(1.0 / 60.0), SHUTTER);
+        assert_eq!(shutter(1.0 / 144.0), SHUTTER);
+        // Half the pictures, half the shutter: the smear covers the same time.
+        assert!((shutter(1.0 / 30.0) - SHUTTER / 2.0).abs() < 1e-6);
+    }
 }

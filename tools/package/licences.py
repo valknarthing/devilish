@@ -1,4 +1,4 @@
-"""Prints the licences of all Rust libraries in the program: licences.py TARGET"""
+"""Prints the licences of all Rust libraries in the program: licences.py TARGET [FEATURES]"""
 
 import json
 import pathlib
@@ -6,7 +6,8 @@ import subprocess
 import sys
 
 meta = json.loads(subprocess.run(
-    ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", sys.argv[1]],
+    ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", sys.argv[1]]
+    + (["--features", sys.argv[2]] if len(sys.argv) > 2 and sys.argv[2] else []),
     check=True, capture_output=True, text=True).stdout)
 packages = {package["id"]: package for package in meta["packages"]}
 nodes = {node["id"]: node for node in meta["resolve"]["nodes"]}
@@ -23,7 +24,8 @@ while waiting:
 
 texts, lines = {}, []
 for package in sorted((packages[i] for i in used), key=lambda p: (p["name"], p["version"])):
-    if package["source"] is None:
+    # Our own crates; patched libraries in patches/ are listed like the others.
+    if package["id"] in meta["workspace_members"]:
         continue
     name = f"{package['name']} {package['version']}"
     lines.append(f"{name}: {package['license'] or 'see below'}")

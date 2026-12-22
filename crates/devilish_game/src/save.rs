@@ -30,6 +30,18 @@ pub enum Quality {
     Ultra,
 }
 
+/// How edges are smoothed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Smoothing {
+    /// From the edges of one picture: sharp and steady.
+    #[default]
+    Smaa,
+    /// From the last pictures too: calmer edges on hair and chains, particles a little softer.
+    Taa,
+    /// NVIDIA's DLSS, only on RTX cards: draws fewer pixels and fills in the rest.
+    Dlss,
+}
+
 /// What the player chose on the options screen.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -61,6 +73,10 @@ pub struct Settings {
     pub markers: bool,
     /// No flashes and no shaking camera.
     pub calm: bool,
+    /// How edges are smoothed.
+    pub smoothing: Smoothing,
+    /// Fast movements blur a little.
+    pub motion_blur: bool,
     /// Gamepads shake on impacts.
     pub rumble: bool,
     /// Keys and buttons.
@@ -86,6 +102,8 @@ impl Default for Settings {
             large: false,
             markers: false,
             calm: false,
+            smoothing: Smoothing::Smaa,
+            motion_blur: true,
             rumble: true,
             controls: Controls::default(),
             initials: "AAA".into(),
@@ -232,6 +250,15 @@ impl Save {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saves_from_before_the_new_options_still_load() {
+        let old = r#"{"music":5,"effects":8,"quality":"Ultra","calm":false}"#;
+        let settings: Settings = serde_json::from_str(old).expect("loads");
+        assert_eq!(settings.music, 5);
+        assert_eq!(settings.smoothing, Smoothing::Smaa);
+        assert!(settings.motion_blur);
+    }
 
     /// A folder of its own for each test, removed afterwards.
     struct Folder(PathBuf);

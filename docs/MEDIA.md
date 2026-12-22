@@ -37,6 +37,10 @@ its picture; `tools/media/mix.py` makes the sound track from that.
 
 All of these work without `--film` too, except `--film-from`, `--film-to` and `--slow`.
 
+Films use the settings of their data folder: on high and ultra quality with motion blur on (the
+default), fast strikes smear a little. Edge smoothing is always SMAA in films, whatever the
+setting, so the same command still makes the same pictures.
+
 ## The steps
 
 1. **`tools/media/shoot.py`** films every shot of `tools/media/shots.toml` at 3840x2160 on Ultra,

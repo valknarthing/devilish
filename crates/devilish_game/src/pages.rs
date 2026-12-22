@@ -21,7 +21,7 @@ use crate::flow::{COLUMNS, COMBOS, Choice, Flow, MENU, Mode, PauseItem, SCHOOL, 
 use crate::hud::{Fonts, badge, print};
 use crate::input::Players;
 use crate::logo::{Emblem, SHAPE};
-use crate::save::{LOUDEST, Quality, Save, Settings};
+use crate::save::{LOUDEST, Quality, Save, Settings, Smoothing};
 use crate::school::{LESSONS, Press, School, command_of};
 use crate::stage::palette::{BONE, EMBER, GOLD, IRON};
 use crate::training::{Tape, Training};
@@ -492,6 +492,11 @@ fn title(pen: &Pen, page: Parent) {
         faint,
         false,
     );
+    // NVIDIA's licence asks for its marks on the first screen of builds that carry DLSS.
+    if cfg!(feature = "dlss") {
+        let place = (30.0, 1020.0, 600.0);
+        pen.line(page, place, -1, "Uses NVIDIA DLSS", 28.0, faint, false);
+    }
     emblem(page, 420.0, 0.0, 1080.0);
     let motto = "Seven keys. Seven fools. One door.";
     pen.line(page, (0.0, 786.0, 1920.0), 0, motto, 44.0, GOLD, false);
@@ -1091,6 +1096,12 @@ fn value(words: &Words, set: &Settings, line: Choice) -> String {
             Quality::High => "high",
             Quality::Ultra => "ultra",
         }),
+        Choice::Smoothing => words.say(match set.smoothing {
+            Smoothing::Smaa => "SMAA",
+            Smoothing::Taa => "TAA",
+            Smoothing::Dlss => "DLSS",
+        }),
+        Choice::Blur => switch(set.motion_blur),
         Choice::Lines => match set.lines {
             0 => words.say("as the quality"),
             u32::MAX => words.say("every pixel"),
@@ -1141,10 +1152,16 @@ fn options(pen: &Pen, page: Parent, flow: &Flow, save: &Save) {
         Choice::Language => "The announcer speaks English in both languages.",
         Choice::Gore => "How Damnations end: severed, with little blood, or burnt to ashes.",
         Choice::Seconds => "Duels and Versus only. Arcade and Survival always use 99 seconds.",
-        Choice::Picture => "Quality, sharpness, pictures a second, full screen.",
+        Choice::Picture => "Quality, edges, sharpness, blur, pictures a second, full screen.",
         Choice::Access => "Larger print, numbers above the fighters, no flashes.",
         Choice::Quality => "Smoother edges, shadows, mirrors and haze. Low has no shadows.",
+        Choice::Smoothing => {
+            "SMAA is sharp and steady. TAA calms hair, chains and feathers. DLSS calms them most, on NVIDIA RTX cards."
+        }
         Choice::Lines => "How finely the fight is drawn. Fewer lines are faster, more are sharper.",
+        Choice::Blur => {
+            "Fast strikes blur a little. Off with the calm picture and on low and medium quality."
+        }
         Choice::Frames => "Fewer pictures save power and keep the computer quiet.",
         Choice::Fullscreen => "F11 does the same everywhere.",
         Choice::Large => "Hints, notes and explanations.",
@@ -1240,8 +1257,10 @@ const CREDITS: [(&str, &str); 8] = [
 
 fn credits(pen: &Pen, page: Parent) {
     pen.heading(page, "Credits");
-    for (index, (what, who)) in CREDITS.iter().enumerate() {
-        let y = 290.0 + 78.0 * index as f32;
+    let dlss =
+        cfg!(feature = "dlss").then_some(("Edge smoothing", "NVIDIA DLSS, by NVIDIA Corporation"));
+    for (index, (what, who)) in CREDITS.iter().chain(dlss.iter()).enumerate() {
+        let y = 270.0 + 74.0 * index as f32;
         pen.line(page, (160.0, y, 740.0), 1, what, 40.0, GOLD, false);
         pen.line(page, (960.0, y, 860.0), -1, who, 40.0, BONE, false);
     }

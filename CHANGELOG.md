@@ -26,6 +26,20 @@
   their turns and swoop in to bite
 - When the winner stands on the right, the scenes are mirrored as a whole: the same shots, the same
   weapon hand
+- Smoother fighters: clips blend with an eased curve and at their own pace, quickly into strikes and
+  hits, slowly between standing, walking and blocking. Head and upper body turn toward the opponent,
+  hits make the victim flinch away from the blow, and the frozen victim trembles in the hit stop
+  (not with the calm picture). The rules and the timing of every hit are unchanged
+- Motion blur on high and ultra quality: fast strikes smear a little, standing poses stay sharp.
+  The blur stays as long at fewer pictures a second. A new option under Options › Picture, off with
+  the calm picture. Films use it too
+- Edge smoothing under Options › Picture: SMAA as before, TAA for calmer hair, chains and feathers,
+  and NVIDIA DLSS on RTX cards in the Linux package. Builds with DLSS show "Uses NVIDIA DLSS" on the
+  title screen and in the credits, and carry NVIDIA's licence and notices in `docs/NVIDIA-DLSS/`. See
+  `docs/DLSS.md`. The Windows package has no DLSS: NVIDIA's Windows library does not link with its
+  toolchain
+- Hot air, shock waves and smears are drawn after the motion blur and before the bloom, so hit
+  frames no longer turn dark when motion blur is on
 
 ## 0.10.0 (2026-12-21)
 

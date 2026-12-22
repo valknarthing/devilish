@@ -22,3 +22,5 @@ Everything not listed here was made for this project and is licensed under the
 | Instruments of the music | FluidR3 GM sound font by Frank Wen | MIT |
 | Method for enlarging the picture in `assets/shaders/enlarge.wesl` | after [FidelityFX Super Resolution 1.0](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (EASU) by AMD, Copyright (c) 2021 Advanced Micro Devices, Inc., rewritten for this project | MIT, text at the end of the shader |
 | Sound playback | [bevy_kira_audio](https://github.com/NiklasEi/bevy_kira_audio) | MIT or Apache-2.0 |
+| NVIDIA DLSS, in builds with the `dlss` feature and the Linux package: the library `libnvidia-ngx-dlss.so` beside the program and the SDK it is built with | [NVIDIA DLSS SDK 310.9.1](https://github.com/NVIDIA/DLSS), NVIDIA Corporation. NVIDIA and DLSS are trademarks of NVIDIA Corporation. See `docs/DLSS.md` | NVIDIA RTX SDKs licence, not ours: the terms, the licence text and the notices of the code inside are in `docs/NVIDIA-DLSS/` of the package |
+| DLSS binding for wgpu, in `patches/dlss_wgpu/` with one fix | [dlss_wgpu 6.0.1](https://crates.io/crates/dlss_wgpu) | MIT or Apache-2.0, texts in the folder |

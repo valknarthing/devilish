@@ -19,12 +19,57 @@ use serde::Deserialize;
 use devilish_sim::fighter::RISE_TIME;
 
 use crate::arena::Venue;
-use crate::bridge::{Match, Moment};
+use crate::bridge::{FightEvent, Match, Moment};
 use crate::cli::{Gore, Options};
 use crate::save::{Quality, Save};
 
-/// Seconds to blend from one clip to the next.
-const FADE: f32 = 0.08;
+/// Seconds to blend into the clip of an action. Attacks and hits are quick, so that impacts stay on
+/// their frames and feel sudden; standing, walking and blocking flow into each other.
+fn fade_length(action: Action) -> f32 {
+    match action {
+        Action::Attack(_) | Action::Throwing(_) | Action::Breaker | Action::Tech => 0.05,
+        Action::HitStun(_)
+        | Action::BlockStun { .. }
+        | Action::Launched
+        | Action::Held
+        | Action::Down => 0.04,
+        Action::Idle
+        | Action::Walk(_)
+        | Action::Crouch
+        | Action::Dash(_)
+        | Action::Block { .. } => 0.16,
+        _ => 0.1,
+    }
+}
+
+/// A blend of one clip on its way to a weight.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Fade {
+    start: f32,
+    target: f32,
+    /// From 0 to 1.
+    done: f32,
+}
+
+impl Fade {
+    /// The weight after `delta` seconds of a fade that takes `length` seconds, eased in and out.
+    /// `now` is the weight shown at the moment. A new target starts a new fade from there; a small
+    /// change, like a deeper crouch, only moves the goal.
+    fn step(&mut self, now: f32, target: f32, delta: f32, length: f32) -> f32 {
+        if (target - self.target).abs() > 0.3 {
+            *self = Self {
+                start: now,
+                target,
+                done: 0.0,
+            };
+        } else {
+            self.target = target;
+        }
+        self.done = (self.done + delta / length.max(1e-3)).min(1.0);
+        let eased = self.done * self.done * (3.0 - 2.0 * self.done);
+        self.start + (self.target - self.start) * eased
+    }
+}
 /// Distance covered by one cycle of the clips for walking forward, back and running, in millimetres.
 const STRIDE: (f32, f32, f32) = (1450.0, 1370.0, 2600.0);
 /// Yaw of a fighter facing right. A little less than a profile, so the chest stays visible.
@@ -624,6 +669,12 @@ pub struct Animator {
     /// Materials with their own colour and roughness.
     materials: Vec<(Handle<Surface>, LinearRgba, f32)>,
     limbs: HashMap<Limb, [Entity; 3]>,
+    /// Blends of the clips on their way.
+    fades: HashMap<AnimationNodeIndex, Fade>,
+    /// The upper spine and the neck, from the hips up: they turn toward the opponent and flinch.
+    spine: [Entity; 3],
+    /// A part that looks where the face looks: its z axis points ahead.
+    face: Option<Entity>,
     neck: Entity,
     /// Middle of the body.
     pub hips: Entity,
@@ -714,7 +765,8 @@ pub fn plugin(app: &mut App) {
     )
     .add_systems(
         PostUpdate,
-        place_limbs
+        (sway, place_limbs)
+            .chain()
             .after(AnimationSystems)
             .before(TransformSystems::Propagate),
     );
@@ -917,6 +969,7 @@ fn bind(
                 }
             }
         }
+        commands.entity(entity).insert(Poise::default());
         commands.entity(entity).insert(Animator {
             player: player_entity,
             clips: nodes,
@@ -933,6 +986,9 @@ fn bind(
                 .map(|limb| (limb, limb.joints().map(|joint| names[joint])))
                 .into(),
             neck: names["neck"],
+            fades: HashMap::new(),
+            spine: [names["Spine01"], names["Spine02"], names["neck"]],
+            face: names.get("Head_loose").copied(),
             weapon: names.get(&look.weapon.0).copied(),
             eyes: lidded
                 .filter(|eyes| {
@@ -1202,7 +1258,7 @@ fn animate(
     looks: Res<Looks>,
     fixed: Res<Time<Fixed>>,
     time: Res<Time>,
-    bodies: Query<(&Body, &Animator)>,
+    mut bodies: Query<(&Body, &mut Animator)>,
     mut players: Query<&mut AnimationPlayer>,
     mut last: Local<u32>,
 ) {
@@ -1214,7 +1270,8 @@ fn animate(
     } else {
         time.delta_secs()
     };
-    for (Body { who, .. }, animator) in &bodies {
+    for (Body { who, .. }, mut animator) in &mut bodies {
+        let animator = &mut *animator;
         let Ok(mut player) = players.get_mut(animator.player) else {
             continue;
         };
@@ -1227,7 +1284,7 @@ fn animate(
             clock,
             fight.moment(*who, fixed.overstep_fraction()),
         );
-        let step = delta / FADE;
+        let length = fade_length(fight.sim.state.fighters[*who].action);
         for (name, &(node, duration)) in &animator.clips {
             let (target, seek) = match name.as_str() {
                 name if name == pose.clip => {
@@ -1244,8 +1301,8 @@ fn animate(
             let Some(active) = player.animation_mut(node) else {
                 continue;
             };
-            let weight = active.weight();
-            active.set_weight(weight + (target - weight).clamp(-step, step));
+            let fade = animator.fades.entry(node).or_default();
+            active.set_weight(fade.step(active.weight(), target, delta, length));
             if let Some(seek) = seek {
                 active.seek_to(seek);
             }
@@ -1412,6 +1469,137 @@ pub fn world(
         }
     }
     matrix
+}
+
+/// How far a fighter turns toward the opponent, and how a hit throws the upper body back.
+#[derive(Component, Default)]
+pub struct Poise {
+    /// Weight of looking at the opponent, eased.
+    look: f32,
+    /// Lean from hits, as a turn around an axis in the arena, and its speed.
+    flinch: Vec3,
+    speed: Vec3,
+}
+
+/// Most a fighter turns head and chest toward the opponent, in radians.
+const LOOK: f32 = 0.45;
+/// Stiffness and damping of the flinch: it is over after about a quarter of a second.
+const SPRING: (f32, f32) = (20.0, 0.55);
+
+/// How much a fighter in `action` looks at the opponent.
+fn look_weight(action: Action) -> f32 {
+    match action {
+        Action::Idle
+        | Action::Walk(_)
+        | Action::Crouch
+        | Action::Dash(_)
+        | Action::JumpSquat(_)
+        | Action::Jump
+        | Action::Land(_)
+        | Action::Block { .. } => 1.0,
+        Action::Attack(_) | Action::Throwing(_) | Action::HitStun(_) | Action::BlockStun { .. } => {
+            0.4
+        }
+        _ => 0.0,
+    }
+}
+
+/// One step of a damped spring that pulls `place` back to zero.
+fn spring(place: &mut Vec3, speed: &mut Vec3, delta: f32) {
+    let (stiff, damping) = SPRING;
+    // Small steps keep it steady when a picture takes long.
+    let steps = (delta / (1.0 / 240.0)).ceil().max(1.0);
+    let dt = delta / steps;
+    for _ in 0..steps as u32 {
+        let pull = -stiff * stiff * *place - 2.0 * damping * stiff * *speed;
+        *speed += pull * dt;
+        *place += *speed * dt;
+    }
+}
+
+/// Turns a bone by `turn`, given in the arena.
+fn turn_bone(bones: &mut Bones, roots: &Query<&Transform, With<Body>>, bone: Entity, turn: Quat) {
+    let place = world(bones, roots, bone).rotation();
+    if let Ok((mut transform, _)) = bones.get_mut(bone) {
+        let parent = place * transform.rotation.inverse();
+        transform.rotation = parent.inverse() * turn * parent * transform.rotation;
+    }
+}
+
+/// Fighters turn head and chest toward the opponent, and hits throw the upper body back. Runs
+/// after the clips and before the hands are placed, so that weapons and grips follow.
+fn sway(
+    fight: Res<Match>,
+    time: Res<Time>,
+    save: Res<Save>,
+    mut events: MessageReader<FightEvent>,
+    mut bodies: Query<(&Body, &Animator, &mut Poise)>,
+    roots: Query<&Transform, With<Body>>,
+    mut bones: Bones,
+) {
+    let delta = time.delta_secs();
+    for FightEvent(event) in events.read() {
+        if let devilish_sim::Event::Hit {
+            attacker, heavy, ..
+        } = *event
+        {
+            let away = (fight.sim.state.fighters[1 - attacker].x
+                - fight.sim.state.fighters[attacker].x)
+                .signum() as f32;
+            for (body, _, mut poise) in &mut bodies {
+                if body.who != attacker {
+                    // Back, away from the attacker: a turn around the depth axis.
+                    let kick = if heavy { 7.0 } else { 4.0 };
+                    poise.speed += Vec3::Z * (-away * kick);
+                }
+            }
+        }
+    }
+    let frozen = fight.sim.state.hit_stop > 0;
+    let necks: Vec<_> = bodies
+        .iter()
+        .map(|(body, animator, _)| (body.who, animator.neck))
+        .collect();
+    for (body, animator, mut poise) in &mut bodies {
+        let poise = &mut *poise;
+        let fighter = &fight.sim.state.fighters[body.who];
+        spring(&mut poise.flinch, &mut poise.speed, delta);
+        let mut lean = poise.flinch;
+        if frozen && !save.settings.calm && matches!(fighter.action, Action::HitStun(_)) {
+            // A shiver while the impact holds everyone still.
+            lean.z += 0.02 * (time.elapsed_secs() * 70.0).sin();
+        }
+        let wanted = look_weight(fighter.action);
+        poise.look += (wanted - poise.look) * (1.0 - (-delta * 8.0).exp());
+        let mut turn = Quat::IDENTITY;
+        let other = necks.iter().find(|(who, _)| *who != body.who);
+        if poise.look > 0.01
+            && let (Some(face), Some(&(_, neck))) = (animator.face, other)
+        {
+            let face = world(&bones, &roots, face);
+            let target = world(&bones, &roots, neck).translation();
+            let ahead = face.rotation() * Vec3::Z;
+            let way = (target - face.translation()).normalize_or(ahead);
+            // Never twist round to look backwards.
+            let facing = ((ahead.dot(way) - 0.2) / 0.4).clamp(0.0, 1.0);
+            let (axis, angle) = Quat::from_rotation_arc(ahead, way).to_axis_angle();
+            turn = Quat::from_axis_angle(axis, angle.min(LOOK) * poise.look * facing);
+        }
+        if lean.length_squared() < 1e-6 && turn == Quat::IDENTITY {
+            continue;
+        }
+        let lean = Quat::from_scaled_axis(lean);
+        // Shared out along the spine: the neck takes most of the look, the chest most of the lean.
+        for (bone, (looks, leans)) in
+            animator
+                .spine
+                .into_iter()
+                .zip([(0.25, 0.4), (0.25, 0.35), (0.5, 0.25)])
+        {
+            let part = Quat::IDENTITY.slerp(turn, looks) * Quat::IDENTITY.slerp(lean, leans);
+            turn_bone(&mut bones, &roots, bone, part);
+        }
+    }
 }
 
 /// Moves hands and feet from where the clip has them to where they have to be.
@@ -1906,6 +2094,68 @@ fn halve(large: &[u8], [width, height]: [usize; 2], first: usize, rows: &mut [u8
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clips_fade_smoothly_and_at_their_own_pace() {
+        // Attacks blend in faster than walking.
+        assert!(fade_length(Action::Attack(0)) < fade_length(Action::Walk(1)));
+        assert!(fade_length(Action::HitStun(9)) < fade_length(Action::Idle));
+        let mut fade = Fade::default();
+        let (mut weight, mut last_step) = (0.0, 0.0);
+        let mut steps = Vec::new();
+        for _ in 0..12 {
+            let next = fade.step(weight, 1.0, 1.0 / 60.0, 0.16);
+            steps.push(next - weight);
+            last_step = next - weight;
+            assert!(next >= weight && next <= 1.0);
+            weight = next;
+        }
+        assert!((weight - 1.0).abs() < 1e-5, "{weight}");
+        // Eased: slow start, faster middle, slow end.
+        assert!(steps[0] < steps[4] && last_step < steps[4]);
+        // A new goal starts from where the weight is, without a jump.
+        let back = fade.step(weight, 0.0, 1.0 / 60.0, 0.16);
+        assert!(back < weight && weight - back < 0.05);
+        // A deeper crouch only moves the goal.
+        let mut crouch = Fade::default();
+        let full = (0..20).fold(0.0, |w, _| crouch.step(w, 0.5, 0.02, 0.1));
+        let deeper = crouch.step(full, 0.6, 0.02, 0.1);
+        assert!((deeper - 0.6).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_flinch_dies_out() {
+        let (mut place, mut speed) = (Vec3::ZERO, Vec3::Z * 7.0);
+        let mut most: f32 = 0.0;
+        for _ in 0..15 {
+            spring(&mut place, &mut speed, 1.0 / 60.0);
+            most = most.max(place.z.abs());
+        }
+        // A clear lean, but not a fall.
+        assert!(most > 0.12 && most < 0.4, "{most}");
+        for _ in 0..30 {
+            spring(&mut place, &mut speed, 1.0 / 60.0);
+        }
+        assert!(place.length() < 0.01, "{place}");
+        // A long picture does not blow it up.
+        let (mut place, mut speed) = (Vec3::ZERO, Vec3::Z * 7.0);
+        spring(&mut place, &mut speed, 0.5);
+        assert!(place.length() < 0.4);
+    }
+
+    #[test]
+    fn fighters_look_only_while_they_stand_and_fight() {
+        assert_eq!(look_weight(Action::Idle), 1.0);
+        assert!(look_weight(Action::Attack(0)) < 1.0);
+        for away in [
+            Action::Down,
+            Action::Launched,
+            Action::Damned(0),
+            Action::Dead,
+        ] {
+            assert_eq!(look_weight(away), 0.0);
+        }
+    }
 
     #[test]
     fn a_dye_changes_cloth_but_not_skin() {

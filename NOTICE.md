@@ -15,7 +15,8 @@ generated for it with Meshy, MusicGen and ElevenLabs.
 What it does not cover: the parts made by others keep their own licences, listed in
 [docs/CREDITS.md](docs/CREDITS.md), for example the fonts (SIL Open Font License 1.1), the Poly Haven
 textures and models (CC0), Bevy and the other Rust crates (MIT or Apache-2.0), and the method after
-AMD FidelityFX Super Resolution (MIT). The music was made with a model licensed under CC-BY-NC 4.0, so
+AMD FidelityFX Super Resolution (MIT). The NVIDIA DLSS library in the Linux package is NVIDIA's,
+under NVIDIA's licence and not under ours; its terms are in `docs/NVIDIA-DLSS/` of the package. The music was made with a model licensed under CC-BY-NC 4.0, so
 it may not be used commercially by anyone.
 
 The name Devilish, its logo and the names and looks of its fighters are not licensed for other games

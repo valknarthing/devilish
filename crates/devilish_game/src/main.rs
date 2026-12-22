@@ -34,6 +34,7 @@ mod save;
 mod school;
 mod stage;
 mod training;
+mod upscale;
 mod words;
 
 use bevy::prelude::*;
@@ -113,7 +114,9 @@ fn main() -> AppExit {
         flow.begin(a, b, &save);
     }
 
-    let exit = App::new()
+    let mut app = App::new();
+    upscale::before_engine(&mut app);
+    let exit = app
         .add_plugins(
             DefaultPlugins
                 .set(WindowPlugin {
@@ -163,6 +166,7 @@ fn main() -> AppExit {
                 loading::plugin,
                 logo::plugin,
                 optics::plugin,
+                upscale::plugin,
                 air::plugin,
                 mirror::plugin,
             ),

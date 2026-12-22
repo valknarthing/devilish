@@ -45,3 +45,9 @@ debug = false
 lto = "thin"
 codegen-units = 1
 strip = "debuginfo"
+
+# dlss_wgpu 6.0.1 with one fix: it shuts NVIDIA's NGX down again when DLSS turns out to be missing,
+# which otherwise crashes the game on exit. Only built with the `dlss` feature. See patches/README.md.
+[patch.crates-io]
+dlss_wgpu = { path = "patches/dlss_wgpu" }
+
