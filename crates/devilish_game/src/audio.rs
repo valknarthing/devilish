@@ -2,6 +2,18 @@
 //!
 //! Sounds are files in `assets/audio`, made by the scripts in `tools/audio`. Replace a file to
 //! replace a sound.
+//!
+//! In the film mode ([`crate::film`]) nothing is played. Every sound becomes a line of the cues
+//! instead, with the number of the picture, and the time of the film tells when a line has ended:
+//!
+//! ```text
+//! FRAME sfx FILE DECIBELS PANNING RATE
+//! FRAME music FILE DECIBELS loop|once FADE_IN_MS
+//! FRAME music_stop FADE_OUT_MS
+//! FRAME music_volume DECIBELS FADE_MS
+//! FRAME voice FILE DECIBELS
+//! FRAME voice_stop FADE_OUT_MS
+//! ```
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -12,6 +24,7 @@ use devilish_sim::{Action, Event, Phase};
 
 use crate::bridge::{FightEvent, Match, Pause};
 use crate::cli::{Gore, Options};
+use crate::film::Film;
 use crate::flow::{Flow, Screen};
 use crate::loading::Ready;
 use crate::model::{Looks, Magic, current_scene, current_strike};
@@ -34,7 +47,48 @@ struct Announcer {
     moment: Vec<String>,
     /// Lines still to come, the next one last.
     queue: Vec<String>,
-    speaking: Option<Handle<AudioInstance>>,
+    speaking: Option<Sound>,
+}
+
+/// A sound that is playing, or in the film mode one that would be.
+struct Sound {
+    instance: Option<Handle<AudioInstance>>,
+    /// Seconds since the program started, and length of the file.
+    start: f32,
+    length: f32,
+    looped: bool,
+}
+
+impl Sound {
+    fn new(instance: Option<Handle<AudioInstance>>, start: f32, length: f32, looped: bool) -> Self {
+        Self {
+            instance,
+            start,
+            length,
+            looped,
+        }
+    }
+
+    /// Whether it has ended, and where it is in seconds.
+    fn state<T: Resource>(&self, channel: &AudioChannel<T>, now: f32) -> (bool, Option<f64>) {
+        if let Some(instance) = &self.instance {
+            let state = channel.state(instance);
+            return (state == PlaybackState::Stopped, state.position());
+        }
+        let mut at = f64::from(now - self.start);
+        if self.looped && self.length > 0.0 {
+            at %= f64::from(self.length);
+        }
+        let ended = !self.looped && at >= f64::from(self.length);
+        (ended, (!ended).then_some(at))
+    }
+}
+
+/// Length of a sound file in seconds, 0 while it loads.
+fn length(sources: &Assets<AudioSource>, file: &Handle<AudioSource>) -> f32 {
+    sources
+        .get(file)
+        .map_or(0.0, |source| source.sound.duration().as_secs_f32())
 }
 
 /// Sounds of menus, waiting to be played.
@@ -134,21 +188,39 @@ struct Sounds {
     /// Seconds since the program started.
     now: f32,
     started: HashMap<String, f32>,
+    /// The film mode: sounds are written down, not played.
+    film: bool,
+    /// Picture of the film.
+    frame: u32,
+    /// Written down in this update.
+    cues: Vec<String>,
 }
 
 impl Sounds {
-    fn pick(&mut self, name: &str) -> Option<Handle<AudioSource>> {
+    /// A version of the sound and the name of its file.
+    fn pick(&mut self, name: &str) -> Option<(Handle<AudioSource>, String)> {
         let before = self.started.insert(name.into(), self.now);
         if before.is_some_and(|before| self.now - before < ECHO) {
             return None;
         }
         self.next = self.next.wrapping_add(1);
         let versions = self.files.get(name)?;
-        versions.get(self.next % versions.len()).cloned()
+        let index = self.next % versions.len();
+        let file = if VARIANTS.contains(&name) {
+            format!("{name}_{index}")
+        } else {
+            name.to_string()
+        };
+        Some((versions.get(index)?.clone(), file))
+    }
+
+    /// Writes down a line of the cues.
+    fn cue(&mut self, line: std::fmt::Arguments) {
+        self.cues.push(format!("{} {line}", self.frame));
     }
 }
 
-/// Plays sounds, unless the program only takes a picture.
+/// Plays sounds, unless the program only takes a picture. Films write them down.
 pub fn plugin(app: &mut App) {
     app.add_plugins(AudioPlugin)
         .add_audio_channel::<Music>()
@@ -163,13 +235,17 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, follow_beat.after(music))
         .add_systems(
             Update,
-            (volume, jingles, effects, rites, movement, announcer, music)
+            (
+                volume, jingles, effects, rites, movement, announcer, music, hand_over,
+            )
                 .chain()
-                .run_if(|options: Res<Options>| !options.mute && options.screenshot_at.is_none()),
+                .run_if(|options: Res<Options>| {
+                    options.film.is_some() || !options.mute && options.screenshot_at.is_none()
+                }),
         );
 }
 
-fn load(mut commands: Commands, assets: Res<AssetServer>) {
+fn load(mut commands: Commands, assets: Res<AssetServer>, options: Res<Options>) {
     let file = |name: String| assets.load(format!("audio/{name}.ogg"));
     let folder = crate::cli::asset_root().join("audio");
     let mut files: HashMap<_, Vec<_>> = VARIANTS
@@ -207,12 +283,15 @@ fn load(mut commands: Commands, assets: Res<AssetServer>) {
         volume: 0.0,
         now: 0.0,
         started: HashMap::new(),
+        film: options.film.is_some(),
+        frame: 0,
+        cues: Vec::new(),
     });
 }
 
 /// Plays a sound at a place between left (-1) and right (1).
 fn play(audio: &Audio, sounds: &mut Sounds, name: &str, volume: f32, side: f32) {
-    let Some(sound) = sounds.pick(name) else {
+    let Some((sound, file)) = sounds.pick(name) else {
         return;
     };
     // Small differences in pitch.
@@ -221,9 +300,15 @@ fn play(audio: &Audio, sounds: &mut Sounds, name: &str, volume: f32, side: f32) 
     let rate = 0.95 + 0.02 * (sounds.next * 7 % 6) as f64;
     // And in loudness, within a decibel and a half.
     let spread = 0.6 * (sounds.next * 5 % 6) as f32 - 1.5;
+    let volume = EFFECTS + sounds.volume + volume + spread;
+    if sounds.film {
+        let side = side * 0.6;
+        sounds.cue(format_args!("sfx {file} {volume:.2} {side:.3} {rate:.3}"));
+        return;
+    }
     audio
         .play(sound)
-        .with_volume(EFFECTS + sounds.volume + volume + spread)
+        .with_volume(volume)
         .with_panning(side * 0.6)
         .with_playback_rate(rate);
 }
@@ -236,9 +321,22 @@ fn decibels(setting: u32) -> f32 {
     }
 }
 
-fn volume(save: Res<Save>, time: Res<Time<Real>>, mut sounds: ResMut<Sounds>) {
+fn volume(
+    save: Res<Save>,
+    time: Res<Time<Real>>,
+    film: Option<Res<Film>>,
+    mut sounds: ResMut<Sounds>,
+) {
     sounds.now = time.elapsed_secs();
     sounds.volume = decibels(save.settings.effects);
+    sounds.frame = film.map_or(0, |film| film.frame);
+}
+
+/// Gives the cues of this update to the film.
+fn hand_over(mut sounds: ResMut<Sounds>, film: Option<ResMut<Film>>) {
+    if let Some(mut film) = film {
+        film.cues.append(&mut sounds.cues);
+    }
 }
 
 fn jingles(audio: Res<Audio>, mut sounds: ResMut<Sounds>, mut jingles: ResMut<Jingles>) {
@@ -408,7 +506,8 @@ fn lines(fight: &Match) -> Vec<String> {
 fn announcer(
     channel: Res<AudioChannel<Voice>>,
     mut voice: ResMut<Announcer>,
-    sounds: Res<Sounds>,
+    mut sounds: ResMut<Sounds>,
+    sources: Res<Assets<AudioSource>>,
     fight: Res<Match>,
     flow: Res<Flow>,
     ready: Res<Ready>,
@@ -425,16 +524,20 @@ fn announcer(
     if moment != voice.moment {
         // The end of a line may ring on into the silence after it, but not into the menus.
         if !moment.is_empty() || !flow.fighting() {
-            channel.stop().fade_out(fade);
+            if !sounds.film {
+                channel.stop().fade_out(fade);
+            } else if voice.speaking.is_some() {
+                sounds.cue(format_args!("voice_stop 120"));
+            }
             voice.speaking = None;
             voice.queue = moment.iter().rev().cloned().collect();
         }
         voice.moment = moment;
     }
-    if let Some(instance) = &voice.speaking {
-        let state = channel.state(instance);
-        let spoken = !voice.queue.is_empty() && state.position().is_some_and(|at| at >= BREATH);
-        if state != PlaybackState::Stopped && !spoken {
+    if let Some(sound) = &voice.speaking {
+        let (ended, position) = sound.state(&channel, sounds.now);
+        let spoken = !voice.queue.is_empty() && position.is_some_and(|at| at >= BREATH);
+        if !ended && !spoken {
             return;
         }
         voice.speaking = None;
@@ -443,7 +546,14 @@ fn announcer(
         if let Some(line) = voice.lines.get(&name).cloned() {
             debug!("announcer: {name}");
             let volume = VOICE + sounds.volume;
-            voice.speaking = Some(channel.play(line).with_volume(volume).handle());
+            let instance = if sounds.film {
+                sounds.cue(format_args!("voice {name} {volume:.2}"));
+                None
+            } else {
+                Some(channel.play(line.clone()).with_volume(volume).handle())
+            };
+            let length = length(&sources, &line);
+            voice.speaking = Some(Sound::new(instance, sounds.now, length, false));
             return;
         }
     }
@@ -466,14 +576,15 @@ fn follow_beat(mut beat: ResMut<Beat>, time: Res<Time<Real>>) {
 /// player who won, and a ballad for the endings.
 fn music(
     channel: Res<AudioChannel<Music>>,
-    sounds: Res<Sounds>,
+    mut sounds: ResMut<Sounds>,
+    sources: Res<Assets<AudioSource>>,
     fight: Res<Match>,
     ready: Res<Ready>,
     pause: Res<Pause>,
     flow: Res<Flow>,
     save: Res<Save>,
     looks: Res<Looks>,
-    mut playing: Local<Option<(String, Handle<AudioInstance>)>>,
+    mut playing: Local<Option<(String, Sound)>>,
     mut cheered: Local<bool>,
     mut beat: ResMut<Beat>,
     voice: Res<Announcer>,
@@ -486,8 +597,8 @@ fn music(
     // The fanfare plays once, then the procession goes on.
     *cheered = flow.triumph()
         && (*cheered
-            || playing.as_ref().is_some_and(|(track, instance)| {
-                track == "music_victory" && channel.state(instance) == PlaybackState::Stopped
+            || playing.as_ref().is_some_and(|(track, sound)| {
+                track == "music_victory" && sound.state(&channel, sounds.now).0
             }));
     let own = format!("music_{}", fight.arena);
     let wanted = match fight.sim.state.phase {
@@ -518,25 +629,41 @@ fn music(
     let fade = |time| AudioTween::linear(Duration::from_millis(time));
     if current != Some(track) {
         debug!("music: {track}");
-        channel.stop().fade_out(fade(800));
-        let mut start = channel.play(sounds.files[track][0].clone());
-        // Set again below only when it changes, so it must be right from the start.
-        start.with_volume(volume).fade_in(fade(400));
-        if track != "music_victory" {
-            start.looped();
-        }
-        let instance = start.handle();
-        drop(start);
-        *playing = Some((track.to_string(), instance));
+        let file = sounds.files[track][0].clone();
+        let looped = track != "music_victory";
+        let instance = if sounds.film {
+            if current.is_some() {
+                sounds.cue(format_args!("music_stop 800"));
+            }
+            let repeat = if looped { "loop" } else { "once" };
+            sounds.cue(format_args!("music {track} {volume:.2} {repeat} 400"));
+            *last = Some(volume);
+            None
+        } else {
+            channel.stop().fade_out(fade(800));
+            let mut start = channel.play(file.clone());
+            // Set again below only when it changes, so it must be right from the start.
+            start.with_volume(volume).fade_in(fade(400));
+            if looped {
+                start.looped();
+            }
+            Some(start.handle())
+        };
+        let sound = Sound::new(instance, sounds.now, length(&sources, &file), looped);
+        *playing = Some((track.to_string(), sound));
     }
-    if let Some((name, instance)) = playing.as_ref()
+    if let Some((name, sound)) = playing.as_ref()
         && name == "music_title"
     {
-        beat.position = channel.state(instance).position();
+        beat.position = sound.state(&channel, sounds.now).1;
     }
     if *last != Some(volume) {
         *last = Some(volume);
-        channel.set_volume(volume).fade_in(fade(250));
+        if sounds.film {
+            sounds.cue(format_args!("music_volume {volume:.2} 250"));
+        } else {
+            channel.set_volume(volume).fade_in(fade(250));
+        }
     }
 }
 

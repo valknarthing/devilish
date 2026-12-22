@@ -54,6 +54,7 @@ computer, dummy, random inputs, replay ─┤
 | `cloth` | Loose cloth and hair: strands of three bones with weight, air drag and a pull to their shape at rest. Legs push them aside, the floor holds them. Runs after the poses, only for the picture, with steps of at most 1/120 s |
 | `mirror` | The mirror image in the floor, for High and Ultra: a second camera below the floor draws a small picture without shadows, and the floor's material (`floor.wesl`) shows it, sharp in puddles and blurred on rough stone. `water` in the arena's `optics` is the share under water. Costs about 1 ms, mostly for the second view and hardly for its size |
 | `audio` | The announcer (`say_*`), sounds from events and from the frames of a move, a theme per arena and for the menus, music by phase of the match and for the endings |
+| `film` | The film mode for marketing media (`--film`): the clock advances by exactly one step per picture and every picture is saved; `audio` then writes its sounds to `cues.txt` instead of playing them. See `docs/MEDIA.md` |
 
 ## Input
 

@@ -40,6 +40,9 @@ cargo run -- --mash 3                    # watch two random fighters
 cargo run -- --p1 hel --finisher frostbite       # watch a Damnation
 cargo run -- --arena aerie --finisher stage      # watch the stage kill of an arena
 cargo run -- --gore off                  # or reduced: no blood, losers burn instead
+cargo run -- --watch --p1 reaper --p2 harpy      # the computer fights itself
+cargo run -- --p1 queen --combo 6        # watch the hardest combo trial of the Queen
+cargo xtask media                        # screenshots, videos and the trailer, see docs/MEDIA.md
 cargo run -- --help
 ```
 

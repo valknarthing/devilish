@@ -15,6 +15,7 @@ mod cli;
 mod cloth;
 mod controls;
 mod debug;
+mod film;
 mod finisher;
 mod flow;
 mod fx;
@@ -93,9 +94,13 @@ fn main() -> AppExit {
             return AppExit::error();
         }
     };
-    let seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(1, |time| time.as_secs());
+    // Films are the same every time they are made.
+    let seed = match options.film {
+        Some(_) => 1,
+        None => std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1, |time| time.as_secs()),
+    };
     let mut flow = if options.direct {
         flow::Flow::direct(options.fighters.clone())
     } else {
@@ -117,13 +122,14 @@ fn main() -> AppExit {
                         name: Some("devilish".into()),
                         resolution: WindowResolution::new(options.size.0, options.size.1),
                         // Window managers leave fixed windows at their size.
-                        present_mode: if options.fps {
+                        present_mode: if options.fps || options.film.is_some() {
                             PresentMode::AutoNoVsync
                         } else {
                             PresentMode::AutoVsync
                         },
                         resizable: options.screenshot_at.is_none()
                             && options.script.is_none()
+                            && options.film.is_none()
                             && !options.fps,
                         ..default()
                     }),
@@ -165,7 +171,7 @@ fn main() -> AppExit {
             debug::plugin,
             game::plugin,
             pages::plugin,
-            quit::plugin,
+            (quit::plugin, film::plugin),
         ))
         .run();
     // Background threads still release the graphics device. The driver must not end before that.

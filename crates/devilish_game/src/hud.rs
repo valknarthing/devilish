@@ -502,7 +502,12 @@ fn update_labels(
     mut labels: Query<(&Label, &mut Text, &mut TextColor)>,
 ) {
     let state = &fight.sim.state;
-    let (title, subtitle) = announcement(&fight, &looks, &words, options.empty || !flow.fighting());
+    let (title, subtitle) = announcement(
+        &fight,
+        &looks,
+        &words,
+        options.empty || options.clean || !flow.fighting(),
+    );
     for (label, mut text, mut color) in &mut labels {
         let value = match *label {
             Label::Clock => {
@@ -643,8 +648,8 @@ fn hide_for_scenes(
     options: Res<Options>,
     mut panels: Query<&mut Visibility, With<Panel>>,
 ) {
-    let target = if options.empty || !flow.fighting() || current_scene(&fight.sim, &looks).is_some()
-    {
+    let quiet = options.empty || options.clean;
+    let target = if quiet || !flow.fighting() || current_scene(&fight.sim, &looks).is_some() {
         Visibility::Hidden
     } else {
         Visibility::Inherited

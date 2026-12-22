@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Film mode for marketing media: `--film DIR` advances time by exactly 1/60 s per picture and saves
+  every picture, at any size and quality, the same every time; the sounds are written down and mixed
+  afterwards. With `--slow` for slow motion, `--clean` without displays, `--orbit` for a camera
+  through an empty arena, `--watch` for a fight of two computer players and `--combo` for the combo
+  trials
+- `cargo xtask media` films a list of shots and makes screenshots, store pictures in exact sizes,
+  README loops, social clips in English and German, the trailer and terminal tapes, see
+  `docs/MEDIA.md`
+- A marketing page for devilish.pivoine.art in English and German (`site/`), filled from the game
+  files and the media by `tools/media/site.py`, deployed by `.gitea/workflows/site.yml`
 - Licence: the source is available under the PolyForm Noncommercial License 1.0.0 (`LICENSE.md`,
   `NOTICE.md`): free for any noncommercial use, mods included, but not for sale. The packages contain it
 

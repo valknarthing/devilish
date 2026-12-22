@@ -1,0 +1,336 @@
+---
+// The whole marketing page, in one language. Words from src/i18n.ts, game data from src/data/game.json.
+import '../styles/site.css';
+import game from '../data/game.json';
+import { words, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = words[lang];
+const other: Lang = lang === 'en' ? 'de' : 'en';
+const home = lang === 'en' ? '/' : '/de/';
+const otherHome = other === 'en' ? '/' : '/de/';
+const site = Astro.site;
+const canonical = site ? new URL(home, site).href : undefined;
+const share = site ? new URL('/media/share.jpg', site).href : '/media/share.jpg';
+const version = game.version;
+const homes = Object.fromEntries(game.arenas.map((a) => [a.home, a]));
+const megabytes = (bytes: number) => `${Math.round(bytes / 1e6)} MB`;
+const systems = [
+  { id: 'linux', name: t.get.linux, parts: game.downloads.linux },
+  { id: 'windows', name: t.get.windows, parts: game.downloads.windows },
+] as const;
+const source = 'https://dev.pivoine.art/valknar/devilish';
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t.title}</title>
+    <meta name="description" content={t.description} />
+    <meta name="theme-color" content="#0B0A0C" />
+    {canonical && <link rel="canonical" href={canonical} />}
+    {site && <link rel="alternate" hreflang="en" href={new URL('/', site).href} />}
+    {site && <link rel="alternate" hreflang="de" href={new URL('/de/', site).href} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={t.title} />
+    <meta property="og:description" content={t.description} />
+    <meta property="og:image" content={share} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content={lang === 'en' ? 'en_GB' : 'de_DE'} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/media/icon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/media/icon-180.png" />
+    <link rel="preload" href="/fonts/NewRocker-Regular.ttf" as="font" type="font/ttf" crossorigin />
+  </head>
+  <body>
+    <a class="skip" href="#fight">{t.skip}</a>
+
+    <header class="bar">
+      <a class="bar-home" href={home} aria-label="Devilish">
+        <img src="/media/icon-32.png" width="32" height="32" alt="" />
+      </a>
+      <nav aria-label={lang === 'en' ? 'Sections' : 'Abschnitte'}>
+        <a href="#fight">{t.nav.fight}</a>
+        <a href="#fighters">{t.nav.fighters}</a>
+        <a href="#arenas">{t.nav.arenas}</a>
+        <a href="#download">{t.nav.download}</a>
+      </nav>
+      <a class="bar-lang" href={otherHome} hreflang={other} lang={other}>{t.other}</a>
+    </header>
+
+    <section class="hero" aria-labelledby="hero-title">
+      <video
+        class="hero-film"
+        autoplay
+        muted
+        loop
+        playsinline
+        preload="auto"
+        poster="/media/clips/hero.jpg"
+        aria-hidden="true"
+        data-motion
+      >
+        <source src="/media/clips/hero.mp4" type="video/mp4" />
+      </video>
+      <div class="hero-body">
+        <h1 id="hero-title">
+          <img class="hero-logo" src="/media/logo.webp" width="1400" height="1035" alt="Devilish" />
+        </h1>
+        <p class="tagline">{game.tagline[lang]}</p>
+        <p class="pitch">{t.pitch}</p>
+        <div class="actions">
+          <a class="button-ember" href="#download">{t.download}</a>
+          <button class="button-quiet" type="button" data-open="trailer">{t.trailer}</button>
+        </div>
+        <p class="edition">{t.edition(version)}</p>
+      </div>
+    </section>
+
+    <dialog id="trailer" class="trailer" aria-label={t.trailer}>
+      <video controls preload="none" poster="/media/trailer.jpg" playsinline>
+        <source src={`/media/trailer_${lang}.mp4`} type="video/mp4" />
+      </video>
+      <form method="dialog">
+        <button class="button-quiet" type="submit">{t.close}</button>
+      </form>
+    </dialog>
+
+    <main>
+      <section id="fight" class="fight" aria-labelledby="fight-title">
+        <h2 id="fight-title" class="visually-hidden">{t.fight.heading}</h2>
+        {
+          [
+            { clip: 'combo_marquis', text: t.fight.combos },
+            { clip: 'wrath', text: t.fight.wrath },
+            { clip: 'damnation', text: t.fight.damnation },
+          ].map(({ clip, text }) => (
+            <article class="beat">
+              <video
+                class="beat-film"
+                muted
+                loop
+                playsinline
+                preload="none"
+                poster={`/media/clips/${clip}.jpg`}
+                aria-hidden="true"
+                data-motion
+                data-lazy
+              >
+                <source src={`/media/clips/${clip}.mp4`} type="video/mp4" />
+              </video>
+              <div class="beat-text">
+                <h3>{text.heading}</h3>
+                <p>{text.text}</p>
+              </div>
+            </article>
+          ))
+        }
+      </section>
+
+      <section id="fighters" class="roster" aria-labelledby="roster-title">
+        <div class="lead">
+          <h2 id="roster-title">{t.roster.heading}</h2>
+          <p>{t.roster.text}</p>
+        </div>
+        <fieldset class="roster-pick">
+          <legend class="visually-hidden">{t.roster.pick}</legend>
+          {
+            game.fighters.map((f, i) => (
+              <label class="portrait">
+                <input type="radio" name="fighter" value={f.id} checked={i === 3} />
+                <img src={`/media/fighters/${f.id}_portrait.webp`} width="256" height="256" alt="" loading="lazy" />
+                <span>{f.name[lang]}</span>
+              </label>
+            ))
+          }
+        </fieldset>
+        {
+          game.fighters.map((f) => (
+            <article class="fighter" data-fighter={f.id}>
+              <img class="fighter-bust" src={`/media/fighters/${f.id}.webp`} alt="" loading="lazy" />
+              <div class="fighter-text">
+                <h3>{f.name[lang]}</h3>
+                <p class="fighter-title">{f.title[lang]}</p>
+                <blockquote>
+                  <p>{f.wish[lang]}</p>
+                </blockquote>
+                <dl>
+                  <dt>{t.roster.home}</dt>
+                  <dd>{homes[f.id]?.name[lang]}</dd>
+                  <dt>{t.roster.damnations}</dt>
+                  <dd>{f.damnations.map((d) => d[lang]).join(lang === 'en' ? ' and ' : ' und ')}</dd>
+                </dl>
+                <video
+                  class="fighter-film"
+                  muted
+                  loop
+                  playsinline
+                  preload="none"
+                  poster={`/media/clips/combo_${f.id}.jpg`}
+                  aria-label={t.roster.combo(f.name[lang])}
+                  data-motion
+                >
+                  <source src={`/media/clips/combo_${f.id}.mp4`} type="video/mp4" />
+                </video>
+              </div>
+            </article>
+          ))
+        }
+      </section>
+
+      <section id="arenas" class="arenas" aria-labelledby="arenas-title">
+        <div class="lead">
+          <h2 id="arenas-title">{t.arenas.heading}</h2>
+          <p>{t.arenas.text}</p>
+        </div>
+        <ul class="arena-grid">
+          {
+            game.arenas.map((a) => (
+              <li>
+                <img src={`/media/arenas/${a.id}.webp`} width="1280" height="720" alt="" loading="lazy" />
+                <span>{a.name[lang]}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="shots" aria-labelledby="shots-title">
+        <div class="lead">
+          <h2 id="shots-title">{t.shots.heading}</h2>
+          <p>{t.shots.text}</p>
+        </div>
+        <ul class="shot-grid">
+          {
+            game.screens.map((name) => (
+              <li>
+                <a href={`/media/shots/${name}.webp`} aria-label={t.shots.open}>
+                  <img src={`/media/shots/${name}_small.webp`} width="960" height="540" alt="" loading="lazy" />
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="modes" aria-labelledby="modes-title">
+        <h2 id="modes-title">{t.modes.heading}</h2>
+        <dl>
+          {
+            t.modes.list.map(([name, text]) => (
+              <div>
+                <dt>{name}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </section>
+
+      <section id="download" class="get" aria-labelledby="get-title">
+        <div class="plate">
+          <h2 id="get-title">{t.get.heading}</h2>
+          <p>{t.get.text(version)}</p>
+          <ol class="steps">
+            {t.get.steps.map((step) => <li>{step}</li>)}
+          </ol>
+          <div class="systems">
+            {
+              systems.map((system) => (
+                <div class="system">
+                  <h3>{system.name}</h3>
+                  {system.parts.length > 0 ? (
+                    <ul>
+                      {system.parts.map((part, i) => (
+                        <li>
+                          <a href={part.url} download>
+                            {t.get.part(i + 1, system.parts.length)}
+                          </a>
+                          <span>{megabytes(part.bytes)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p class="soon">{t.get.soon}</p>
+                  )}
+                </div>
+              ))
+            }
+          </div>
+          <p class="all">
+            <a href={game.downloads.page}>{t.get.all}</a>
+          </p>
+          <h3>{t.get.needs}</h3>
+          <ul class="needs">
+            {t.get.requirements.map((need) => <li>{need}</li>)}
+          </ul>
+          <p class="untested">{t.get.untested}</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <img src="/media/icon-32.png" width="32" height="32" alt="" />
+      <p>{t.footer.made}</p>
+      <a href={source}>{t.footer.source}</a>
+      <a href={`${source}/src/branch/main/docs/CREDITS.md`}>{t.footer.credits}</a>
+      <a href={`${source}/src/branch/main/CHANGELOG.md`}>{t.footer.changes}</a>
+      <a href={`${source}/src/branch/main/NOTICE.md`}>{t.footer.licence}</a>
+    </footer>
+
+    <script>
+      // Films play only when they can be seen, and not at all for people who asked for less motion.
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const films = [...document.querySelectorAll<HTMLVideoElement>('video[data-motion]')];
+      const visible = new Set<HTMLVideoElement>();
+      const update = () => {
+        for (const film of films) {
+          const shown = visible.has(film) && film.offsetParent !== null;
+          if (shown && !calm.matches) {
+            film.play().catch(() => {});
+          } else {
+            film.pause();
+          }
+        }
+      };
+      const watcher = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          const film = entry.target as HTMLVideoElement;
+          if (entry.isIntersecting) visible.add(film);
+          else visible.delete(film);
+        }
+        update();
+      }, { threshold: 0.25 });
+      films.forEach((film) => watcher.observe(film));
+      calm.addEventListener('change', update);
+
+      // Choosing a fighter shows their card; the choice is kept in the address.
+      const picks = [...document.querySelectorAll<HTMLInputElement>('input[name="fighter"]')];
+      const show = (id: string) => {
+        document.querySelectorAll<HTMLElement>('.fighter').forEach((card) => {
+          card.hidden = card.dataset.fighter !== id;
+        });
+        requestAnimationFrame(update);
+      };
+      picks.forEach((pick) => pick.addEventListener('change', () => show(pick.value)));
+      show(picks.find((pick) => pick.checked)?.value ?? 'queen');
+      document.documentElement.classList.add('scripted');
+
+      // The trailer opens in a dialog and stops when it closes.
+      const dialog = document.querySelector<HTMLDialogElement>('#trailer');
+      const trailer = dialog?.querySelector('video');
+      document.querySelector('[data-open="trailer"]')?.addEventListener('click', () => {
+        dialog?.showModal();
+        trailer?.play().catch(() => {});
+      });
+      dialog?.addEventListener('close', () => trailer?.pause());
+    </script>
+  </body>
+</html>

@@ -1,0 +1,271 @@
+# The shot list for the marketing media, filmed by `tools/media/shoot.py` in the film mode of the
+# game (`devilish --film`). See docs/MEDIA.md.
+#
+# Every shot has a name, the options of the game, and the pictures to keep (`frames`, counted
+# from 1 once the match has loaded; 60 pictures are one second).
+#   displays = "both"  films it twice: with health bars and so on, and clean (`--clean`)
+#              "shown" or "clean" only once
+#   gore     = ["full", "reduced"] films a Damnation once for each setting
+#   stills   = pictures of the clip kept as screenshots, counted from its first picture
+#   slow     = pictures per step, for slow motion
+#
+# The defaults hold for every shot that does not say otherwise.
+
+# The screenshot behind the logo on store pictures: the first one whose name starts like this.
+[art]
+key = "fight_lucifer_hel_clean_01200"
+
+[defaults]
+quality = "Ultra"
+size = [3840, 2160]
+displays = "both"
+
+# The title with the logo, and the way to the choice of fighters.
+[[shot]]
+name = "title"
+args = []
+frames = [1, 420]
+displays = "shown"
+stills = [400]
+
+[[shot]]
+name = "select"
+args = ["--script", "wait:2,ok,wait:1,ok,wait:1,ok,wait:1.5,right,wait:0.8,right,wait:0.8,down,wait:30"]
+frames = [330, 869]
+displays = "shown"
+stills = [380]
+
+# Every arena alone, the camera swinging through it.
+[[shot]]
+name = "arena_firmament"
+args = ["--arena", "firmament", "--empty", "--orbit", "10"]
+frames = [30, 629]
+displays = "clean"
+stills = [300]
+
+[[shot]]
+name = "arena_helheim"
+args = ["--arena", "helheim", "--empty", "--orbit", "10"]
+frames = [30, 629]
+displays = "clean"
+stills = [300]
+
+[[shot]]
+name = "arena_cathedral"
+args = ["--arena", "cathedral", "--empty", "--orbit", "10"]
+frames = [30, 629]
+displays = "clean"
+stills = [300]
+
+[[shot]]
+name = "arena_throne"
+args = ["--arena", "throne", "--empty", "--orbit", "10"]
+frames = [30, 629]
+displays = "clean"
+stills = [300]
+
+[[shot]]
+name = "arena_masquerade"
+args = ["--arena", "masquerade", "--empty", "--orbit", "10"]
+frames = [30, 629]
+displays = "clean"
+stills = [300]
+
+[[shot]]
+name = "arena_aerie"
+args = ["--arena", "aerie", "--empty", "--orbit", "10"]
+frames = [30, 629]
+displays = "clean"
+stills = [300]
+
+[[shot]]
+name = "arena_ossuary"
+args = ["--arena", "ossuary", "--empty", "--orbit", "10"]
+frames = [30, 629]
+displays = "clean"
+stills = [300]
+
+[[shot]]
+name = "arena_ninth"
+args = ["--arena", "ninth", "--empty", "--orbit", "10"]
+frames = [30, 629]
+displays = "clean"
+stills = [300]
+
+# Fights between two computer players.
+[[shot]]
+name = "fight_lucifer_hel"
+args = ["--watch", "--p1", "lucifer", "--p2", "hel", "--arena", "helheim"]
+frames = [30, 1829]
+stills = [600, 1200]
+
+[[shot]]
+name = "fight_queen_marquis"
+args = ["--watch", "--p1", "queen", "--p2", "marquis", "--arena", "masquerade"]
+frames = [30, 1829]
+stills = [600, 1200]
+
+[[shot]]
+name = "fight_reaper_harpy"
+args = ["--watch", "--p1", "reaper", "--p2", "harpy", "--arena", "aerie"]
+frames = [30, 1829]
+stills = [600, 1200]
+
+# The hardest combo of every fighter, from the combo trials.
+[[shot]]
+name = "combo_lucifer"
+args = ["--p1", "lucifer", "--p2", "reaper", "--arena", "firmament", "--combo", "6"]
+frames = [30, 329]
+stills = [150]
+
+[[shot]]
+name = "combo_hel"
+args = ["--p1", "hel", "--p2", "lord", "--arena", "helheim", "--combo", "6"]
+frames = [30, 329]
+stills = [150]
+
+[[shot]]
+name = "combo_lord"
+args = ["--p1", "lord", "--p2", "queen", "--arena", "cathedral", "--combo", "6"]
+frames = [30, 329]
+stills = [150]
+
+[[shot]]
+name = "combo_queen"
+args = ["--p1", "queen", "--p2", "lord", "--arena", "throne", "--combo", "6"]
+frames = [30, 329]
+stills = [150]
+
+[[shot]]
+name = "combo_marquis"
+args = ["--p1", "marquis", "--p2", "harpy", "--arena", "masquerade", "--combo", "6"]
+frames = [30, 329]
+stills = [150]
+
+[[shot]]
+name = "combo_harpy"
+args = ["--p1", "harpy", "--p2", "marquis", "--arena", "aerie", "--combo", "6"]
+frames = [30, 329]
+stills = [150]
+
+[[shot]]
+name = "combo_reaper"
+args = ["--p1", "reaper", "--p2", "devil", "--arena", "ossuary", "--combo", "6"]
+frames = [30, 329]
+stills = [150]
+
+[[shot]]
+name = "combo_devil"
+args = ["--p1", "devil", "--p2", "lucifer", "--arena", "ninth", "--combo", "6"]
+frames = [30, 329]
+stills = [150]
+
+# The super move of four fighters, in slow motion.
+[[shot]]
+name = "wrath_lucifer"
+args = ["--p1", "lucifer", "--p2", "hel", "--arena", "firmament", "--show", "wrath"]
+frames = [30, 509]
+slow = 2
+stills = [200]
+
+[[shot]]
+name = "wrath_queen"
+args = ["--p1", "queen", "--p2", "reaper", "--arena", "throne", "--show", "wrath"]
+frames = [30, 509]
+slow = 2
+stills = [200]
+
+[[shot]]
+name = "wrath_harpy"
+args = ["--p1", "harpy", "--p2", "lord", "--arena", "aerie", "--show", "wrath"]
+frames = [30, 509]
+slow = 2
+stills = [200]
+
+[[shot]]
+name = "wrath_devil"
+args = ["--p1", "devil", "--p2", "marquis", "--arena", "ninth", "--show", "wrath"]
+frames = [30, 509]
+slow = 2
+stills = [200]
+
+# One Damnation of every fighter, and two stage kills. The displays disappear by themselves.
+[[shot]]
+name = "damnation_lucifer"
+args = ["--p1", "lucifer", "--p2", "hel", "--arena", "firmament", "--finisher", "fallen_star"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [300]
+
+[[shot]]
+name = "damnation_hel"
+args = ["--p1", "hel", "--p2", "marquis", "--arena", "helheim", "--finisher", "grave_embrace"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [300]
+
+[[shot]]
+name = "damnation_lord"
+args = ["--p1", "lord", "--p2", "harpy", "--arena", "cathedral", "--finisher", "blood_moon"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [300]
+
+[[shot]]
+name = "damnation_queen"
+args = ["--p1", "queen", "--p2", "lord", "--arena", "throne", "--finisher", "verdict"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [300]
+
+[[shot]]
+name = "damnation_marquis"
+args = ["--p1", "marquis", "--p2", "reaper", "--arena", "masquerade", "--finisher", "final_curtain"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [300]
+
+[[shot]]
+name = "damnation_harpy"
+args = ["--p1", "harpy", "--p2", "queen", "--arena", "aerie", "--finisher", "tempest"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [300]
+
+[[shot]]
+name = "damnation_reaper"
+args = ["--p1", "reaper", "--p2", "devil", "--arena", "ossuary", "--finisher", "harvest"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [300]
+
+[[shot]]
+name = "damnation_devil"
+args = ["--p1", "devil", "--p2", "lucifer", "--arena", "ninth", "--finisher", "hellmouth"]
+frames = [30, 660]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [300]
+
+[[shot]]
+name = "stage_ninth"
+args = ["--p1", "lord", "--p2", "hel", "--arena", "ninth", "--finisher", "stage"]
+frames = [30, 540]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [240]
+
+[[shot]]
+name = "stage_cathedral"
+args = ["--p1", "queen", "--p2", "harpy", "--arena", "cathedral", "--finisher", "stage"]
+frames = [30, 540]
+displays = "shown"
+gore = ["full", "reduced"]
+stills = [240]

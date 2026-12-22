@@ -70,7 +70,9 @@ fn watch_focus(
         || options.screenshot_at.is_some()
         || options.mash.is_some()
         || options.replay.is_some()
-        || options.autoplay;
+        || options.autoplay
+        || options.watch
+        || options.film.is_some();
     if events.read().any(|event| !event.focused) && !automated {
         players.lost = true;
     }
@@ -300,7 +302,8 @@ fn apply_settings(
         }
     }
     // Automated runs keep their window.
-    let free = options.script.is_none() && options.screenshot_at.is_none();
+    let free =
+        options.script.is_none() && options.screenshot_at.is_none() && options.film.is_none();
     if save.is_changed() && free {
         let mode = if save.settings.fullscreen {
             WindowMode::BorderlessFullscreen(MonitorSelection::Current)

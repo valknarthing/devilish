@@ -8,7 +8,7 @@ use bevy::prelude::*;
 use bevy::render::view::screenshot::{Captured, Screenshot, save_to_disk};
 use devilish_sim::data::Kind;
 use devilish_sim::rng::Rng;
-use devilish_sim::trials::{command, ring};
+use devilish_sim::trials::{Performer, Trial, Trials, command, ring};
 use devilish_sim::world::Projectile;
 use devilish_sim::{
     Action, Ai, Event, FPS, FighterDef, InputFrame, MoveDef, Phase, Replay, Rules, Stance, Tally,
@@ -221,6 +221,21 @@ impl Match {
                     }
                     return Ok(Self::new(sim, Source::script(script.into())));
                 }
+                _ if options.combo.is_some() => {
+                    let number = options.combo.unwrap_or(1) as usize;
+                    let path = assets.join("trials.ron");
+                    let text = std::fs::read_to_string(&path)
+                        .map_err(|error| format!("{}: {error}", path.display()))?;
+                    let trials: Trials =
+                        ron::from_str(&text).map_err(|error| format!("trials.ron: {error}"))?;
+                    let trial = trials
+                        .get(a)
+                        .and_then(|list| list.get(number.saturating_sub(1)))
+                        .ok_or(format!("{} has no combo {number}", defs[0].name))?;
+                    let sim = ring(defs, Rules::default(), trial.gap);
+                    let script = combo_inputs(&sim, trial);
+                    return Ok(Self::new(sim, Source::script(script)));
+                }
                 _ if options.show.is_some() => {
                     let id = options.show.as_deref().unwrap_or_default();
                     let script = show_inputs(&defs[0], id)
@@ -238,6 +253,7 @@ impl Match {
                 Some(seed) => {
                     Source::Mash(two_seeds(seed).map(|s| (Rng::new(s), InputFrame::NONE)))
                 }
+                None if options.watch => Source::sides([Side::Computer(90); 2], 1),
                 None => {
                     let first = if options.autoplay {
                         Side::Computer(90)
@@ -510,6 +526,21 @@ fn move_inputs(def: &FighterDef, id: &str) -> Option<Vec<InputFrame>> {
 }
 
 /// Inputs of both players that perform a move. A counter needs an opponent who strikes.
+/// Inputs of player one for a combo, as "Show me" performs it, after a short pause.
+fn combo_inputs(sim: &Sim, trial: &Trial) -> Vec<InputFrame> {
+    let mut world = sim.clone();
+    let mut performer = Performer::default();
+    let mut script = vec![InputFrame::NONE; 20];
+    for _ in &script {
+        world.step([InputFrame::NONE; 2]);
+    }
+    while let Some(input) = performer.next(&world, trial) {
+        script.push(input);
+        world.step([input, InputFrame::NONE]);
+    }
+    script
+}
+
 fn show_inputs(def: &FighterDef, id: &str) -> Option<Vec<[InputFrame; 2]>> {
     let answers = |mv: &&MoveDef| mv.counter.as_ref().is_some_and(|c| c.into == id);
     let stance = def.moves.iter().find(answers);

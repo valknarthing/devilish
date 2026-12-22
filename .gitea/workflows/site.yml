@@ -1,0 +1,97 @@
+# The marketing page (site/, devilish.pivoine.art): test it, then build its image and push it to the Gitea
+# registry on every push to main that touches the page. The push deploys it: the registry webhook updates the
+# `devilish` stack on the server. Tags:
+#   dev.pivoine.art/valknar/devilish:page        the moving tag the server runs
+#   dev.pivoine.art/valknar/devilish:<short sha> to roll back to (retag it as `page` and push)
+#
+# Setup (repository settings):
+#   secrets.PACKAGE_TOKEN  token with the write:package scope
+#   vars.SITE_URL          https://devilish.pivoine.art, for canonical links, the sitemap and share pictures
+#
+# The words and media of the page are committed (pictures and clips through Git LFS); refresh them with
+# `python3 -I tools/media/site.py` after `cargo xtask media`. The game itself is not built here.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".gitea/workflows/site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: dev.pivoine.art
+  IMAGE: dev.pivoine.art/${{ github.repository }}
+
+jobs:
+  test:
+    name: Test the page
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          lfs: true
+          sparse-checkout: site
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: |
+          npm install -g pnpm@11.21.0
+          pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Install browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser and accessibility tests
+        run: pnpm e2e
+
+  publish:
+    name: Build and push image
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          lfs: true
+          sparse-checkout: site
+
+      - name: Require the public address
+        run: |
+          if [ -z "$SITE_URL" ]; then echo "::error::Set the repository variable SITE_URL (https://devilish.pivoine.art)."; exit 1; fi
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+
+      - name: Log in to the Gitea container registry
+        run: echo "$PACKAGE_TOKEN" | docker login "$REGISTRY" -u "${{ github.repository_owner }}" --password-stdin
+        env:
+          PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
+
+      - name: Build image
+        run: docker build --build-arg "SITE_URL=$SITE_URL" -t "$IMAGE:page" -t "$IMAGE:${GITHUB_SHA::7}" site
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+
+      - name: Push image
+        run: |
+          docker push "$IMAGE:${GITHUB_SHA::7}"
+          docker push "$IMAGE:page"
+
+      - name: Log out
+        if: always()
+        run: docker logout "$REGISTRY"

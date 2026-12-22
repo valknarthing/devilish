@@ -89,7 +89,7 @@ fn lines(settings: &Settings) -> u32 {
 /// they have a clock of their own.
 fn limit_frames(save: Res<Save>, options: Res<Options>, mut due: Local<Option<Instant>>) {
     let most = save.settings.frames;
-    if most == 0 || options.fps {
+    if most == 0 || options.fps || options.film.is_some() {
         *due = None;
         return;
     }
@@ -280,6 +280,7 @@ pub fn follow(
     time: Res<Time>,
     looks: Res<Looks>,
     flow: Res<Flow>,
+    options: Res<Options>,
     mut shake: ResMut<Shake>,
     camera: Single<(&mut Transform, &Projection), With<Eye>>,
     mut smooth: Local<Option<Vec3>>,
@@ -314,6 +315,11 @@ pub fn follow(
         *smooth = None;
         return;
     }
+    if let Some(seconds) = options.orbit.filter(|_| options.empty) {
+        *transform = orbit(time.elapsed_secs() / seconds);
+        *smooth = None;
+        return;
+    }
     if flow.in_menus() {
         // A slow walk around both fighters.
         let t = time.elapsed_secs() * 0.12;
@@ -335,6 +341,20 @@ pub fn follow(
 }
 
 type Point = (f32, f32, f32);
+
+/// The camera of `--orbit`: from the left to the right through the arena, rising a little, in one
+/// smooth swing from 0 to 1 and back again.
+fn orbit(part: f32) -> Transform {
+    let swing = 0.5 - 0.5 * (part * std::f32::consts::PI).cos();
+    let angle = (swing - 0.5) * 1.1;
+    let radius = 7.5 - 1.2 * (swing * std::f32::consts::PI).sin();
+    let eye = Vec3::new(
+        angle.sin() * radius,
+        1.3 + 0.9 * swing,
+        angle.cos() * radius,
+    );
+    Transform::from_translation(eye).looking_at(Vec3::new(0.0, 1.6, 0.0), Vec3::Y)
+}
 
 /// Eye and focus at `frame` of a scene.
 fn shot_at(shots: &[Shot], frame: f32) -> (Point, Point) {

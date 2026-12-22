@@ -2547,6 +2547,7 @@ dependencies = [
  "bevy",
  "bevy_kira_audio",
  "devilish_sim",
+ "image",
  "ron",
  "serde",
  "serde_json",

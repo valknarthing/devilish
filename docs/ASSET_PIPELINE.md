@@ -56,6 +56,7 @@ Then renew the pictures: `tools/build_portraits.sh` and `tools/build_busts.sh`.
 | `assets/audio/*.ogg`, effects | `HF_TOKEN=... tools/audio/.venv/bin/python -I tools/audio/sfx.py [--only CUES]` | an NVIDIA GPU, a Hugging Face token, `ffmpeg` |
 | `assets/audio/say_*.ogg`, the announcer | `ELEVENLABS_API_KEY=... tools/audio/.venv/bin/python -I tools/audio/voice.py [--only LINES]` | an ElevenLabs account; costs credits; `ffmpeg` with rubberband |
 | older sounds and the fallback music | `python3 tools/build_audio.py FluidR3_GM.sf2` | `fluidsynth`, `ffmpeg` |
+| marketing media: screenshots, videos, trailer, store pictures, terminal tapes (`target/media/`), the marketing page (`site/`), see `docs/MEDIA.md` | `cargo xtask media [shoot\|stills\|cut\|tapes\|site]` | a built game, Python with numpy, `ffmpeg`, ImageMagick, VHS, pnpm |
 
 Weapons, bones, rubble and other small things in all arenas come from `tools/blender/clutter.py`.
 What is seen from close in the Damnations (weapons, crystals, clock, window, candles, tree) is made in

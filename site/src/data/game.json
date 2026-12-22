@@ -1,0 +1,365 @@
+{
+  "version": "0.10.0",
+  "tagline": {
+    "en": "Seven keys. Seven fools. One door.",
+    "de": "Sieben Schlüssel. Sieben Narren. Eine Tür."
+  },
+  "fighters": [
+    {
+      "id": "lucifer",
+      "name": {
+        "en": "Lucifer",
+        "de": "Luzifer"
+      },
+      "title": {
+        "en": "The Fallen Star",
+        "de": "Der gefallene Stern"
+      },
+      "wish": {
+        "en": "I was cast down once. This time I choose where I land.",
+        "de": "Einmal wurde ich hinabgestürzt. Diesmal wähle ich, wo ich lande."
+      },
+      "damnations": [
+        {
+          "en": "Bow",
+          "de": "Verbeugung"
+        },
+        {
+          "en": "Fallen Star",
+          "de": "Gefallener Stern"
+        }
+      ]
+    },
+    {
+      "id": "hel",
+      "name": {
+        "en": "Hel",
+        "de": "Hel"
+      },
+      "title": {
+        "en": "Queen of the Dead",
+        "de": "Herrin der Toten"
+      },
+      "wish": {
+        "en": "The dead keep arriving early. I want a word with whoever sends them.",
+        "de": "Die Toten kommen immer früher. Ich möchte ein Wort mit dem reden, der sie schickt."
+      },
+      "damnations": [
+        {
+          "en": "Frostbite",
+          "de": "Erfrierung"
+        },
+        {
+          "en": "Grave Embrace",
+          "de": "Umarmung des Grabes"
+        }
+      ]
+    },
+    {
+      "id": "lord",
+      "name": {
+        "en": "Lord",
+        "de": "Lord"
+      },
+      "title": {
+        "en": "The Blood Baron",
+        "de": "Der Blutbaron"
+      },
+      "wish": {
+        "en": "Eternity is expensive. Someone has to pay for it.",
+        "de": "Die Ewigkeit ist teuer. Jemand muss für sie bezahlen."
+      },
+      "damnations": [
+        {
+          "en": "Last Communion",
+          "de": "Letzte Kommunion"
+        },
+        {
+          "en": "Blood Moon",
+          "de": "Blutmond"
+        }
+      ]
+    },
+    {
+      "id": "queen",
+      "name": {
+        "en": "Queen",
+        "de": "Königin"
+      },
+      "title": {
+        "en": "The Ruby Tyrant",
+        "de": "Die Rubintyrannin"
+      },
+      "wish": {
+        "en": "There is one crown below that is not mine yet.",
+        "de": "Dort unten gibt es eine Krone, die noch nicht mir gehört."
+      },
+      "damnations": [
+        {
+          "en": "Crown of Thorns",
+          "de": "Dornenkrone"
+        },
+        {
+          "en": "Off with the Head",
+          "de": "Kopf ab"
+        }
+      ]
+    },
+    {
+      "id": "marquis",
+      "name": {
+        "en": "Marquis",
+        "de": "Marquis"
+      },
+      "title": {
+        "en": "The Libertine",
+        "de": "Der Libertin"
+      },
+      "wish": {
+        "en": "I was promised a dance at the end of the world.",
+        "de": "Mir wurde ein Tanz am Ende der Welt versprochen."
+      },
+      "damnations": [
+        {
+          "en": "Thousand Cuts",
+          "de": "Tausend Schnitte"
+        },
+        {
+          "en": "Final Curtain",
+          "de": "Letzter Vorhang"
+        }
+      ]
+    },
+    {
+      "id": "harpy",
+      "name": {
+        "en": "Harpy",
+        "de": "Harpyie"
+      },
+      "title": {
+        "en": "The Carrion Saint",
+        "de": "Die Aasheilige"
+      },
+      "wish": {
+        "en": "They called me a saint while I carried their dead. Then the dead ran out.",
+        "de": "Sie nannten mich heilig, solange ich ihre Toten trug. Dann gingen die Toten aus."
+      },
+      "damnations": [
+        {
+          "en": "Carrion",
+          "de": "Aas"
+        },
+        {
+          "en": "Tempest",
+          "de": "Orkan"
+        }
+      ]
+    },
+    {
+      "id": "reaper",
+      "name": {
+        "en": "Reaper",
+        "de": "Schnitter"
+      },
+      "title": {
+        "en": "The Last Hour",
+        "de": "Die letzte Stunde"
+      },
+      "wish": {
+        "en": "One name on my list has been overdue since the beginning.",
+        "de": "Ein Name auf meiner Liste ist seit Anbeginn überfällig."
+      },
+      "damnations": [
+        {
+          "en": "The Last Hour",
+          "de": "Die letzte Stunde"
+        },
+        {
+          "en": "Harvest",
+          "de": "Ernte"
+        }
+      ]
+    },
+    {
+      "id": "devil",
+      "name": {
+        "en": "Devil",
+        "de": "Teufel"
+      },
+      "title": {
+        "en": "The Ninth Circle",
+        "de": "Der neunte Kreis"
+      },
+      "wish": {
+        "en": "Seven keys, seven fools. Thank you for opening the door.",
+        "de": "Sieben Schlüssel, sieben Narren. Danke fürs Öffnen der Tür."
+      },
+      "damnations": [
+        {
+          "en": "Hellmouth",
+          "de": "Höllenschlund"
+        },
+        {
+          "en": "Skewer",
+          "de": "Aufgespießt"
+        }
+      ]
+    }
+  ],
+  "arenas": [
+    {
+      "id": "firmament",
+      "name": {
+        "en": "Shattered Firmament",
+        "de": "Zerborstenes Firmament"
+      },
+      "home": "lucifer"
+    },
+    {
+      "id": "helheim",
+      "name": {
+        "en": "Gates of Helheim",
+        "de": "Tore von Helheim"
+      },
+      "home": "hel"
+    },
+    {
+      "id": "cathedral",
+      "name": {
+        "en": "Blood Cathedral",
+        "de": "Blutkathedrale"
+      },
+      "home": "lord"
+    },
+    {
+      "id": "throne",
+      "name": {
+        "en": "Crimson Throne",
+        "de": "Purpurthron"
+      },
+      "home": "queen"
+    },
+    {
+      "id": "masquerade",
+      "name": {
+        "en": "Rotting Masquerade",
+        "de": "Faulender Maskenball"
+      },
+      "home": "marquis"
+    },
+    {
+      "id": "aerie",
+      "name": {
+        "en": "Storm Aerie",
+        "de": "Sturmhorst"
+      },
+      "home": "harpy"
+    },
+    {
+      "id": "ossuary",
+      "name": {
+        "en": "Ossuary of Hours",
+        "de": "Beinhaus der Stunden"
+      },
+      "home": "reaper"
+    },
+    {
+      "id": "ninth",
+      "name": {
+        "en": "Ninth Circle",
+        "de": "Neunter Kreis"
+      },
+      "home": "devil"
+    }
+  ],
+  "downloads": {
+    "page": "https://dev.pivoine.art/valknar/devilish/releases/tag/v0.10.0",
+    "linux": [
+      {
+        "file": "devilish-0.10.0-linux-x86_64-part1of6.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part1of6.tar.gz",
+        "bytes": 93285837
+      },
+      {
+        "file": "devilish-0.10.0-linux-x86_64-part2of6.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part2of6.tar.gz",
+        "bytes": 94212139
+      },
+      {
+        "file": "devilish-0.10.0-linux-x86_64-part3of6.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part3of6.tar.gz",
+        "bytes": 94483893
+      },
+      {
+        "file": "devilish-0.10.0-linux-x86_64-part4of6.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part4of6.tar.gz",
+        "bytes": 94274362
+      },
+      {
+        "file": "devilish-0.10.0-linux-x86_64-part5of6.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part5of6.tar.gz",
+        "bytes": 85750525
+      },
+      {
+        "file": "devilish-0.10.0-linux-x86_64-part6of6.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part6of6.tar.gz",
+        "bytes": 92686748
+      }
+    ],
+    "windows": [
+      {
+        "file": "devilish-0.10.0-windows-x86_64-part1of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part1of6.zip",
+        "bytes": 95011683
+      },
+      {
+        "file": "devilish-0.10.0-windows-x86_64-part2of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part2of6.zip",
+        "bytes": 95010291
+      },
+      {
+        "file": "devilish-0.10.0-windows-x86_64-part3of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part3of6.zip",
+        "bytes": 95002728
+      },
+      {
+        "file": "devilish-0.10.0-windows-x86_64-part4of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part4of6.zip",
+        "bytes": 95006019
+      },
+      {
+        "file": "devilish-0.10.0-windows-x86_64-part5of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part5of6.zip",
+        "bytes": 83152458
+      },
+      {
+        "file": "devilish-0.10.0-windows-x86_64-part6of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part6of6.zip",
+        "bytes": 93240351
+      }
+    ]
+  },
+  "screens": [
+    "fight_lucifer_hel_00600",
+    "combo_harpy_clean_00150",
+    "fight_queen_marquis_01200",
+    "wrath_devil_clean_00200",
+    "arena_masquerade_00300",
+    "select_00380",
+    "damnation_lord_reduced_00300",
+    "fight_reaper_harpy_01200"
+  ],
+  "clips": [
+    "hero",
+    "wrath",
+    "damnation",
+    "combo_lucifer",
+    "combo_hel",
+    "combo_lord",
+    "combo_queen",
+    "combo_marquis",
+    "combo_harpy",
+    "combo_reaper",
+    "combo_devil"
+  ]
+}

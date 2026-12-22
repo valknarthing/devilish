@@ -19,7 +19,9 @@ Usage: cargo xtask <task>
   moves ID [MATCHES] [SKILL] how often each move is used, and what it achieves
   trials ID                  look for combos that work, for assets/trials.ron
   check-assets               fighters, looks, models, sounds and pictures fit together
-  docs                       write docs/fighters from the fighter files";
+  docs                       write docs/fighters from the fighter files
+  media [PART...]            screenshots, videos and tapes for marketing, see docs/MEDIA.md:
+                             shoot, stills, cut, tapes, site (default: all five)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -44,6 +46,7 @@ fn main() -> ExitCode {
         }),
         Some("check-assets") => check::run(),
         Some("docs") => docs::run(false),
+        Some("media") => media(&args[1..]),
         _ => Err(HELP.into()),
     };
     match result {
@@ -53,6 +56,38 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Runs the scripts in `tools/media` and the tapes in `docs/tapes`, from the root of the project.
+fn media(parts: &[String]) -> Result<(), String> {
+    let all = ["shoot", "stills", "cut", "tapes", "site"].map(String::from);
+    let parts = if parts.is_empty() { &all[..] } else { parts };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let run = |program: &str, args: &[&str]| -> Result<(), String> {
+        let status = std::process::Command::new(program)
+            .args(args)
+            .current_dir(&root)
+            .status()
+            .map_err(|error| format!("{program}: {error}"))?;
+        status
+            .success()
+            .then_some(())
+            .ok_or(format!("{program} {} failed", args.join(" ")))
+    };
+    for part in parts {
+        match part.as_str() {
+            "shoot" => run("python3", &["-I", "tools/media/shoot.py"])?,
+            "stills" => run("python3", &["-I", "tools/media/stills.py"])?,
+            "cut" => run("python3", &["-I", "tools/media/cut.py"])?,
+            "site" => run("python3", &["-I", "tools/media/site.py"])?,
+            "tapes" => {
+                run("vhs", &["docs/tapes/install.tape"])?;
+                run("vhs", &["docs/tapes/dev_tour.tape"])?;
+            }
+            other => return Err(format!("unknown part {other}\n\n{HELP}")),
+        }
+    }
+    Ok(())
 }
 
 fn assets() -> PathBuf {

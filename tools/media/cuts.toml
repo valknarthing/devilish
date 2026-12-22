@@ -1,0 +1,180 @@
+# What `tools/media/cut.py` makes from the masters of `shoot.py`. See docs/MEDIA.md.
+#
+# A part is a piece of a master: `take` (its name), `start` and `seconds` in the time of the take
+# (0 is its first picture), and an optional `speed` and `title` (English and German, the words of
+# the game: Kombo, Verdammnis, Arenen). Damnations are cut before their end in everything except
+# the takes themselves; social clips and README loops use the reduced gore.
+
+# Loops for the README, at most 5 MB each.
+[[gif]]
+name = "fight"
+take = "fight_lucifer_hel"
+start = 8.0
+seconds = 5.0
+
+[[gif]]
+name = "combo"
+take = "combo_queen_clean"
+start = 0.4
+seconds = 4.0
+
+[[gif]]
+name = "wrath"
+take = "wrath_devil_clean"
+start = 0.5
+seconds = 4.5
+
+# Clips for social media: vertical 1080x1920 with the logo above, or square 1080x1080.
+[[social]]
+name = "combos"
+format = "vertical"
+music = "music_fight"
+parts = [
+    { take = "combo_queen_clean", start = 0.3, seconds = 3.6, title = { en = "Queen", de = "Königin" } },
+    { take = "combo_harpy_clean", start = 0.2, seconds = 3.6, title = { en = "Harpy", de = "Harpyie" } },
+    { take = "combo_lucifer_clean", start = 0.2, seconds = 3.6, title = { en = "Lucifer", de = "Luzifer" } },
+    { take = "combo_devil_clean", start = 0.2, seconds = 3.6, title = { en = "The Devil", de = "Der Teufel" } },
+    { take = "combo_hel_clean", start = 0.2, seconds = 3.6, title = { en = "Hel", de = "Hel" } },
+]
+
+[[social]]
+name = "damnations"
+format = "vertical"
+parts = [
+    { take = "damnation_queen_reduced", start = 1.2, seconds = 4.6, title = { en = "Damnation", de = "Verdammnis" } },
+    { take = "damnation_harpy_reduced", start = 1.2, seconds = 4.4 },
+    { take = "stage_ninth_reduced", start = 1.5, seconds = 4.5, title = { en = "Stage kill", de = "Tod durch die Arena" } },
+    { take = "damnation_reaper_reduced", start = 1.2, seconds = 4.4 },
+]
+
+[[social]]
+name = "arenas"
+format = "vertical"
+music = "music_title"
+parts = [
+    { take = "arena_firmament", start = 1.0, seconds = 2.2, title = { en = "Eight arenas", de = "Acht Arenen" } },
+    { take = "arena_helheim", start = 2.0, seconds = 2.2 },
+    { take = "arena_cathedral", start = 3.0, seconds = 2.2 },
+    { take = "arena_throne", start = 4.0, seconds = 2.2 },
+    { take = "arena_masquerade", start = 5.0, seconds = 2.2 },
+    { take = "arena_aerie", start = 6.0, seconds = 2.2 },
+    { take = "arena_ossuary", start = 7.0, seconds = 2.2 },
+    { take = "arena_ninth", start = 8.0, seconds = 2.2 },
+]
+
+[[social]]
+name = "fight"
+format = "vertical"
+parts = [
+    { take = "fight_queen_marquis_clean", start = 2.0, seconds = 9.0 },
+    { take = "fight_queen_marquis_clean", start = 18.0, seconds = 9.0 },
+]
+
+[[social]]
+name = "wrath"
+format = "square"
+parts = [
+    { take = "wrath_queen_clean", start = 0.6, seconds = 4.5, title = { en = "Infernal Wrath", de = "Höllenzorn" } },
+    { take = "wrath_harpy_clean", start = 0.6, seconds = 4.5 },
+    { take = "wrath_lucifer_clean", start = 0.6, seconds = 4.5 },
+]
+
+[[social]]
+name = "duel"
+format = "square"
+parts = [
+    { take = "fight_reaper_harpy_clean", start = 2.0, seconds = 12.0 },
+]
+
+# The trailer: about a minute on the title theme, every cut on a strong beat.
+[trailer]
+music = "music_title"
+end = { seconds = 4.5, text = { en = "Free trial for Linux and Windows", de = "Kostenlose Testversion für Linux und Windows" } }
+cut = [
+    { take = "arena_helheim", start = 1.0, seconds = 2.2, title = { en = "Eight arenas of the underworld", de = "Acht Arenen der Unterwelt" } },
+    { take = "arena_cathedral", start = 3.0, seconds = 2.2 },
+    { take = "arena_throne", start = 4.0, seconds = 2.2 },
+    { take = "arena_aerie", start = 6.0, seconds = 2.2 },
+    { take = "arena_ninth", start = 7.0, seconds = 2.2 },
+    { take = "fight_lucifer_hel_clean", start = 8.0, seconds = 3.6, title = { en = "Eight fallen souls", de = "Acht gefallene Seelen" } },
+    { take = "combo_queen_clean", start = 0.3, seconds = 3.4 },
+    { take = "fight_queen_marquis_clean", start = 21.0, seconds = 3.0 },
+    { take = "combo_harpy_clean", start = 0.2, seconds = 3.4, title = { en = "Combos to master", de = "Kombos zum Meistern" } },
+    { take = "wrath_lucifer_clean", start = 1.0, seconds = 4.2 },
+    { take = "combo_devil_clean", start = 0.2, seconds = 3.0 },
+    { take = "fight_reaper_harpy_clean", start = 3.5, seconds = 3.0 },
+    { take = "wrath_devil_clean", start = 0.5, seconds = 4.0 },
+    { take = "select", start = 3.0, seconds = 2.6 },
+    { take = "damnation_hel", start = 1.5, seconds = 4.6, title = { en = "Sixteen Damnations", de = "Sechzehn Verdammnisse" } },
+    { take = "stage_cathedral", start = 3.0, seconds = 4.0 },
+    { take = "damnation_lord", start = 2.5, seconds = 4.4 },
+]
+
+# The marketing page (`site/`, filled by `tools/media/site.py`): screenshots, the picture shown when
+# the page is shared, and silent loops. Damnations with reduced gore, cut before their end.
+[site]
+share = "fight_lucifer_hel_clean_01200"
+screens = [
+    "fight_lucifer_hel_00600",
+    "combo_harpy_clean_00150",
+    "fight_queen_marquis_01200",
+    "wrath_devil_clean_00200",
+    "arena_masquerade_00300",
+    "select_00380",
+    "damnation_lord_reduced_00300",
+    "fight_reaper_harpy_01200",
+]
+
+[[site.clip]]
+name = "hero"
+# Starts with the page: lighter than the other loops.
+width = 1600
+fps = 30
+quality = 5
+parts = [
+    { take = "fight_lucifer_hel_clean", start = 8.0, seconds = 3.0 },
+    { take = "combo_queen_clean", start = 0.4, seconds = 2.6 },
+    { take = "wrath_harpy_clean", start = 0.8, seconds = 3.0 },
+    { take = "fight_reaper_harpy_clean", start = 3.5, seconds = 2.6 },
+    { take = "combo_devil_clean", start = 0.2, seconds = 2.8 },
+]
+
+[[site.clip]]
+name = "wrath"
+parts = [{ take = "wrath_lucifer_clean", start = 0.6, seconds = 4.5 }]
+
+[[site.clip]]
+name = "damnation"
+parts = [{ take = "damnation_harpy_reduced", start = 1.2, seconds = 4.4 }]
+
+[[site.clip]]
+name = "combo_lucifer"
+parts = [{ take = "combo_lucifer_clean", start = 0.2, seconds = 3.8 }]
+
+[[site.clip]]
+name = "combo_hel"
+parts = [{ take = "combo_hel_clean", start = 0.2, seconds = 3.8 }]
+
+[[site.clip]]
+name = "combo_lord"
+parts = [{ take = "combo_lord_clean", start = 0.2, seconds = 3.8 }]
+
+[[site.clip]]
+name = "combo_queen"
+parts = [{ take = "combo_queen_clean", start = 0.3, seconds = 3.8 }]
+
+[[site.clip]]
+name = "combo_marquis"
+parts = [{ take = "combo_marquis_clean", start = 0.2, seconds = 3.8 }]
+
+[[site.clip]]
+name = "combo_harpy"
+parts = [{ take = "combo_harpy_clean", start = 0.2, seconds = 3.8 }]
+
+[[site.clip]]
+name = "combo_reaper"
+parts = [{ take = "combo_reaper_clean", start = 0.2, seconds = 3.8 }]
+
+[[site.clip]]
+name = "combo_devil"
+parts = [{ take = "combo_devil_clean", start = 0.2, seconds = 3.8 }]
