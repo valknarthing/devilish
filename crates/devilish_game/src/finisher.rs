@@ -34,6 +34,8 @@ struct Growing {
 #[derive(Component)]
 struct Bat {
     phase: f32,
+    /// How deep it dives at the victim, from 0 to 1.
+    dive: f32,
     radius: f32,
     height: f32,
     speed: f32,
@@ -44,32 +46,61 @@ struct Bat {
 #[derive(Component)]
 struct Hole(u16, u16);
 
+/// How far the arena has dimmed for a scene: 0 in a fight, 1 during a Damnation.
+#[derive(Resource, Default)]
+pub struct Dim(pub f32);
+
+/// The lights of a scene: a key light from the front and a rim light in the winner's colour.
+#[derive(Component)]
+enum Lamp {
+    Key,
+    Rim,
+}
+
+/// Seconds the arena needs to dim or come back.
+const DIMMING: f32 = 0.6;
+
 /// Meshes and materials of everything that flies around.
 #[derive(Resource)]
 pub struct Stock {
     bat: Handle<Mesh>,
+    wing: Handle<Mesh>,
     hole: Handle<Mesh>,
-    night: Handle<StandardMaterial>,
+    hide: Handle<StandardMaterial>,
     lava: Handle<StandardMaterial>,
 }
 
 impl Stock {
     /// Every shape with its material.
-    pub fn all(&self) -> [(&Handle<Mesh>, &Handle<StandardMaterial>); 2] {
-        [(&self.bat, &self.night), (&self.hole, &self.lava)]
+    pub fn all(&self) -> [(&Handle<Mesh>, &Handle<StandardMaterial>); 3] {
+        [
+            (&self.bat, &self.hide),
+            (&self.wing, &self.hide),
+            (&self.hole, &self.lava),
+        ]
     }
+}
+
+/// One wing of a bat; the left one is mirrored.
+#[derive(Component)]
+struct Wing {
+    side: f32,
+    phase: f32,
 }
 
 /// Shows finishers.
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, stock).add_systems(
-        Update,
-        (perform, fly, grow, flutter, open)
-            .chain()
-            .after(crate::model::place)
-            .before(crate::fx::fade)
-            .run_if(resource_exists::<Looks>),
-    );
+    app.init_resource::<Dim>()
+        .add_systems(Startup, (stock, lamps))
+        .add_systems(Update, stage_light.after(crate::stage::follow))
+        .add_systems(
+            Update,
+            (perform, fly, grow, flutter, open)
+                .chain()
+                .after(crate::model::place)
+                .before(crate::fx::fade)
+                .run_if(resource_exists::<Looks>),
+        );
 }
 
 fn surface(points: Vec<Vec3>, colors: Option<Vec<[f32; 4]>>) -> Mesh {
@@ -87,19 +118,75 @@ fn surface(points: Vec<Vec3>, colors: Option<Vec<[f32; 4]>>) -> Mesh {
     mesh
 }
 
-/// Both wings of a bat, spread, 40 cm wide.
+/// Body, head and ears of a bat, about 15 cm long, looking along +z.
 fn bat() -> Mesh {
-    let mut points = Vec::new();
-    for side in [1.0, -1.0] {
-        let p = |x: f32, y: f32, z: f32| Vec3::new(x * side, y, z) * 0.2;
-        let (body, tail) = (p(0.0, 0.0, 0.25), p(0.0, 0.0, -0.3));
-        let (joint, tip) = (p(0.45, 0.28, 0.25), p(1.0, 0.0, -0.1));
-        let (low, rim) = (p(0.35, 0.05, -0.22), p(0.65, 0.08, -0.12));
-        points.extend([
-            body, joint, low, body, low, tail, joint, rim, low, joint, tip, rim,
-        ]);
+    let ball = |radius: Vec3, at: Vec3| {
+        Sphere::new(1.0)
+            .mesh()
+            .uv(10, 7)
+            .scaled_by(radius)
+            .translated_by(at)
+    };
+    let mut body = ball(Vec3::new(0.032, 0.028, 0.065), Vec3::new(0.0, 0.0, -0.01));
+    let parts = [
+        ball(Vec3::new(0.024, 0.022, 0.026), Vec3::new(0.0, 0.012, 0.062)),
+        // The snout.
+        ball(Vec3::new(0.011, 0.009, 0.014), Vec3::new(0.0, 0.006, 0.086)),
+    ];
+    for part in &parts {
+        let _ = body.merge(part);
     }
-    surface(points, None)
+    for side in [1.0, -1.0] {
+        let ear = Mesh::from(Cone::new(0.009, 0.034).mesh().resolution(6))
+            .rotated_by(Quat::from_rotation_z(-0.35 * side) * Quat::from_rotation_x(-0.25))
+            .translated_by(Vec3::new(0.012 * side, 0.04, 0.058));
+        let _ = body.merge(&ear);
+    }
+    let count = body.count_vertices();
+    body.insert_attribute(
+        Mesh::ATTRIBUTE_COLOR,
+        vec![[0.018, 0.011, 0.01, 1.0]; count],
+    );
+    body
+}
+
+/// The right wing of a bat, 25 cm long, hinged along the z axis: a membrane between arm, three
+/// fingers and the leg, with a scalloped trailing edge.
+fn wing() -> Mesh {
+    let p = |x: f32, y: f32, z: f32| Vec3::new(x, y, z) * 0.22;
+    let (shoulder, hip, foot) = (p(0.1, 0.0, 0.18), p(0.08, 0.0, -0.12), p(0.14, -0.02, -0.3));
+    let (elbow, wrist) = (p(0.45, 0.1, 0.22), p(0.7, 0.06, 0.24));
+    let tips = [
+        p(1.15, 0.0, 0.14),
+        p(1.02, -0.02, -0.14),
+        p(0.74, -0.03, -0.34),
+    ];
+    let dips = [
+        p(0.9, 0.02, -0.02),
+        p(0.8, 0.01, -0.26),
+        p(0.45, 0.0, -0.28),
+    ];
+    let mut points = Vec::new();
+    let mut colors = Vec::new();
+    let (bone, skin) = ([0.012, 0.007, 0.006, 1.0], [0.05, 0.014, 0.012, 1.0]);
+    let mut add = |a: Vec3, b: Vec3, c: Vec3, tone: [[f32; 4]; 3]| {
+        points.extend([a, b, c]);
+        colors.extend(tone);
+    };
+    add(shoulder, elbow, hip, [bone, bone, skin]);
+    add(elbow, wrist, hip, [bone, bone, skin]);
+    let mut last = tips[0];
+    add(wrist, tips[0], dips[0], [bone, bone, skin]);
+    for i in 0..3 {
+        if i > 0 {
+            add(wrist, last, tips[i], [bone, skin, bone]);
+            add(wrist, tips[i], dips[i], [bone, bone, skin]);
+        }
+        last = dips[i];
+    }
+    add(wrist, last, hip, [bone, skin, skin]);
+    add(last, foot, hip, [skin, bone, skin]);
+    surface(points, Some(colors))
 }
 
 /// A jagged disc that glows in the middle.
@@ -131,23 +218,119 @@ fn stock(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let mut paint = |color: Color, rough: f32, glow: LinearRgba, unlit: bool| {
-        materials.add(StandardMaterial {
-            base_color: color,
-            perceptual_roughness: rough,
-            emissive: glow,
-            unlit,
+    commands.insert_resource(Stock {
+        // Leather that hardly shines; light behind it glows through the wings.
+        hide: materials.add(StandardMaterial {
+            base_color: Color::WHITE,
+            perceptual_roughness: 0.95,
+            reflectance: 0.08,
+            diffuse_transmission: 0.6,
+            double_sided: true,
             cull_mode: None,
             ..default()
-        })
-    };
-    let none = LinearRgba::BLACK;
-    commands.insert_resource(Stock {
-        night: paint(Color::srgb(0.02, 0.012, 0.018), 0.8, none, false),
-        lava: paint(Color::WHITE, 1.0, none, true),
+        }),
+        lava: materials.add(StandardMaterial {
+            unlit: true,
+            cull_mode: None,
+            ..default()
+        }),
         bat: meshes.add(bat()),
+        wing: meshes.add(wing()),
         hole: meshes.add(hole()),
     });
+}
+
+fn lamps(mut commands: Commands) {
+    commands.spawn((
+        Lamp::Key,
+        SpotLight {
+            intensity: 0.0,
+            range: 16.0,
+            radius: 0.4,
+            outer_angle: 0.62,
+            inner_angle: 0.3,
+            color: Color::srgb(1.0, 0.93, 0.85),
+            ..default()
+        },
+        Transform::default(),
+    ));
+    commands.spawn((
+        Lamp::Rim,
+        PointLight {
+            intensity: 0.0,
+            range: 7.0,
+            radius: 0.3,
+            ..default()
+        },
+        Transform::default(),
+    ));
+}
+
+/// During a Damnation the arena dims, a key light picks out both fighters, a rim light in the
+/// winner's colour draws their outlines, and the edges of the picture darken.
+fn stage_light(
+    time: Res<Time<Real>>,
+    fight: Option<Res<Match>>,
+    looks: Option<Res<Looks>>,
+    options: Res<Options>,
+    mut dim: ResMut<Dim>,
+    mut lamps: Query<(
+        &Lamp,
+        &mut Transform,
+        Option<&mut SpotLight>,
+        Option<&mut PointLight>,
+    )>,
+    mut vignette: Query<&mut bevy::post_process::effect_stack::Vignette, With<crate::stage::Eye>>,
+) {
+    let scene = match (&fight, &looks) {
+        (Some(fight), Some(looks)) => matches!(fight.sim.state.phase, Phase::Judgment(_))
+            .then(|| current_scene(&fight.sim, looks))
+            .flatten(),
+        _ => None,
+    };
+    let wanted = scene.is_some() && !options.empty && options.probe.is_none();
+    // In film mode real time stands still while pictures are written: one step per picture.
+    let step = if options.film.is_some() {
+        1.0 / 60.0
+    } else {
+        time.delta_secs()
+    };
+    let goal = f32::from(u8::from(wanted));
+    dim.0 = if goal > dim.0 {
+        (dim.0 + step / DIMMING).min(goal)
+    } else {
+        (dim.0 - step / DIMMING).max(goal)
+    };
+    let strength = dim.0 * dim.0 * (3.0 - 2.0 * dim.0);
+    for mut vignette in &mut vignette {
+        vignette.intensity = 0.55 + 0.3 * strength;
+    }
+    let winner = scene.map_or(0, |(winner, ..)| winner);
+    let (Some(fight), Some(looks)) = (&fight, &looks) else {
+        return;
+    };
+    let (a, b) = (fight.position(0, 1.0), fight.position(1, 1.0));
+    let middle = (a + b) / 2.0 + Vec3::Y * 1.1;
+    let [r, g, bl, _] = looks.0[winner].magic.color();
+    let hue = Vec3::new(r, g, bl) / r.max(g).max(bl).max(0.001);
+    for (lamp, mut place, spot, point) in &mut lamps {
+        match lamp {
+            Lamp::Key => {
+                *place = Transform::from_translation(middle + Vec3::new(-1.2, 2.4, 3.6))
+                    .looking_at(middle, Vec3::Y);
+                if let Some(mut light) = spot {
+                    light.intensity = 260_000.0 * strength;
+                }
+            }
+            Lamp::Rim => {
+                place.translation = middle + Vec3::new(0.0, 1.1, -1.8);
+                if let Some(mut light) = point {
+                    light.color = Color::linear_rgb(hue.x, hue.y, hue.z);
+                    light.intensity = 140_000.0 * strength;
+                }
+            }
+        }
+    }
 }
 
 /// Who and where in the scene.
@@ -257,6 +440,33 @@ fn perform(
         ));
     };
     let along = Vec3::new(cast.facing, 0.5, 0.0);
+    // Every decisive moment hits with light, a shock wave, streaks and embers.
+    if last < scene.strike && frame >= scene.strike && frame < scene.strike + 20 {
+        let color = looks.0[winner].magic.color();
+        let at = cast.body(0.45);
+        let tint = |factor: f32| [color[0] * factor, color[1] * factor, color[2] * factor, 1.0];
+        // Like a heavy blow, without its smoke: that would hide the victim for too long.
+        let front = at + Vec3::Z * 0.45;
+        particles.flare(front, 0.3, [9.0, 7.0, 5.0, 1.0], 0.12);
+        particles.flare(front, 0.75, tint(0.5), 0.25);
+        particles.ring(at, 0.9, tint(0.35), 0.18);
+        particles.ring(at, 1.45, tint(0.14), 0.28);
+        particles.wave(at, 1.6, 0.36);
+        particles.blow = Some((at, 0.045));
+        particles.streaks(at, along, 20, 20.0, tint(1.0));
+        particles.embers(at, 14, tint(0.5), 2.0);
+        particles.ring(Vec3::new(at.x, 0.03, at.z), 1.6, tint(0.18), 0.4);
+        particles.glare = Some((at, 1.6));
+        let bloody = scene.acts.iter().any(|cue| {
+            matches!(
+                cue.2,
+                Act::Sever | Act::Burst | Act::Splash | Act::Cut | Act::Impale | Act::Drain
+            )
+        });
+        if bloody && gore == Gore::Full {
+            particles.pool(Vec3::new(cast.hips.x, 0.0, cast.hips.z), 1.0);
+        }
+    }
     let mut holes = Vec::new();
     let mut hands = Vec::new();
     let mut crystals = Vec::new();
@@ -542,7 +752,8 @@ fn perform(
                 let off = particles.flat(0.62);
                 let foot = Vec3::new(cast.feet.x, 0.0, cast.feet.z) + off;
                 particles.sparks(foot, Vec3::Y, 5, 2.4, Magic::Grave.color());
-                particles.dust(foot, 2, 1.0);
+                particles.dust(foot, 3, 1.2);
+                soil(&mut particles, foot);
                 hands.push(foot);
             }
             Act::Pit if starts => holes.push((from, to, cast.feet)),
@@ -647,6 +858,26 @@ fn perform(
     if gore == Gore::Off {
         burn_away(&mut particles, scene, frame, cast.hips, delta);
     }
+    if let Some(&(foot, ..)) = crystals.first() {
+        let [r, g, b, _] = Magic::Crystal.color();
+        let top = r.max(g).max(b).max(0.001);
+        commands.spawn((
+            Fleeting,
+            Debris,
+            Growing {
+                due: 0.0,
+                scale: Vec3::ONE,
+            },
+            PointLight {
+                color: Color::linear_rgb(r / top, g / top, b / top),
+                intensity: 90_000.0,
+                range: 5.0,
+                radius: 0.3,
+                ..default()
+            },
+            Transform::from_translation(foot + Vec3::new(0.0, 0.9, 0.5)),
+        ));
+    }
     for (i, (foot, lean, size, thick)) in crystals.into_iter().enumerate() {
         let due = particles.range(0.0, 0.05);
         let lean = Quat::from_rotation_z(lean) * Quat::from_rotation_y(foot.x * 7.0);
@@ -666,24 +897,38 @@ fn perform(
     }
     for until in bats {
         for _ in 0..46 {
-            commands.spawn((
-                Fleeting,
-                Debris,
-                Bat {
-                    phase: particles.range(0.0, 6.3),
-                    radius: particles.range(0.35, 1.25),
-                    height: particles.range(-0.9, 1.1),
-                    speed: particles.range(3.5, 8.0),
-                    until,
-                },
-                Mesh3d(stock.bat.clone()),
-                MeshMaterial3d(stock.night.clone()),
-                Transform::from_translation(cast.chest),
-            ));
+            let phase = particles.range(0.0, 6.3);
+            let size = particles.range(0.8, 1.25);
+            commands
+                .spawn((
+                    Fleeting,
+                    Debris,
+                    Bat {
+                        phase,
+                        dive: particles.range(0.0, 1.0),
+                        radius: particles.range(0.35, 1.25),
+                        height: particles.range(-0.9, 1.1),
+                        speed: particles.range(3.5, 8.0),
+                        until,
+                    },
+                    Mesh3d(stock.bat.clone()),
+                    MeshMaterial3d(stock.hide.clone()),
+                    Transform::from_translation(cast.chest).with_scale(Vec3::splat(size)),
+                ))
+                .with_children(|bat| {
+                    for side in [1.0, -1.0] {
+                        bat.spawn((
+                            Wing { side, phase },
+                            Mesh3d(stock.wing.clone()),
+                            MeshMaterial3d(stock.hide.clone()),
+                            Transform::from_scale(Vec3::new(side, 1.0, 1.0)),
+                        ));
+                    }
+                });
         }
     }
     for foot in hands {
-        grave_hand(&mut commands, &bones, &mut particles, foot);
+        grave_hand(&mut commands, &bones, &mut particles, foot, cast.hips);
     }
     for (from, to, feet) in holes {
         commands.spawn((
@@ -757,6 +1002,36 @@ fn scorch(particles: &mut Particles, at: Vec3) {
     }
 }
 
+/// Broken soil where something comes up from below: dark clods on the floor and a few crumbs.
+fn soil(particles: &mut Particles, at: Vec3) {
+    for i in 0..14 {
+        let off = particles.flat(0.32);
+        let size = particles.range(0.05, 0.14) * (1.2 - off.length() * 1.5).max(0.3);
+        particles.add(Particle {
+            position: Vec3::new(at.x + off.x, 0.008 + i as f32 * 0.0001, at.z + off.z),
+            life: 14.0,
+            size: (size, size),
+            color: [0.03, 0.02, 0.012, 0.75],
+            layer: Layer::Matter,
+            flat: true,
+            ..default()
+        });
+    }
+    for _ in 0..8 {
+        let out = (particles.flat(1.0) + Vec3::Y * 1.6) * particles.range(0.8, 1.8);
+        particles.add(Particle {
+            position: at + Vec3::Y * 0.05,
+            velocity: out,
+            life: 0.7,
+            size: (0.025, 0.02),
+            color: [0.05, 0.035, 0.022, 0.9],
+            gravity: 1.0,
+            layer: Layer::Matter,
+            ..default()
+        });
+    }
+}
+
 /// Lightning from the sky to `target`.
 fn bolt(particles: &mut Particles, target: Vec3) {
     let mut from = target + Vec3::new(particles.range(-2.5, 2.5), 11.0, particles.range(-2.0, 0.0));
@@ -811,15 +1086,38 @@ fn fly(
             // Few enough that the drops of the burst itself are not crowded out.
             let count = particles.share(delta * 30.0);
             particles.blood(transform.translation, -piece.velocity * 0.12, count, 1.0);
+        } else if !piece.bloody && piece.velocity.length() > 2.0 {
+            // Stone and ice leave a thin trail of dust.
+            let count = particles.share(delta * 40.0);
+            particles.dust(transform.translation, count, 0.2);
         }
     }
 }
 
-fn grow(time: Res<Time>, mut crystals: Query<(&mut Growing, &mut Transform)>) {
-    for (mut crystal, mut transform) in &mut crystals {
+fn grow(
+    time: Res<Time>,
+    mut crystals: Query<(&mut Growing, &mut Transform, Has<PointLight>)>,
+    mut particles: ResMut<Particles>,
+) {
+    let [r, g, b, _] = Magic::Crystal.color();
+    for (mut crystal, mut transform, light) in &mut crystals {
         crystal.due += time.delta_secs();
         let part = (crystal.due / 0.09).clamp(0.001, 1.0);
         transform.scale = crystal.scale * part;
+        if light {
+            continue;
+        }
+        // A light burns inside every crystal and pulses slowly.
+        let pulse = 0.75 + 0.25 * (crystal.due * 3.0 + transform.translation.x * 5.0).sin();
+        let core = transform.translation + transform.rotation * Vec3::Y * transform.scale.y * 0.45;
+        let size = 0.07 * transform.scale.x.min(transform.scale.y);
+        particles.add(Particle {
+            position: core,
+            life: crate::fx::ONCE,
+            size: (size, size),
+            color: [r * 0.25 * pulse, g * 0.25 * pulse, b * 0.25 * pulse, 1.0],
+            ..default()
+        });
     }
 }
 
@@ -828,8 +1126,10 @@ fn flutter(
     time: Res<Time>,
     fight: Res<Match>,
     looks: Res<Looks>,
-    bodies: Query<(&Body, &Transform), Without<Bat>>,
-    mut bats: Query<(Entity, &Bat, &mut Transform)>,
+    bodies: Query<(&Body, &Transform), (Without<Bat>, Without<Wing>)>,
+    mut bats: Query<(Entity, &Bat, &mut Transform), Without<Wing>>,
+    mut wings: Query<(&Wing, &mut Transform), Without<Bat>>,
+    mut particles: ResMut<Particles>,
 ) {
     let Some((winner, _, frame)) = current_scene(&fight.sim, &looks) else {
         return;
@@ -837,6 +1137,13 @@ fn flutter(
     let victim = bodies.iter().find(|(body, _)| body.who != winner);
     let Some((_, victim)) = victim else { return };
     let t = time.elapsed_secs();
+    for (wing, mut transform) in &mut wings {
+        // Fast down, slower up, and the tip folds a little on the way up.
+        let beat = (t * 30.0 + wing.phase).sin();
+        let angle = 0.2 + 0.85 * beat;
+        transform.rotation = Quat::from_rotation_z(angle * wing.side);
+        transform.scale.x = wing.side * (1.0 - 0.22 * beat.max(0.0));
+    }
     for (entity, bat, mut transform) in &mut bats {
         // At the end they scatter.
         let left = f32::from(frame.saturating_sub(bat.until)) / 60.0;
@@ -844,20 +1151,38 @@ fn flutter(
             commands.entity(entity).despawn();
             continue;
         }
-        let angle = t * bat.speed + bat.phase;
-        let far = bat.radius + left * 9.0;
-        let sway = (t * 5.0 + bat.phase * 3.0).sin() * 0.15;
+        let angle = t * bat.speed / (0.6 + bat.radius) + bat.phase;
+        // Now and then one swoops in to bite.
+        let swoop = ((t * 1.3 + bat.phase * 2.0).sin() * 0.5 + 0.5).powi(6) * bat.dive;
+        let far = bat.radius * (1.0 - 0.8 * swoop) + 0.12 + left * 9.0;
+        let beat = (t * 30.0 + bat.phase).sin();
         let place = Vec3::new(
             angle.cos() * far,
-            1.05 + bat.height + sway + left * 2.5,
+            1.05 + bat.height * (1.0 - 0.5 * swoop) - 0.025 * beat + left * 2.5,
             angle.sin() * far * 0.7,
         );
         let target = victim.translation + place;
         let close = 1.0 - (-time.delta_secs() * 9.0).exp();
         transform.translation = transform.translation.lerp(target, close);
-        transform.rotation = Quat::from_rotation_y(-angle);
-        let flap = (t * 34.0 + bat.phase).sin();
-        transform.scale = Vec3::new(1.5 - 0.7 * flap.abs(), flap * 3.0, 1.5);
+        // Along the way, leaning into the turn.
+        let along = Vec3::new(-angle.sin(), 0.0, angle.cos() * 0.7);
+        let yaw = along.x.atan2(along.z);
+        transform.rotation = Quat::from_rotation_y(yaw)
+            * Quat::from_rotation_z(-0.5)
+            * Quat::from_rotation_x(-0.12 * beat);
+        // Two red eyes.
+        let scale = transform.scale.x;
+        let ahead = transform.rotation * Vec3::new(0.0, 0.02, 0.08) * scale;
+        let side = transform.rotation * Vec3::X * 0.011 * scale;
+        for eye in [side, -side] {
+            particles.add(Particle {
+                position: transform.translation + ahead + eye,
+                life: crate::fx::ONCE,
+                size: (0.006, 0.006),
+                color: [14.0, 0.6, 0.3, 1.0],
+                ..default()
+            });
+        }
     }
 }
 
@@ -885,6 +1210,19 @@ fn open(
             particles.flame(transform.translation + off, 0.8);
         }
         particles.glare = Some((transform.translation + Vec3::Y * 0.5, 0.8 * size));
+        // The rim glows like iron in a forge.
+        for i in 0..24 {
+            let angle = i as f32 / 24.0 * std::f32::consts::TAU + frame * 0.01;
+            let rim = Vec3::new(angle.cos(), 0.0, angle.sin()) * size * 0.92;
+            let heat = 0.7 + 0.3 * (angle * 3.0 + frame * 0.2).sin();
+            particles.add(Particle {
+                position: transform.translation + rim + Vec3::Y * 0.02,
+                life: crate::fx::ONCE,
+                size: (0.09 * size, 0.09 * size),
+                color: [6.0 * heat, 1.6 * heat, 0.3 * heat, 1.0],
+                ..default()
+            });
+        }
     }
 }
 

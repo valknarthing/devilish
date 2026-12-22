@@ -241,6 +241,7 @@ pub struct Flare {
 /// Builds arenas.
 pub fn plugin(app: &mut App) {
     app.add_plugins(MaterialPlugin::<Sky>::default())
+        .init_resource::<Lightning>()
         .add_systems(
             PreUpdate,
             build
@@ -251,7 +252,16 @@ pub fn plugin(app: &mut App) {
             Update,
             (
                 (discover, spare_shadows),
-                (drift, fly, waltz, turn, swing, burn, weather, storm)
+                (
+                    drift,
+                    fly,
+                    waltz,
+                    turn,
+                    swing,
+                    burn,
+                    weather,
+                    (storm, shine).chain(),
+                )
                     .before(crate::fx::fade)
                     .run_if(resource_exists::<Venue>),
             ),
@@ -522,7 +532,7 @@ fn storm(
     venue: Res<Venue>,
     mut particles: ResMut<Particles>,
     mut skies: ResMut<Assets<Sky>>,
-    mut beams: Query<(&Flare, &mut DirectionalLight)>,
+    mut lightning: ResMut<Lightning>,
     save: Res<Save>,
     mut bolt: Local<(f32, f32)>,
 ) {
@@ -552,8 +562,25 @@ fn storm(
     for (_, sky) in skies.iter_mut() {
         sky.look.motion.y = flash;
     }
+    lightning.0 = flash;
+}
+
+/// Brightness of the last flash of lightning.
+#[derive(Resource, Default)]
+struct Lightning(f32);
+
+/// The sun, moon or lamps of an arena: brighter in lightning, dimmer during a Damnation.
+fn shine(
+    lightning: Res<Lightning>,
+    dim: Res<crate::finisher::Dim>,
+    mut beams: Query<(&Flare, &mut DirectionalLight)>,
+) {
+    let scene = 1.0 - 0.5 * dim.0;
     for (flare, mut light) in &mut beams {
-        light.illuminance = flare.normal * (1.0 + 2.6 * flash);
+        let wanted = flare.normal * (1.0 + 2.6 * lightning.0) * scene;
+        if (light.illuminance - wanted).abs() > 0.01 {
+            light.illuminance = wanted;
+        }
     }
 }
 
@@ -615,6 +642,7 @@ fn waltz(time: Res<Time>, mut parts: Query<(&Waltz, &mut Transform)>) {
 fn burn(
     time: Res<Time>,
     venue: Res<Venue>,
+    dim: Res<crate::finisher::Dim>,
     mut fires: Query<(&mut Fire, &mut PointLight, &GlobalTransform)>,
     mut particles: ResMut<Particles>,
 ) {
@@ -622,7 +650,8 @@ fn burn(
     let (flame, _, strength) = venue.def.fire;
     for (mut fire, mut light, place) in &mut fires {
         let flicker = (t * 9.0 + fire.phase).sin() * 0.12 + (t * 23.0 + fire.phase).sin() * 0.08;
-        light.intensity = strength * (1.0 + flicker) * if fire.candle { 0.45 } else { 1.0 };
+        let scene = 1.0 - 0.6 * dim.0;
+        light.intensity = strength * (1.0 + flicker) * scene * if fire.candle { 0.45 } else { 1.0 };
         if fire.candle {
             continue;
         }

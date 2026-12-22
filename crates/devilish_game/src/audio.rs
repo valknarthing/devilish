@@ -291,13 +291,25 @@ fn load(mut commands: Commands, assets: Res<AssetServer>, options: Res<Options>)
 
 /// Plays a sound at a place between left (-1) and right (1).
 fn play(audio: &Audio, sounds: &mut Sounds, name: &str, volume: f32, side: f32) {
+    play_pitched(audio, sounds, name, volume, side, 1.0);
+}
+
+/// Like [`play`], faster (higher) or slower (lower) by `pitch`.
+fn play_pitched(
+    audio: &Audio,
+    sounds: &mut Sounds,
+    name: &str,
+    volume: f32,
+    side: f32,
+    pitch: f64,
+) {
     let Some((sound, file)) = sounds.pick(name) else {
         return;
     };
     // Small differences in pitch.
     let trim = TRIM.iter().find(|(loud, _)| *loud == name);
     let volume = volume + trim.map_or(0.0, |(_, trim)| *trim);
-    let rate = 0.95 + 0.02 * (sounds.next * 7 % 6) as f64;
+    let rate = pitch * (0.95 + 0.02 * (sounds.next * 7 % 6) as f64);
     // And in loudness, within a decibel and a half.
     let spread = 0.6 * (sounds.next * 5 % 6) as f32 - 1.5;
     let volume = EFFECTS + sounds.volume + volume + spread;
@@ -432,6 +444,24 @@ fn rites(
             play(&audio, &mut sounds, name, *volume, 0.0);
         }
     }
+    // Every scene: wind rises into the slow motion, and the strike lands with a deep blow.
+    let strike = scene.strike;
+    let rise = strike.saturating_sub(RISE);
+    if last < rise && frame >= rise {
+        play_pitched(&audio, &mut sounds, "gale", -9.0, 0.0, 1.35);
+    }
+    if last < strike && frame >= strike {
+        play_pitched(&audio, &mut sounds, "hit_heavy", 1.0, 0.0, 0.55);
+        play_pitched(&audio, &mut sounds, "crash", -6.0, 0.0, 0.7);
+    }
+}
+
+/// Frames that the riser starts before the strike; the music holds its breath for as long.
+const RISE: u16 = 22;
+
+/// Whether the music falls silent before the strike of a scene.
+fn holds_breath(frame: u16, strike: u16) -> bool {
+    frame + RISE >= strike && frame < strike + 4
 }
 
 /// Swings and steps follow the frames of the running action.
@@ -617,9 +647,13 @@ fn music(
     };
     let hush = if pause.0 && flow.screen != Screen::Card {
         -12.0
-    } else if current_scene(&fight.sim, &looks).is_some() {
-        // Room for the sounds of a finisher.
-        -5.0
+    } else if let Some((_, scene, frame)) = current_scene(&fight.sim, &looks) {
+        // Room for the sounds of a finisher, and a moment of silence before its strike.
+        if holds_breath(frame, scene.strike) {
+            -22.0
+        } else {
+            -5.0
+        }
     } else if voice.speaking.is_some() {
         RESPECT
     } else {
@@ -670,6 +704,16 @@ fn music(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_music_holds_its_breath_only_before_the_strike() {
+        assert!(!holds_breath(100, 200));
+        assert!(holds_breath(200 - RISE, 200));
+        assert!(holds_breath(201, 200));
+        assert!(!holds_breath(204, 200));
+        // A strike at the very start does not underflow.
+        assert!(holds_breath(0, 5));
+    }
 
     #[test]
     fn every_sound_exists() {

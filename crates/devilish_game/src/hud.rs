@@ -24,6 +24,16 @@ const STAMP: f32 = 0.16;
 #[derive(Component)]
 struct Panel;
 
+/// A black band of the wide screen during a Damnation: above or below the picture.
+#[derive(Component)]
+struct Band;
+
+/// Picture shape of a Damnation, as in the cinema.
+const CINEMA: f32 = 2.39;
+
+/// Seconds the bands need to come in or go.
+const BANDS: f32 = 0.4;
+
 #[derive(Component, Clone, Copy)]
 enum Bar {
     Health(usize),
@@ -124,12 +134,15 @@ impl FromWorld for Fonts {
 
 /// Draws the display.
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Fonts>().add_systems(
-        PreUpdate,
-        spawn
-            .after(crate::bridge::begin)
-            .run_if(resource_exists_and_changed::<Looks>),
-    );
+    app.init_resource::<Fonts>()
+        .add_systems(Startup, spawn_bands)
+        .add_systems(Update, move_bands)
+        .add_systems(
+            PreUpdate,
+            spawn
+                .after(crate::bridge::begin)
+                .run_if(resource_exists_and_changed::<Looks>),
+        );
     app.add_systems(
         Update,
         (
@@ -640,6 +653,70 @@ fn follow_fighters(
     }
 }
 
+fn spawn_bands(mut commands: Commands) {
+    for top in [true, false] {
+        let mut node = Node {
+            position_type: PositionType::Absolute,
+            width: percent(100),
+            height: percent(0),
+            ..default()
+        };
+        if top {
+            node.top = px(0);
+        } else {
+            node.bottom = px(0);
+        }
+        // Above the scene, below the displays and the menus.
+        commands.spawn((Band, node, BackgroundColor(Color::BLACK), GlobalZIndex(-1)));
+    }
+}
+
+/// The bands of the wide screen come in when a Damnation begins and go when its name appears.
+fn move_bands(
+    time: Res<Time<Real>>,
+    fight: Option<Res<Match>>,
+    looks: Option<Res<Looks>>,
+    flow: Res<Flow>,
+    options: Res<Options>,
+    window: Single<&Window>,
+    mut bands: Query<&mut Node, With<Band>>,
+    mut shown: Local<f32>,
+) {
+    let scene = match (&fight, &looks) {
+        (Some(fight), Some(looks)) => {
+            matches!(fight.sim.state.phase, Phase::Judgment(_))
+                && current_scene(&fight.sim, looks).is_some()
+        }
+        _ => false,
+    };
+    let wanted = scene && flow.fighting() && !options.clean && !options.empty;
+    // In film mode real time stands still while pictures are written: one step per picture.
+    let step = if options.film.is_some() {
+        1.0 / 60.0
+    } else {
+        time.delta_secs()
+    };
+    let goal = if wanted { 1.0 } else { 0.0 };
+    *shown = if goal > *shown {
+        (*shown + step / BANDS).min(goal)
+    } else {
+        (*shown - step / BANDS).max(goal)
+    };
+    let eased = *shown * *shown * (3.0 - 2.0 * *shown);
+    let size = window.size();
+    let band = band_share(size.x / size.y.max(1.0)) * eased * 100.0;
+    for mut node in &mut bands {
+        if node.height != percent(band) {
+            node.height = percent(band);
+        }
+    }
+}
+
+/// Share of the window height that each band covers, so that the rest has the shape of the cinema.
+fn band_share(aspect: f32) -> f32 {
+    ((1.0 - aspect / CINEMA) / 2.0).max(0.0)
+}
+
 /// A Damnation gets the whole screen, and so do the menus.
 fn hide_for_scenes(
     fight: Res<Match>,
@@ -656,5 +733,19 @@ fn hide_for_scenes(
     };
     for mut visibility in &mut panels {
         visibility.set_if_neq(target);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bands_leave_the_shape_of_the_cinema() {
+        let aspect = 16.0 / 9.0;
+        let picture = 1.0 - 2.0 * band_share(aspect);
+        assert!((aspect / picture - CINEMA).abs() < 1e-4);
+        // Wider screens need no bands.
+        assert_eq!(band_share(2.6), 0.0);
     }
 }

@@ -388,6 +388,24 @@ impl Particles {
         }
     }
 
+    /// A pool of blood that spreads slowly under a body.
+    pub fn pool(&mut self, at: Vec3, size: f32) {
+        for i in 0..3 {
+            let off = self.flat(0.12 * size);
+            let turn = self.range(0.0, 60.0);
+            self.add(Particle {
+                position: Vec3::new(at.x + off.x, 0.0105 + i as f32 * 0.0004, at.z + off.z),
+                life: 18.0,
+                size: (0.06 * size, [1.5, 1.1, 0.9][i] * size),
+                color: [0.08, 0.0005, 0.0012, 1.0],
+                layer: Layer::Blood,
+                flat: true,
+                turn: (turn, 0.0),
+                ..default()
+            });
+        }
+    }
+
     /// A tongue of flame or a spark above it.
     pub fn flame(&mut self, at: Vec3, force: f32) {
         let up = self.range(1.2, 3.4) * force;
@@ -842,14 +860,20 @@ fn spawn(
         }
     }
     commands.insert_resource(Pieces::load(&server));
+    let poses: Vec<_> = (0..POSES)
+        .map(|i| meshes.add(bony_hand(i as f32 / (POSES - 1) as f32)))
+        .collect();
     commands.insert_resource(Bones(
-        meshes.add(bony_arm()),
+        poses[1].clone(),
         materials.add(StandardMaterial {
-            base_color: Color::srgb(0.46, 0.39, 0.28),
-            perceptual_roughness: 0.75,
-            emissive: LinearRgba::rgb(0.015, 0.006, 0.05),
+            // The colours are in the mesh.
+            base_color: Color::WHITE,
+            perceptual_roughness: 0.88,
+            reflectance: 0.3,
+            emissive: LinearRgba::rgb(0.012, 0.005, 0.04),
             ..default()
         }),
+        poses,
     ));
     commands.spawn((
         ImpactLight(0.0),
@@ -1072,6 +1096,8 @@ fn drink(time: Res<Time>, fight: Res<Match>, looks: Res<Looks>, mut particles: R
 pub struct Riser {
     /// How far it comes out, in metres.
     height: f32,
+    /// The pose shown if it is a hand, see [`Bones`].
+    pose: Option<usize>,
     age: f32,
     place: Vec3,
     lean: Quat,
@@ -1082,7 +1108,12 @@ const GRASP: f32 = 0.75;
 
 /// Mesh and material of a bony arm.
 #[derive(Resource)]
-pub struct Bones(pub Handle<Mesh>, pub Handle<StandardMaterial>);
+pub struct Bones(
+    pub Handle<Mesh>,
+    pub Handle<StandardMaterial>,
+    /// The hand in [`POSES`] steps from open to clenched.
+    pub Vec<Handle<Mesh>>,
+);
 
 /// What a piece in [`Pieces`] is made of. The numbers are those in `tools/blender/pieces.py`.
 #[derive(Clone, Copy)]
@@ -1137,49 +1168,107 @@ impl Pieces {
 }
 
 /// Forearm, palm and five clawed fingers. The elbow is at the origin.
-fn bony_arm() -> Mesh {
+/// Poses of a grave hand, from open to clenched.
+const POSES: usize = 6;
+
+/// A bony forearm and hand that comes out of the ground, 60 cm long, its palm towards +z.
+/// `curl` goes from 0 (open, fingers spread) to 1 (a fist that clutches).
+fn bony_hand(curl: f32) -> Mesh {
     let mut parts = Vec::new();
-    // A bone is thin in the middle and thick at its joints.
+    // A bone is thin in the middle and has knobs at its joints.
     let mut bone = |from: Vec3, to: Vec3, radius: f32| {
         let along = to - from;
-        let shape = Capsule3d::new(radius, along.length());
+        let shape = Capsule3d::new(radius, along.length() * 0.8);
         let turn = Quat::from_rotation_arc(Vec3::Y, along.normalize());
         let place = Transform::from_translation((from + to) / 2.0).with_rotation(turn);
         parts.push(Mesh::from(shape.mesh().longitudes(8).latitudes(4)).transformed_by(place));
-        for end in [from, to] {
-            let ball = Sphere::new(radius * 1.55).mesh().uv(8, 6);
-            parts.push(ball.translated_by(end));
+        for (end, size) in [(from, 1.7), (to, 1.45)] {
+            let knob = Sphere::new(radius * size).mesh().uv(8, 6);
+            parts.push(knob.translated_by(end));
         }
     };
+    // The two bones of the forearm.
     bone(
         Vec3::new(-0.03, 0.0, 0.0),
-        Vec3::new(-0.018, 0.42, 0.0),
-        0.015,
+        Vec3::new(-0.02, 0.42, 0.0),
+        0.016,
     );
     bone(
-        Vec3::new(0.03, 0.0, 0.012),
-        Vec3::new(0.018, 0.42, 0.0),
-        0.011,
+        Vec3::new(0.032, 0.0, 0.012),
+        Vec3::new(0.02, 0.42, 0.004),
+        0.012,
     );
+    // The wrist: a heap of small bones.
+    let mut wrist = Vec::new();
+    for (x, y, z) in [
+        (-0.026, 0.445, 0.0),
+        (0.0, 0.45, 0.009),
+        (0.026, 0.445, 0.0),
+        (-0.014, 0.47, 0.006),
+        (0.013, 0.472, 0.006),
+        (0.032, 0.468, 0.0),
+        (-0.033, 0.468, 0.0),
+    ] {
+        wrist.push(
+            Sphere::new(0.012)
+                .mesh()
+                .uv(8, 6)
+                .translated_by(Vec3::new(x, y, z)),
+        );
+    }
+    let curl = curl.clamp(0.0, 1.0);
     for i in 0..4 {
         let side = (i as f32 - 1.5) * 0.034;
         let long = [0.85, 1.05, 1.1, 0.95][i];
-        let knuckle = Vec3::new(side * 1.25, 0.55, 0.0);
-        let middle = knuckle + Vec3::new(side * 0.55, 0.075, 0.03) * long;
-        let last = middle + Vec3::new(side * 0.15, 0.015, 0.065) * long;
-        let tip = last + Vec3::new(0.0, -0.045, 0.03) * long;
-        bone(Vec3::new(side * 0.5, 0.45, 0.0), knuckle, 0.008);
-        bone(knuckle, middle, 0.0085);
-        bone(middle, last, 0.007);
-        bone(last, tip, 0.005);
+        let knuckle = Vec3::new(side * 1.3, 0.585, 0.0);
+        bone(Vec3::new(side * 0.55, 0.48, 0.004), knuckle, 0.0075);
+        // Open fingers spread, closing ones come together and bend towards the palm.
+        let start = Vec3::new(side * 3.2 * (1.0 - 0.7 * curl), 1.0, 0.0).normalize();
+        let axis = start.cross(Vec3::Z).normalize();
+        let (mut at, mut bend) = (knuckle, 0.0);
+        for (k, length) in [0.075, 0.05, 0.034].into_iter().enumerate() {
+            bend += 0.14 + curl * [0.95, 1.3, 0.85][k];
+            let next = at + Quat::from_axis_angle(axis, bend) * start * length * long;
+            bone(at, next, [0.0082, 0.007, 0.0055][k]);
+            at = next;
+        }
     }
-    let thumb = Vec3::new(0.075, 0.5, 0.03);
-    bone(Vec3::new(0.02, 0.45, 0.0), thumb, 0.009);
-    bone(thumb, Vec3::new(0.095, 0.545, 0.075), 0.0075);
+    // The thumb closes across the palm.
+    let base = Vec3::new(0.075, 0.5, 0.028);
+    bone(Vec3::new(0.035, 0.46, 0.006), base, 0.009);
+    let open = Vec3::new(0.65, 0.6, 0.45).normalize();
+    let shut = Vec3::new(-0.45, 0.45, 0.75).normalize();
+    let way = open.lerp(shut, curl).normalize();
+    let middle = base + way * 0.045;
+    bone(base, middle, 0.0078);
+    let way = open.lerp(shut, (curl * 1.25).min(1.0)).normalize();
+    bone(middle, middle + way * 0.032, 0.006);
+    parts.extend(wrist);
     let mut whole = parts.swap_remove(0);
     for part in &parts {
         // All parts have the same attributes.
         let _ = whole.merge(part);
+    }
+    // Old bone: yellowed ivory, darker at the knobs and tips, stained by the soil further down,
+    // grime in patches.
+    let colors: Vec<[f32; 4]> = match whole.attribute(Mesh::ATTRIBUTE_POSITION) {
+        Some(bevy::mesh::VertexAttributeValues::Float32x3(points)) => points
+            .iter()
+            .map(|&[x, y, z]| {
+                let grime = ((x * 91.0 + y * 37.0).sin() * (z * 73.0 + y * 59.0).cos()).abs();
+                let soil = (1.0 - y / 0.4).clamp(0.0, 1.0);
+                let tips = ((y - 0.6) / 0.08).clamp(0.0, 1.0);
+                let ivory = Vec3::new(0.6, 0.5, 0.36) * (1.0 - 0.45 * grime) * (1.0 - 0.3 * tips);
+                let earth = Vec3::new(0.16, 0.11, 0.07);
+                // Vertex colours are linear.
+                let c = ivory.lerp(earth, soil * soil).powf(2.2);
+                [c.x, c.y, c.z, 1.0]
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    if !colors.is_empty() {
+        whole.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
     }
     whole
 }
@@ -1243,6 +1332,7 @@ fn grow_rubies(
                 Fleeting,
                 Riser {
                     height,
+                    pose: None,
                     age: 0.0,
                     place,
                     lean,
@@ -1301,11 +1391,12 @@ fn raise_hands(
                 Fleeting,
                 Riser {
                     height,
+                    pose: Some(0),
                     age,
                     place,
                     lean,
                 },
-                Mesh3d(bones.0.clone()),
+                Mesh3d(bones.2[0].clone()),
                 MeshMaterial3d(bones.1.clone()),
                 Transform::from_translation(place - Vec3::Y * 2.0),
             ));
@@ -1313,24 +1404,30 @@ fn raise_hands(
     }
 }
 
-/// One bony hand that grasps from below.
-pub fn grave_hand(commands: &mut Commands, bones: &Bones, particles: &mut Particles, place: Vec3) {
-    let lean = Quat::from_euler(
-        EulerRot::YXZ,
-        particles.range(-3.0, 3.0),
-        particles.range(-0.1, 0.5),
-        particles.range(-0.4, 0.4),
-    );
+/// One bony hand that grasps from below, its palm towards `toward`.
+pub fn grave_hand(
+    commands: &mut Commands,
+    bones: &Bones,
+    particles: &mut Particles,
+    place: Vec3,
+    toward: Vec3,
+) {
+    let way = toward - place;
+    let yaw = way.x.atan2(way.z) + particles.range(-0.5, 0.5);
+    let lean = Quat::from_rotation_y(yaw)
+        * Quat::from_rotation_x(particles.range(0.2, 0.55))
+        * Quat::from_rotation_z(particles.range(-0.25, 0.25));
     let height = particles.range(0.5, 0.95);
     commands.spawn((
         Fleeting,
         Riser {
             height,
+            pose: Some(0),
             age: 0.0,
             place,
             lean,
         },
-        Mesh3d(bones.0.clone()),
+        Mesh3d(bones.2[0].clone()),
         MeshMaterial3d(bones.1.clone()),
         Transform::from_translation(place - Vec3::Y * 2.0),
     ));
@@ -1339,9 +1436,10 @@ pub fn grave_hand(commands: &mut Commands, bones: &Bones, particles: &mut Partic
 fn move_hands(
     mut commands: Commands,
     time: Res<Time>,
-    mut hands: Query<(Entity, &mut Riser, &mut Transform)>,
+    bones: Res<Bones>,
+    mut hands: Query<(Entity, &mut Riser, &mut Transform, &mut Mesh3d)>,
 ) {
-    for (entity, mut hand, mut transform) in &mut hands {
+    for (entity, mut hand, mut transform, mut mesh) in &mut hands {
         hand.age += time.delta_secs();
         if hand.age > GRASP {
             commands.entity(entity).despawn();
@@ -1353,7 +1451,25 @@ fn move_hands(
         transform.translation = hand.place + Vec3::Y * ((up - down) * hand.height - 0.98);
         transform.rotation = hand.lean * Quat::from_rotation_z(shiver);
         transform.scale = Vec3::splat(1.4);
+        if let Some(shown) = hand.pose {
+            let pose = (grip(hand.age, hand.place.x) * (POSES - 1) as f32).round() as usize;
+            let pose = pose.min(POSES - 1);
+            if pose != shown {
+                hand.pose = Some(pose);
+                mesh.0 = bones.2[pose].clone();
+            }
+        }
     }
+}
+
+/// How far a grave hand has closed, `age` seconds after it broke through.
+fn grip(age: f32, seed: f32) -> f32 {
+    // Bursts out open, clutches, trembles, and lets go a little while it sinks.
+    let close = ((age - 0.08) / 0.3).clamp(0.0, 1.0);
+    let close = close * close * (3.0 - 2.0 * close);
+    let tremble = 0.06 * (age * 31.0 + seed * 7.0).sin() * close;
+    let release = ((age - GRASP + 0.25) / 0.25).clamp(0.0, 1.0) * 0.4;
+    (close * 0.94 + tremble - release).clamp(0.0, 1.0)
 }
 
 pub fn fade(

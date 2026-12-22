@@ -14,6 +14,18 @@
   files and the media by `tools/media/site.py`, deployed by `.gitea/workflows/site.yml`
 - Licence: the source is available under the PolyForm Noncommercial License 1.0.0 (`LICENSE.md`,
   `NOTICE.md`): free for any noncommercial use, mods included, but not for sale. The packages contain it
+- All 16 Damnations and 8 stage kills are filmed anew: wide-screen bands, a close-up of the winner's
+  intent, the strike in slow motion with a push-in, the victim's end, and a low shot of the winner to
+  close. The camera eases, turns and breathes; the arena dims around the pair under a key light and a
+  rim light in the winner's colour
+- Stronger strikes: a burst of light and a shock wave, pools of blood with full gore, soil breaking
+  under the grave hands, old bone, glowing crystals and pits, bats with red eyes, and a riser and a
+  deep blow while the music falls silent
+- Grave hands have jointed bones and close their fingers on the victim, in Damnations and in Hel's
+  spell. Bats have a body, ears and leathery wings that beat and let light through; they lean into
+  their turns and swoop in to bite
+- When the winner stands on the right, the scenes are mirrored as a whole: the same shots, the same
+  weapon hand
 
 ## 0.10.0 (2026-12-21)
 

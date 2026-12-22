@@ -84,6 +84,18 @@ measured from the middle of the arena instead of from the winner.
 
 With gore off no scene severs anything: the loser burns to ash at the moment of `strike`.
 
+Scenes are filmed like a short film. A shot `(frame, eye from, eye to, focus, focus to)` eases from
+one place to the other; the last part is optional and turns the camera during the shot. `lens` is a
+curve of the field of view in degrees (34 in fights); two points one frame apart make a cut.
+Close shots breathe a little like a hand-held camera, and at `strike` the lens pushes in. Slow motion
+eases into and out of the strike; `slow: Some((first frame, frames, speed))` replaces the default of
+26 frames at 30 %. Every scene gets the same frame from `finisher.rs` and `hud.rs`: bands of a
+2.39:1 picture, a darker arena with a key light and a rim light in the winner's colour, a burst of
+light at the strike, a pool of blood with full gore, and a riser and a deep blow in the sound while
+the music holds its breath. Shots are written for a winner facing right. When the winner faces left,
+both bodies are mirrored, so the mirrored camera sees the same picture with the weapon in the same hand.
+A scene usually ends on the winner, low and pushing in, until the name of the Damnation appears.
+
 ## Arenas
 
 An arena is `assets/arenas/<id>.glb` with the scenery and `<id>.ron` with everything that moves or

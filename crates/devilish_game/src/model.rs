@@ -109,14 +109,16 @@ impl Limb {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Cue(u16, String, f32, f32);
 
-/// A camera position: first frame, eye at the start, eye at the end, focus. In metres, seen from
-/// the winner: forward, up, towards the camera.
+/// A camera position: first frame, eye at the start, eye at the end, focus, and optionally the
+/// focus at the end, for a pan. In metres, seen from the winner: forward, up, towards the camera.
+/// The camera eases from start to end.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Shot(
     pub u16,
     pub (f32, f32, f32),
     pub (f32, f32, f32),
     pub (f32, f32, f32),
+    #[serde(default)] pub Option<(f32, f32, f32)>,
 );
 
 /// A place in a scene.
@@ -253,6 +255,12 @@ pub struct Scene {
     pub props: Vec<Prop>,
     /// Camera cuts.
     pub shots: Vec<Shot>,
+    /// Field of view of the camera in degrees, eased between frames; empty keeps the usual lens.
+    #[serde(default)]
+    pub lens: Vec<(u16, f32)>,
+    /// Slow motion: first frame, number of frames and speed. Without it the strike is slowed.
+    #[serde(default)]
+    pub slow: Option<(u16, u16, f32)>,
     /// From this frame on the camera positions are places in the arena.
     #[serde(default = "never")]
     pub grounds: u16,
@@ -981,6 +989,12 @@ pub fn place(
     for (body, mut transform) in &mut bodies {
         let facing = fight.sim.state.fighters[body.who].facing as f32;
         transform.translation = fight.position(body.who, blend);
+        // Scenes are written for a winner facing right. Otherwise both bodies are mirrored, so
+        // that the camera, mirrored as well, sees the same picture: poses and weapon hands are not
+        // symmetric.
+        let mirrored =
+            scene.is_some_and(|(winner, ..)| fight.sim.state.fighters[winner].facing < 0);
+        transform.scale.x = if mirrored { -1.0 } else { 1.0 };
         if let Some((winner, scene, frame)) = scene {
             let way = fight.sim.state.fighters[winner].facing as f32;
             let mine = winner == body.who;
@@ -1046,7 +1060,7 @@ fn cue(track: &[Cue], frame: f32, total: f32) -> (&str, f32) {
 }
 
 /// Value of a curve through points at given frames.
-fn curve(points: &[(u16, f32)], frame: f32) -> f32 {
+pub fn curve(points: &[(u16, f32)], frame: f32) -> f32 {
     let next = points.partition_point(|point| f32::from(point.0) <= frame);
     match (next.checked_sub(1).map(|i| points[i]), points.get(next)) {
         (Some((x0, a)), Some(&(x1, b))) => {
