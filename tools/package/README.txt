@@ -29,6 +29,7 @@ MORE
   docs/GAMEPLAY.md     rules, modes, Damnations
   docs/fighters/       moves of every fighter
   docs/CREDITS.md      sources, docs/LICENCES.txt libraries
+  LICENSE.md           free for any noncommercial use, not for sale (see NOTICE.md)
 
 SAVES
   Windows: %APPDATA%\Devilish        Linux: ~/.local/share/devilish

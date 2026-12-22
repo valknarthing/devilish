@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Licence: the source is available under the PolyForm Noncommercial License 1.0.0 (`LICENSE.md`,
+  `NOTICE.md`): free for any noncommercial use, mods included, but not for sale. The packages contain it
+
 ## 0.10.0 (2026-12-21)
 
 - New logo: the script in black iron with red edges, grown over with blood red thorns. It is forged on the title

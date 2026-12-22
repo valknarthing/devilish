@@ -99,3 +99,9 @@ Progress, settings and highscores are in `~/.local/share/devilish` on Linux and
 - [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md): how models, arena, interface and sound are made
 - [docs/BRAND.md](docs/BRAND.md): colours, type, words
 - [docs/CREDITS.md](docs/CREDITS.md): sources and licences
+
+## Licence
+
+Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): free to read, build,
+play, change, mod and share for any noncommercial purpose, but not to sell. Parts made by others keep
+their own licences. See [NOTICE.md](NOTICE.md) for what is covered.

@@ -30,7 +30,7 @@ for system in "$@"; do
     mkdir -p "$folder/docs"
     cp "$work/build/$target/release/$program" "$folder/"
     cp -r assets "$folder/"
-    cp tools/package/README.txt CHANGELOG.md "$folder/"
+    cp tools/package/README.txt CHANGELOG.md LICENSE.md NOTICE.md "$folder/"
     cp docs/GAMEPLAY.md docs/CREDITS.md "$folder/docs/"
     cp -r docs/fighters "$folder/docs/"
     inside python3 -I tools/package/licences.py "$target" > "$folder/docs/LICENCES.txt"
