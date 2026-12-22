@@ -1249,7 +1249,7 @@ fn bony_hand(curl: f32) -> Mesh {
         // All parts have the same attributes.
         let _ = whole.merge(part);
     }
-    // Old bone: yellowed ivory, darker at the knobs and tips, stained by the soil further down,
+    // Old bone: pale grey ivory that stays bone under warm light, darker at the knobs and tips, stained by the soil further down,
     // grime in patches.
     let colors: Vec<[f32; 4]> = match whole.attribute(Mesh::ATTRIBUTE_POSITION) {
         Some(bevy::mesh::VertexAttributeValues::Float32x3(points)) => points
@@ -1258,8 +1258,8 @@ fn bony_hand(curl: f32) -> Mesh {
                 let grime = ((x * 91.0 + y * 37.0).sin() * (z * 73.0 + y * 59.0).cos()).abs();
                 let soil = (1.0 - y / 0.4).clamp(0.0, 1.0);
                 let tips = ((y - 0.6) / 0.08).clamp(0.0, 1.0);
-                let ivory = Vec3::new(0.6, 0.5, 0.36) * (1.0 - 0.45 * grime) * (1.0 - 0.3 * tips);
-                let earth = Vec3::new(0.16, 0.11, 0.07);
+                let ivory = Vec3::new(0.66, 0.61, 0.5) * (1.0 - 0.55 * grime) * (1.0 - 0.3 * tips);
+                let earth = Vec3::new(0.2, 0.17, 0.14);
                 // Vertex colours are linear.
                 let c = ivory.lerp(earth, soil * soil).powf(2.2);
                 [c.x, c.y, c.z, 1.0]
