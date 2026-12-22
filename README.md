@@ -2,6 +2,7 @@
 
 A dark 1v1 fighting game for Linux and Windows, written in Rust with
 [Bevy](https://bevyengine.org). Seven cursed fighters climb a ladder that ends at the Devil.
+Trailer, fighters and arenas: [devilish.pivoine.art](https://devilish.pivoine.art).
 
 > **Status: trial version.** All eight fighters, all modes, eight arenas and all finishers are
 > playable. Still missing: tests with real
@@ -22,7 +23,9 @@ A dark 1v1 fighting game for Linux and Windows, written in Rust with
 
 Finish Arcade with all seven fighters to play as the Devil.
 
-Everyone has two Damnations to end a match with, and every arena has a stage kill.
+Everyone has two Damnations to end a match with, and every arena has a stage kill. They play as
+short filmed scenes: wide-screen bars, the arena dims around the pair, slow motion at the strike and
+a last shot of the winner. Gore is full, reduced or off.
 
 ![All eight arenas](docs/images/arenas.jpg)
 
@@ -39,6 +42,7 @@ cargo run -- --p1 queen --p2 marquis     # one match for two, without menus
 cargo run -- --mash 3                    # watch two random fighters
 cargo run -- --p1 hel --finisher frostbite       # watch a Damnation
 cargo run -- --arena aerie --finisher stage      # watch the stage kill of an arena
+cargo run -- --p1 hel --finisher frostbite --swap  # the same from the other side
 cargo run -- --gore off                  # or reduced: no blood, losers burn instead
 cargo run -- --watch --p1 reaper --p2 harpy      # the computer fights itself
 cargo run -- --p1 queen --combo 6        # watch the hardest combo trial of the Queen
