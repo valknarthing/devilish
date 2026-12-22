@@ -27,6 +27,8 @@ Everyone has two Damnations to end a match with, and every arena has a stage kil
 short filmed scenes: wide-screen bars, the arena dims around the pair, slow motion at the strike and
 a last shot of the winner. Gore is full, reduced or off.
 
+![Grave Embrace: bony hands break through the floor and seize the Marquis](docs/images/damnation.gif)
+
 ![All eight arenas](docs/images/arenas.jpg)
 
 ![Choosing a fighter](docs/images/select.png)
