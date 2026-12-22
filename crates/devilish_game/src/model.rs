@@ -684,6 +684,10 @@ pub struct Animator {
     weapon: Option<Entity>,
     /// The eyes, a part that looks where the face looks, and whether the eyes have lids.
     pub(crate) eyes: Option<(Handle<Surface>, Entity, bool)>,
+    /// The head on the shoulders and the loose one: their shapes show the mood, see `face`.
+    pub(crate) heads: Vec<Entity>,
+    /// A point between the eyes and the mouth, on heads built with shapes.
+    pub(crate) sight: Option<Entity>,
 }
 
 /// A piece of the model that is not always visible.
@@ -1001,6 +1005,11 @@ fn bind(
             spine: [names["Spine01"], names["Spine02"], names["neck"]],
             face: names.get("Head_loose").copied(),
             weapon: names.get(&look.weapon.0).copied(),
+            sight: names.get("Face").copied(),
+            heads: ["Head_on", "Head_loose"]
+                .iter()
+                .filter_map(|name| names.get(*name).copied())
+                .collect(),
             eyes: lidded
                 .zip(names.get("Head_loose").copied())
                 .map(|(eyes, face)| {

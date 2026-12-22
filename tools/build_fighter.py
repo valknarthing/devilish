@@ -14,6 +14,7 @@ Needs numpy, scipy and Pillow. The recipe (JSON) names the rigged body, the clip
 - Textures are painted, get relief and are stored as JPEG, see tools/paint.py.
 - Loose cloth and hair get strands of bones that the game swings (`cloth`), see tools/cloth.py.
 - Uneven eyes are replaced with round ones (`eyes`).
+- With `mouth`, the head gets shapes for expressions, see tools/face.py.
 """
 
 import json
@@ -24,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 import cloth
+import face as faces
 from paint import ember, eye, lid, paint
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -512,26 +514,70 @@ def build(recipe_path, target):
                 "material": gaze}
 
     def add_node(name, mesh, parent, **extra):
-        nodes.append({"name": name, "mesh": mesh, **extra})
+        nodes.append({"name": name, **({} if mesh is None else {"mesh": mesh}), **extra})
         parent.setdefault("children", []).append(len(nodes) - 1)
 
+    # The head has only its own vertices, so that its shapes stay small.
+    head_triangles = triangles[inside]
+    used = np.unique(head_triangles)
+    number = np.full(len(points), -1)
+    number[used] = np.arange(len(used))
+    head_indices = number[head_triangles]
+    uv = body.array(primitive["attributes"]["TEXCOORD_0"])
+    shapes = None
+    if "mouth" in recipe:
+        offsets = faces.shapes(points, normals, used, recipe)
+        turns = faces.normal_offsets(points[used], head_indices, offsets)
+        shapes = list(zip(offsets, turns))
+
+    def add_head(offset, scale, skin):
+        """The skin of the head, with its shapes."""
+        attributes = {"POSITION": out.array(((points[used] - offset) / scale).astype("<f4"), True),
+                      "NORMAL": out.array(normals[used].astype("<f4")),
+                      "TEXCOORD_0": out.array(uv[used])}
+        if skin:
+            attributes["JOINTS_0"], attributes["WEIGHTS_0"] = (out.array(a[used]) for a in follow)
+        head = {"attributes": attributes, "material": surface,
+                "indices": out.array(head_indices.reshape(-1, 1).astype("<u4"))}
+        if shapes:
+            head["targets"] = [{"POSITION": out.array((move / scale).astype("<f4"), True),
+                                "NORMAL": out.array(turn.astype("<f4"))} for move, turn in shapes]
+        out.json["meshes"].append({"primitives": [head]})
+        mesh = len(out.json["meshes"]) - 1
+        if shapes:
+            out.json["meshes"][mesh]["weights"] = [0.0] * len(shapes)
+            out.json["meshes"][mesh]["extras"] = {"targetNames": faces.NAMES}
+        return mesh
+
+    def still(primitive):
+        """Parts of the head that keep their shape: eyes and caps get empty shapes."""
+        if shapes:
+            count = out.json["accessors"][primitive["attributes"]["POSITION"]]["count"]
+            zero = out.array(np.zeros((count, 3), "<f4"), True)
+            primitive["targets"] = [{"POSITION": zero, "NORMAL": zero} for _ in shapes]
+        return primitive
+
     # The head on the shoulders, the stump below it, and a loose head that is hidden at first.
-    face = add_mesh(out, body, surface, points / unit, normals, skin=follow, indices=triangles[inside])
+    face = add_head(np.zeros(3), unit, True)
     if eyes:
-        out.json["meshes"][face]["primitives"].append(add_eyes(np.zeros(3), unit, "Head"))
+        out.json["meshes"][face]["primitives"].append(still(add_eyes(np.zeros(3), unit, "Head")))
     add_node("Head_on", face, armature, skin=0)
     out.json["meshes"].append({"primitives": [add_cap(up, np.zeros(3), "neck")]})
     add_node("Stump", len(out.json["meshes"]) - 1, armature, skin=0)
-    used = np.unique(triangles[inside])
     middle = points[used].mean(0)
-    loose = add_mesh(out, body, surface, points - middle, normals, indices=triangles[inside])
-    out.json["meshes"][loose]["primitives"].append(add_cap(-up, middle, None))
+    loose = add_head(middle, 1, False)
+    out.json["meshes"][loose]["primitives"].append(still(add_cap(-up, middle, None)))
     if eyes:
-        out.json["meshes"][loose]["primitives"].append(add_eyes(middle, 1, None))
+        out.json["meshes"][loose]["primitives"].append(still(add_eyes(middle, 1, None)))
     world = skeleton.world["Head"][0]
     add_node("Head_loose", loose, nodes[index_of["Head"]],
              translation=(world.T @ (middle - head)).tolist(),
              rotation=quaternions(world.T[None])[0].tolist())
+    if "mouth" in recipe:
+        # Between the eyes and the mouth: where a close-up of the face looks.
+        (mx, my), level = recipe["mouth"]["at"], recipe["eyes"]["at"][0][1]
+        sight = np.array([mx * 100, (my + level) * 50, middle[2]])
+        add_node("Face", None, nodes[index_of["Head"]], translation=(world.T @ (sight - head)).tolist())
 
     for part in recipe.get("attachments", []):
         source = Glb(RAW / part["file"])

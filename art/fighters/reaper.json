@@ -149,5 +149,13 @@
     "forward": 9,
     "iris": "#30e8c0",
     "ember": true
+  },
+  "mouth": {
+    "at": [
+      0.0,
+      1.771
+    ],
+    "wide": 30,
+    "chin": 40
   }
 }

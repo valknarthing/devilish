@@ -30,6 +30,9 @@
   hits, slowly between standing, walking and blocking. Head and upper body turn toward the opponent,
   hits make the victim flinch away from the blow, and the frozen victim trembles in the hit stop
   (not with the calm picture). The rules and the timing of every hit are unchanged
+- Faces that move: brows knit in anger and rise in pain and fear, lips curl, mouths grin or pull
+  down, jaws drop when stunned or beaten. The shapes are made by the fighter build from a mouth
+  measured on each face; a cut-off head keeps its last expression
 - Eyes that feel: anger slants the lids down toward the nose and widens the pupils, pain squeezes
   the eyes and narrows the pupils, fear opens them wide, a grin lifts the lower lids, the beaten
   stare half-closed. Feelings come and go at their own pace; the eyes glance aside while waiting and

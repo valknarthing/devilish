@@ -39,6 +39,12 @@ Bodies have 4K colours and relief; qualities below High load half of that.
 the pupils in metres, measured in a front view with `VIEW_PORTRAIT=0 VIEW_FOCUS=0,HEIGHT,0.12`,
 `radius` and `open` (half width and height between the lids) are millimetres. `ember` makes burning
 points for empty sockets.
+
+`mouth` gives the head shapes for expressions (`tools/face.py`): `at` is the middle of the line where
+the lips meet, in metres, `wide` half the width of the mouth and `chin` the distance from the mouth
+down to the chin, in millimetres; `strength` scales every shape, for big or deeply furrowed faces. Measure them in the same front view, with `VIEW_FOCUS=0,HEIGHT,0.16`
+a picture of 960 pixels holds 60 pixels to the centimetre. Brows and cheeks are placed from the eyes.
+The game mixes the shapes by mood, see `face.rs`; `--face anger` shows the result in close-up.
 Then renew the pictures: `tools/build_portraits.sh` and `tools/build_busts.sh`.
 
 ## Arena, interface, sound

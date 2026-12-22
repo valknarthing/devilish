@@ -195,5 +195,14 @@
     "iris": "#ffa018",
     "glow": 1.0,
     "forward": 0.2
+  },
+  "mouth": {
+    "at": [
+      0.0,
+      1.931
+    ],
+    "wide": 33,
+    "chin": 46,
+    "strength": 1.7
   }
 }

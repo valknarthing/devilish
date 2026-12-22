@@ -17,7 +17,7 @@ use crate::stage::Eye;
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Faces>()
-        .add_systems(Update, (feel, look).chain())
+        .add_systems(Update, (feel, look, shape).chain())
         .add_systems(
             Update,
             close_up
@@ -62,32 +62,38 @@ fn close_up(
             .and_then(|(_, animator)| places.get(animator.neck).ok())
             .map(GlobalTransform::translation)
     };
-    // The middle of the head: the loose head, hidden while it sits on the shoulders.
-    let head = bodies
+    // Between the eyes and the mouth. Heads without that point: the loose head, hidden while it
+    // sits on the shoulders, lies in the middle of the head; hair and crowns pull it up.
+    let middle = bodies
         .iter()
         .find(|(body, _)| body.who == 0)
-        .and_then(|(_, animator)| animator.eyes.as_ref())
-        .and_then(|(_, head, _)| places.get(*head).ok())
-        .map(GlobalTransform::translation);
-    let (Some(own), Some(other), Some(head)) = (neck(0), neck(1), head) else {
+        .and_then(|(_, animator)| {
+            let face = animator.sight.and_then(|sight| places.get(sight).ok());
+            let head = animator
+                .eyes
+                .as_ref()
+                .and_then(|eyes| places.get(eyes.1).ok());
+            face.map(GlobalTransform::translation)
+                .or(head.map(|head| head.translation() - Vec3::Y * 0.12))
+        });
+    let (Some(own), Some(other), Some(middle)) = (neck(0), neck(1), middle) else {
         return;
     };
     let (mut camera, mut projection) = camera.into_inner();
     if let Projection::Perspective(lens) = &mut *projection {
         // Close enough to see the face whole, without cutting into it.
-        lens.fov = 0.42;
+        lens.fov = 0.5;
         lens.near = 0.05;
     }
     // In a fight the face looks at the opponent. From there, a little toward the fight camera,
     // where the arena is lit.
-    // Hair and crowns pull the middle of the head up: the eyes lie lower.
-    let middle = head - Vec3::Y * 0.12;
     let ahead = (other - own).with_y(0.0).normalize_or(Vec3::X);
     let seen = (camera.translation - middle)
         .with_y(0.0)
         .normalize_or(Vec3::Z);
     let way = (ahead + seen * 0.6).normalize_or(ahead);
-    let from = middle + way * 0.5 - Vec3::Y * 0.06;
+    // From a little below: fighters lower their chins.
+    let from = middle + way * 0.5 - Vec3::Y * 0.16;
     *camera = Transform::from_translation(from).looking_at(middle, Vec3::Y);
 }
 
@@ -239,6 +245,80 @@ fn flinch_blink(since: f32) -> f32 {
         since / 0.05
     } else {
         (1.0 - (since - 0.05) / 0.15).max(0.0)
+    }
+}
+
+/// The shapes of a face, in the order `tools/face.py` writes them.
+#[derive(Clone, Copy)]
+enum Shape {
+    BrowDownL,
+    BrowDownR,
+    BrowUpL,
+    BrowUpR,
+    SquintL,
+    SquintR,
+    SneerL,
+    SneerR,
+    Smile,
+    Grimace,
+    Jaw,
+}
+
+const SHAPES: usize = 11;
+
+/// How much of each shape a mood shows. Anger knits the brows and bares the teeth, pain lifts the
+/// inner brows and squeezes the face, fear lifts the brows and drops the jaw, glee grins, a little
+/// crooked, and the slack face hangs open.
+pub fn weights(mood: &Mood) -> [f32; SHAPES] {
+    use Shape::*;
+    let Mood {
+        anger,
+        pain,
+        fear,
+        glee,
+        slack,
+    } = *mood;
+    let mut out = [0.0; SHAPES];
+    let mut add = |shape: Shape, amount: f32| out[shape as usize] += amount;
+    add(BrowDownL, anger);
+    add(BrowDownR, anger * 0.9);
+    add(SneerL, anger * 0.55);
+    add(SneerR, anger * 0.4 + glee * 0.5);
+    add(Jaw, anger * 0.25 + pain * 0.3 + fear * 0.45 + slack * 0.5);
+    for (up, squint) in [(BrowUpL, SquintL), (BrowUpR, SquintR)] {
+        add(up, pain + fear * 0.8 + slack * 0.2);
+        add(squint, pain * 0.8 + glee * 0.5);
+    }
+    add(Grimace, pain * 0.8);
+    add(Smile, glee);
+    out.map(|it| it.clamp(0.0, 1.0))
+}
+
+/// Bends the heads to the mood.
+fn shape(
+    faces: Res<Faces>,
+    bodies: Query<(&Body, &Animator)>,
+    mut heads: Query<&mut MorphWeights>,
+) {
+    for (body, animator) in &bodies {
+        let wanted = weights(&faces.0[body.who].mood);
+        for &head in &animator.heads {
+            let Ok(mut shapes) = heads.get_mut(head) else {
+                continue;
+            };
+            // Only heads that were built with all the shapes.
+            if shapes.weights().len() != SHAPES {
+                continue;
+            }
+            if shapes
+                .weights()
+                .iter()
+                .zip(&wanted)
+                .any(|(shown, wanted)| (shown - wanted).abs() > 0.005)
+            {
+                shapes.weights_mut().copy_from_slice(&wanted);
+            }
+        }
     }
 }
 
@@ -448,6 +528,28 @@ mod tests {
             mood.ease(Mood::default(), 1.0 / 60.0);
         }
         assert!(mood.pain < 0.01);
+    }
+
+    #[test]
+    fn shapes_follow_the_mood_and_stay_in_range() {
+        let calm = weights(&Mood::default());
+        assert!(
+            calm.iter().all(|it| *it == 0.0),
+            "a calm face keeps its shape"
+        );
+        let full = Mood {
+            anger: 1.0,
+            pain: 1.0,
+            fear: 1.0,
+            glee: 1.0,
+            slack: 1.0,
+        };
+        assert!(weights(&full).iter().all(|it| (0.0..=1.0).contains(it)));
+        let angry = weights(&parse_mood("anger").unwrap());
+        assert!(angry[Shape::BrowDownL as usize] > 0.9);
+        assert_eq!(angry[Shape::Smile as usize], 0.0);
+        let glad = weights(&parse_mood("glee").unwrap());
+        assert!(glad[Shape::Smile as usize] > 0.9);
     }
 
     #[test]
