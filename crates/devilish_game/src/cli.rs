@@ -29,6 +29,8 @@ Usage: devilish [options]
   --replay FILE           play a replay
   --judgment              start with the final judgment and perform player one's Damnation
   --show MOVE             player one performs a move once, for example morningstar
+  --face MOOD             both fighters keep a mood, the camera before player one's face:
+                          anger, pain, fear, glee, slack, calm, or for example anger=0.5,fear=1
   --combo N               player one performs combo trial N (1 is the easiest)
   --finisher ID           the same with a certain Damnation or the `stage` kill
   --gore full|reduced|off how Damnations end (default: full)
@@ -98,6 +100,8 @@ pub struct Options {
     pub finisher: String,
     /// Move to perform once.
     pub show: Option<String>,
+    /// A mood both fighters keep, with the camera before player one's face, see `face.rs`.
+    pub face: Option<String>,
     /// Combo trial to perform, counted from 1.
     pub combo: Option<u32>,
     /// How Damnations end. The saved setting counts unless `gore_given`.
@@ -141,6 +145,7 @@ impl Options {
             autoplay: false,
             watch: false,
             script: None,
+            face: None,
             direct: false,
             mash: None,
             record: None,
@@ -183,6 +188,7 @@ impl Options {
                     | "--empty"
                     | "--probe"
                     | "--show"
+                    | "--face"
                     | "--fps"
             );
             match arg.as_str() {
@@ -225,6 +231,13 @@ impl Options {
                     options.finisher = value()?;
                 }
                 "--show" => options.show = Some(value()?),
+                "--face" => {
+                    let mood = value()?;
+                    if crate::face::parse_mood(&mood).is_none() {
+                        return Err(format!("unknown mood {mood}"));
+                    }
+                    options.face = Some(mood);
+                }
                 "--combo" => options.combo = Some(number(value()?)?.max(1)),
                 "--gore" => {
                     options.gore_given = true;

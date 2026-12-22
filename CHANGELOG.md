@@ -30,6 +30,11 @@
   hits, slowly between standing, walking and blocking. Head and upper body turn toward the opponent,
   hits make the victim flinch away from the blow, and the frozen victim trembles in the hit stop
   (not with the calm picture). The rules and the timing of every hit are unchanged
+- Eyes that feel: anger slants the lids down toward the nose and widens the pupils, pain squeezes
+  the eyes and narrows the pupils, fear opens them wide, a grin lifts the lower lids, the beaten
+  stare half-closed. Feelings come and go at their own pace; the eyes glance aside while waiting and
+  blink at every hit. The Reaper's glowing sockets flare with anger. `--face MOOD` shows a mood in
+  close-up, for tuning
 - Motion blur on high and ultra quality: fast strikes smear a little, standing poses stay sharp.
   The blur stays as long at fewer pictures a second. A new option under Options › Picture, off with
   the calm picture. Films use it too

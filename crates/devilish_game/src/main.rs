@@ -15,6 +15,7 @@ mod cli;
 mod cloth;
 mod controls;
 mod debug;
+mod face;
 mod film;
 mod finisher;
 mod flow;
@@ -158,7 +159,7 @@ fn main() -> AppExit {
             bridge::plugin,
             stage::plugin,
             arena::plugin,
-            model::plugin,
+            (model::plugin, face::plugin),
             cloth::plugin,
             finisher::plugin,
             fx::plugin,

@@ -638,13 +638,16 @@ pub type Surface = ExtendedMaterial<StandardMaterial, Fabric>;
 pub struct Fabric {
     /// Brightness of the glow, 1 with a map of materials, start of the pulse, 1 with a glow.
     #[uniform(100)]
-    glow: Vec4,
+    pub(crate) glow: Vec4,
     /// Where the eyes look, 1 for eyes with lids, 1 when they do not blink.
     #[uniform(100)]
-    eyes: Vec4,
-    /// How far the lids are closed.
+    pub(crate) eyes: Vec4,
+    /// Lids: how far closed, slant toward the nose, lower lid raised, opened wide. See `face`.
     #[uniform(100)]
-    lids: Vec4,
+    pub(crate) lids: Vec4,
+    /// Eyes: size of the pupil (0 as painted), flare of glowing eyes.
+    #[uniform(100)]
+    pub(crate) face: Vec4,
     /// How open a place lies, cloth, how much light shines through.
     #[texture(101)]
     #[sampler(102)]
@@ -675,12 +678,12 @@ pub struct Animator {
     spine: [Entity; 3],
     /// A part that looks where the face looks: its z axis points ahead.
     face: Option<Entity>,
-    neck: Entity,
+    pub(crate) neck: Entity,
     /// Middle of the body.
     pub hips: Entity,
     weapon: Option<Entity>,
-    /// The eyes, if they have lids, and a part that looks where the face looks.
-    eyes: Option<(Handle<Surface>, Entity)>,
+    /// The eyes, a part that looks where the face looks, and whether the eyes have lids.
+    pub(crate) eyes: Option<(Handle<Surface>, Entity, bool)>,
 }
 
 /// A piece of the model that is not always visible.
@@ -754,7 +757,6 @@ pub fn plugin(app: &mut App) {
             flash,
             change_skin,
             shine,
-            look,
             move_wings,
             move_tail,
             show_parts,
@@ -824,7 +826,12 @@ fn bind(
     bodies: Query<(Entity, &Body), Without<Animator>>,
     children: Query<&Children>,
     parts: Query<(Option<&Name>, &Transform, Has<AnimationPlayer>)>,
-    surfaces: Query<(&MeshMaterial3d<StandardMaterial>, Option<&GltfMaterialName>)>,
+    surfaces: Query<(
+        &MeshMaterial3d<StandardMaterial>,
+        Option<&GltfMaterialName>,
+        Option<&Mesh3d>,
+    )>,
+    mut meshes: ResMut<Assets<Mesh>>,
     gltfs: Res<Assets<Gltf>>,
     clips: Res<Assets<AnimationClip>>,
     mut players: Query<&mut AnimationPlayer>,
@@ -878,10 +885,13 @@ fn bind(
                     commands.entity(part).insert(Part { who, kind });
                 }
             }
-            if let Ok((surface, name)) = surfaces.get(part)
+            if let Ok((surface, name, mesh)) = surfaces.get(part)
                 && let Some(material) = plain.get(&surface.0).cloned()
             {
                 let eyes = name.is_some_and(|name| name.0 == "Eyes");
+                if eyes && let Some(mut mesh) = mesh.and_then(|it| meshes.get_mut(&it.0)) {
+                    crate::face::tell_eyes_apart(&mut mesh);
+                }
                 let copy = own.entry(surface.0.id()).or_insert_with(|| {
                     let mut base = material;
                     let mut shine = base.emissive_texture.take();
@@ -918,6 +928,7 @@ fn bind(
                         glow: Vec4::new(0.0, maps, body.who as f32 * 2.0, glows),
                         eyes: Vec4::new(0.0, 0.0, lids, 0.0),
                         lids: Vec4::ZERO,
+                        face: Vec4::ZERO,
                         kinds,
                         shine,
                     };
@@ -958,7 +969,7 @@ fn bind(
         if let Some(&weapon) = names.get(&look.weapon.0).filter(|_| look.spectral) {
             // A ghostly glow.
             for part in children.iter_descendants(weapon).chain([weapon]) {
-                if let Ok((surface, _)) = surfaces.get(part)
+                if let Ok((surface, ..)) = surfaces.get(part)
                     && let Some(copy) = own.get(&surface.0.id())
                     && let Some(mut material) = materials.get(copy).cloned()
                 {
@@ -991,12 +1002,13 @@ fn bind(
             face: names.get("Head_loose").copied(),
             weapon: names.get(&look.weapon.0).copied(),
             eyes: lidded
-                .filter(|eyes| {
-                    materials
-                        .get(eyes)
-                        .is_some_and(|it| it.extension.eyes.z > 0.0)
-                })
-                .zip(names.get("Head_loose").copied()),
+                .zip(names.get("Head_loose").copied())
+                .map(|(eyes, face)| {
+                    let lids = materials
+                        .get(&eyes)
+                        .is_some_and(|it| it.extension.eyes.z > 0.0);
+                    (eyes, face, lids)
+                }),
         });
     }
 }
@@ -1767,65 +1779,6 @@ fn shine(
             {
                 material.extension.glow.x = wanted;
             }
-        }
-    }
-}
-
-/// The eyes follow the opponent, narrow in pain and close when it is over.
-fn look(
-    fight: Res<Match>,
-    time: Res<Time>,
-    bodies: Query<(&Body, &Animator)>,
-    faces: Query<&GlobalTransform>,
-    mut materials: ResMut<Assets<Surface>>,
-    mut states: Local<[Vec3; 2]>,
-) {
-    for (body, animator) in &bodies {
-        let Some((eyes, face)) = &animator.eyes else {
-            continue;
-        };
-        let other = bodies.iter().find(|(other, _)| other.who != body.who);
-        let target = other.and_then(|(_, other)| faces.get(other.neck).ok());
-        let (Ok(face), Some(target)) = (faces.get(*face), target) else {
-            continue;
-        };
-        let fighter = &fight.sim.state.fighters[body.who];
-        let over = fighter.health <= 0 || matches!(fighter.action, Action::Damned(_));
-        // Seen from the face: to its left, up and ahead.
-        let way = face.rotation().inverse() * (target.translation() - face.translation());
-        let way = way.normalize_or(Vec3::Z);
-        let aim = if over || way.z < 0.1 {
-            Vec2::ZERO
-        } else {
-            Vec2::new(way.x.clamp(-0.36, 0.36), way.y.clamp(-0.2, 0.2))
-        };
-        let lids = match fighter.action {
-            Action::Dead => 1.0,
-            Action::Down if fighter.health <= 0 => 1.0,
-            Action::HitStun(_) | Action::Launched => 0.55,
-            Action::Dazed | Action::Damned(_) => 0.4,
-            Action::Attack(_) | Action::Throwing(_) => 0.16,
-            _ => 0.0,
-        };
-        let state = &mut states[body.who];
-        state.smooth_nudge(&aim.extend(lids), 14.0, time.delta_secs());
-        // Half, because the picture of the eye is two radii wide. Its rows count downwards.
-        let wanted = Vec4::new(
-            state.x * 0.5,
-            state.y * -0.5,
-            1.0,
-            f32::from(u8::from(over)),
-        );
-        let shown = materials
-            .get(eyes)
-            .map(|it| (it.extension.eyes, it.extension.lids.x));
-        // Changing a material costs time, so do it in steps.
-        if shown.is_some_and(|(eyes, lids)| {
-            eyes.distance(wanted) > 0.012 || (lids - state.z).abs() > 0.04
-        }) && let Some(mut material) = materials.get_mut(eyes)
-        {
-            material.extension.eyes = wanted;
-            material.extension.lids.x = state.z;
         }
     }
 }

@@ -11,8 +11,10 @@ struct Fabric {
     glow: vec4<f32>,
     // Eyes: where they look, 1 for eyes with lids, 1 when they do not blink.
     eyes: vec4<f32>,
-    // How far the lids are closed.
+    // Lids: how far closed, slant toward the nose, lower lid raised, opened wide.
     lids: vec4<f32>,
+    // Eyes: radius of the pupil in the picture (0: as painted), flare of glowing eyes.
+    face: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> fabric: Fabric;
@@ -36,9 +38,27 @@ fn blink() -> f32 {
 @fragment
 fn fragment(seen: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var in = seen;
+    // Which eye, 1 for the one on the +x side (moved by 2, see face.rs), and where on it.
+    var side = 0.0;
+    var spot = vec2(0.5);
 @if(VERTEX_UVS_A) {
+    side = select(0.0, 1.0, seen.uv.x > 1.5);
+    in.uv.x -= 2.0 * side;
+    spot = in.uv;
     // The iris moves over the ball.
     in.uv -= fabric.eyes.xy;
+    if fabric.face.x > 0.0 && fabric.eyes.z > 0.5 {
+        // The pupil grows or shrinks; the iris around it is squeezed or stretched to make room.
+        let centred = in.uv * 2.0 - 1.0;
+        let away = length(centred);
+        let wanted = fabric.face.x;
+        let painted = 0.17;
+        let iris = 0.44;
+        let inner = away * painted / wanted;
+        let outer = painted + (away - wanted) * (iris - painted) / (iris - wanted);
+        let moved = select(select(outer, inner, away < wanted), away, away >= iris);
+        in.uv = centred * (moved / max(away, 1e-5)) * 0.5 + 0.5;
+    }
 }
     var pbr = pbr_input_from_standard_material(in, is_front);
 @if(VERTEX_UVS_A) {
@@ -67,15 +87,28 @@ fn fragment(seen: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragme
     pbr.material.diffuse_transmission = thin * 0.22;
     // Eyes, gems and runes breathe slowly.
     let breath = 0.85 + 0.15 * sin(globals.time * 2.1 + fabric.glow.z);
-    let shine = textureSample(glow, glow_sampler, in.uv).rgb * (fabric.glow.x * fabric.glow.w * breath);
+    let flare = max(1.0 + fabric.face.y, 0.3);
+    let shine = textureSample(glow, glow_sampler, in.uv).rgb * (fabric.glow.x * fabric.glow.w * breath * flare);
     pbr.material.emissive = vec4(pbr.material.emissive.rgb + shine, pbr.material.emissive.a);
     if fabric.eyes.z > 0.5 {
         // Across the ball and up, -1 to 1. The upper lid comes down, the lower one rises a little.
-        let place = vec2(seen.uv.x * 2.0 - 1.0, 1.0 - seen.uv.y * 2.0);
+        let place = vec2(spot.x * 2.0 - 1.0, 1.0 - spot.y * 2.0);
         let closed = max(fabric.lids.x, blink() * (1.0 - fabric.eyes.w));
+        let open = 1.0 - closed;
         let bow = place.x * place.x;
-        let upper = mix(0.4, -0.36, closed) - 0.3 * bow * (1.0 - closed);
-        let lower = mix(-0.62, -0.34, closed) + 0.2 * bow * (1.0 - closed);
+        // 1 at the nose, -1 at the outer corner.
+        let inward = select(place.x, -place.x, side > 0.5);
+        // Anger pulls the upper lid down toward the nose, fear opens it wide.
+        let upper = mix(0.4, -0.36, closed) - 0.3 * bow * open
+            + fabric.lids.w * 0.16 * open
+            - fabric.lids.y * (0.1 + 0.22 * inward) * open;
+        // Pain and a smile push the lower lid up.
+        let lower = min(
+            mix(-0.62, -0.34, closed) + 0.2 * bow * open
+                + fabric.lids.z * (0.26 - 0.12 * bow) * open
+                - fabric.lids.w * 0.06,
+            upper - 0.02,
+        );
         let fine = max(fwidth(place.y), 0.01);
         let above = smoothstep(-fine, fine, place.y - upper);
         let below = smoothstep(-fine, fine, lower - place.y);
