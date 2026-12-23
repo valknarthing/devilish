@@ -1,5 +1,5 @@
 {
-  "version": "0.10.0",
+  "version": "0.11.0",
   "tagline": {
     "en": "Seven keys. Seven fools. One door.",
     "de": "Sieben Schlüssel. Sieben Narren. Eine Tür."
@@ -273,69 +273,74 @@
     }
   ],
   "downloads": {
-    "page": "https://dev.pivoine.art/valknar/devilish/releases/tag/v0.10.0",
+    "page": "https://dev.pivoine.art/valknar/devilish/releases/tag/v0.11.0",
     "linux": [
       {
-        "file": "devilish-0.10.0-linux-x86_64-part1of6.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part1of6.tar.gz",
-        "bytes": 93285837
+        "file": "devilish-0.11.0-linux-x86_64-part1of7.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part1of7.tar.gz",
+        "bytes": 93188761
       },
       {
-        "file": "devilish-0.10.0-linux-x86_64-part2of6.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part2of6.tar.gz",
-        "bytes": 94212139
+        "file": "devilish-0.11.0-linux-x86_64-part2of7.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part2of7.tar.gz",
+        "bytes": 94114365
       },
       {
-        "file": "devilish-0.10.0-linux-x86_64-part3of6.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part3of6.tar.gz",
-        "bytes": 94483893
+        "file": "devilish-0.11.0-linux-x86_64-part3of7.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part3of7.tar.gz",
+        "bytes": 94250479
       },
       {
-        "file": "devilish-0.10.0-linux-x86_64-part4of6.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part4of6.tar.gz",
-        "bytes": 94274362
+        "file": "devilish-0.11.0-linux-x86_64-part4of7.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part4of7.tar.gz",
+        "bytes": 94265528
       },
       {
-        "file": "devilish-0.10.0-linux-x86_64-part5of6.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part5of6.tar.gz",
-        "bytes": 85750525
+        "file": "devilish-0.11.0-linux-x86_64-part5of7.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part5of7.tar.gz",
+        "bytes": 94651770
       },
       {
-        "file": "devilish-0.10.0-linux-x86_64-part6of6.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-linux-x86_64-part6of6.tar.gz",
-        "bytes": 92686748
+        "file": "devilish-0.11.0-linux-x86_64-part6of7.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part6of7.tar.gz",
+        "bytes": 94875179
+      },
+      {
+        "file": "devilish-0.11.0-linux-x86_64-part7of7.tar.gz",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part7of7.tar.gz",
+        "bytes": 12907899
       }
     ],
     "windows": [
       {
-        "file": "devilish-0.10.0-windows-x86_64-part1of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part1of6.zip",
-        "bytes": 95011683
+        "file": "devilish-0.11.0-windows-x86_64-part1of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part1of6.zip",
+        "bytes": 95009276
       },
       {
-        "file": "devilish-0.10.0-windows-x86_64-part2of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part2of6.zip",
-        "bytes": 95010291
+        "file": "devilish-0.11.0-windows-x86_64-part2of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part2of6.zip",
+        "bytes": 95010263
       },
       {
-        "file": "devilish-0.10.0-windows-x86_64-part3of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part3of6.zip",
-        "bytes": 95002728
+        "file": "devilish-0.11.0-windows-x86_64-part3of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part3of6.zip",
+        "bytes": 95002866
       },
       {
-        "file": "devilish-0.10.0-windows-x86_64-part4of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part4of6.zip",
-        "bytes": 95006019
+        "file": "devilish-0.11.0-windows-x86_64-part4of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part4of6.zip",
+        "bytes": 95006496
       },
       {
-        "file": "devilish-0.10.0-windows-x86_64-part5of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part5of6.zip",
-        "bytes": 83152458
+        "file": "devilish-0.11.0-windows-x86_64-part5of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part5of6.zip",
+        "bytes": 78715560
       },
       {
-        "file": "devilish-0.10.0-windows-x86_64-part6of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.10.0/devilish-0.10.0-windows-x86_64-part6of6.zip",
-        "bytes": 93240351
+        "file": "devilish-0.11.0-windows-x86_64-part6of6.zip",
+        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part6of6.zip",
+        "bytes": 89815049
       }
     ]
   },
