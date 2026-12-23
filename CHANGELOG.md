@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 (2026-12-23)
 
 - Film mode for marketing media: `--film DIR` advances time by exactly 1/60 s per picture and saves
   every picture, at any size and quality, the same every time; the sounds are written down and mixed
