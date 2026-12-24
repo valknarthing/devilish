@@ -51,6 +51,8 @@ jobs:
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER: wine
           WINEDEBUG: -all
+          # The container runs as root, but its home belongs to the runner's user: Wine refuses it.
+          WINEPREFIX: /tmp/wine
 
   game:
     name: Game
@@ -67,7 +69,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: List assets
-        run: git lfs ls-files -l -I "assets/**" | cut -d " " -f 1 | sort > .assets.txt
+        run: |
+          # In a container the workspace belongs to another user, and git refuses it without this.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git lfs ls-files -l -I "assets/**" | cut -d " " -f 1 | sort > .assets.txt
 
       - name: Cache assets
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -58,7 +58,10 @@ jobs:
       # Only the game's assets, and from the cache when they did not change: GitHub counts every
       # download of large files against a monthly allowance.
       - name: List assets
-        run: git lfs ls-files -l -I "assets/**" | cut -d " " -f 1 | sort > .assets.txt
+        run: |
+          # In a container the workspace belongs to another user, and git refuses it without this.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git lfs ls-files -l -I "assets/**" | cut -d " " -f 1 | sort > .assets.txt
 
       - name: Cache assets
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

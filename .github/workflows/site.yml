@@ -78,6 +78,13 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL }}
 
+      # One layer at a time: every parallel upload starts with a 401 challenge, and the server's
+      # fail2ban bans an address after 15 of them in ten minutes (it answers 429 then).
+      - name: Upload one layer at a time
+        run: |
+          echo '{"max-concurrent-uploads": 1}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+
       - name: Log in to the Gitea container registry
         run: echo "$PACKAGE_TOKEN" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin
         env:
@@ -90,8 +97,13 @@ jobs:
 
       - name: Push image
         run: |
-          docker push "$IMAGE:${GITHUB_SHA::7}"
-          docker push "$IMAGE:page"
+          for tag in "${GITHUB_SHA::7}" page; do
+            for try in 1 2 3; do
+              docker push "$IMAGE:$tag" && break
+              [ "$try" = 3 ] && exit 1
+              sleep 30
+            done
+          done
 
       - name: Log out
         if: always()
