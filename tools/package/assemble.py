@@ -32,7 +32,7 @@ DLSS = {"linux": "lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.*",
 
 
 def version():
-    text = (ROOT / "Cargo.toml").read_text()
+    text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
     return re.search(r'^version = "(.*)"', text, re.M).group(1)
 
 
@@ -49,15 +49,20 @@ def documents(folder, system, sdk):
     docs = folder / "docs"
     for name in ("CHANGELOG.md", "LICENSE.md", "NOTICE.md"):
         copy(ROOT / name, folder)
-    readme = (PACKAGE / "README.txt").read_text()
+    readme = (PACKAGE / "README.txt").read_text(encoding="utf-8")
     newline = "\r\n" if system == "windows" else "\n"
     (folder / "README.txt").write_bytes(readme.replace("\n", newline).encode())
     for name in ("GAMEPLAY.md", "CREDITS.md", "fighters"):
         copy(ROOT / "docs" / name, docs)
     features = "devilish_game/dlss" if sdk else ""
-    licences = subprocess.run([sys.executable, "-I", str(PACKAGE / "licences.py"), TARGETS[system],
-                               features], check=True, capture_output=True, text=True, cwd=ROOT)
-    (docs / "LICENCES.txt").write_text(licences.stdout)
+    # UTF-8 throughout: Windows otherwise writes and reads its own code page, which lacks
+    # characters of the licence texts.
+    licences = subprocess.run([sys.executable, "-I", "-X", "utf8", str(PACKAGE / "licences.py"),
+                               TARGETS[system], features],
+                              capture_output=True, encoding="utf-8", cwd=ROOT)
+    if licences.returncode:
+        sys.exit(f"licences.py failed:\n{licences.stderr}")
+    (docs / "LICENCES.txt").write_text(licences.stdout, encoding="utf-8")
     if sdk:
         # NVIDIA's terms, apart from ours.
         nvidia = docs / "NVIDIA-DLSS"
@@ -81,8 +86,8 @@ def app(folder, program, number):
     (contents / "MacOS" / "devilish").chmod(0o755)
     copy(ROOT / "assets", contents / "Resources")
     icns(ROOT / "assets" / "ui" / "icon.png", contents / "Resources" / "devilish.icns")
-    plist = (PACKAGE / "macos" / "Info.plist").read_text().replace("VERSION", number)
-    (contents / "Info.plist").write_text(plist)
+    plist = (PACKAGE / "macos" / "Info.plist").read_text(encoding="utf-8").replace("VERSION", number)
+    (contents / "Info.plist").write_text(plist, encoding="utf-8")
 
 
 def main():
