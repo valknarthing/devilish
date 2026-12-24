@@ -6,7 +6,7 @@ Trailer, fighters and arenas: [devilish.pivoine.art](https://devilish.pivoine.ar
 
 > **Status: trial version.** All eight fighters, all modes, eight arenas and all finishers are
 > playable. Still missing: tests with real
-> gamepads and on Windows. See [CHANGELOG.md](CHANGELOG.md).
+> gamepads, on Windows and on macOS. See [CHANGELOG.md](CHANGELOG.md).
 
 ![The Lord throws Hel into the air with their greatsword in front of the gates of Helheim](docs/images/fight.png)
 
@@ -74,8 +74,8 @@ Gamepads join when you press any button: the first one becomes player one.
 
 All of it can be changed under Options, Controls. Keys are physical positions, so they work on every
 keyboard layout. F11 switches to full screen. Under Options you also find German and English texts,
-four levels of picture quality, edge smoothing (SMAA, TAA, or NVIDIA DLSS on RTX cards in the Linux
-package), sharpness, motion blur, a limit of pictures a second, larger small print, numbers above
+four levels of picture quality, edge smoothing (SMAA, TAA, or NVIDIA DLSS on RTX cards in the Linux and
+Windows packages), sharpness, motion blur, a limit of pictures a second, larger small print, numbers above
 the fighters, and a calm picture without flashes and shaking. The rules are explained in
 [docs/GAMEPLAY.md](docs/GAMEPLAY.md).
 
