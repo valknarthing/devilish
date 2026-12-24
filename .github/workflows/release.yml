@@ -86,7 +86,9 @@ jobs:
         run: |
           git clone --depth 1 --branch "v$DLSS_VERSION" --filter=blob:none --sparse \
             https://github.com/NVIDIA/DLSS "$RUNNER_TEMP/dlss"
-          git -C "$RUNNER_TEMP/dlss" sparse-checkout set --no-cone /include/ /LICENSE.txt "/${{ matrix.dlss }}"
+          # Patterns without a leading slash: Git Bash on Windows turns /path into C:/Program Files/Git/path.
+          git -C "$RUNNER_TEMP/dlss" sparse-checkout set --no-cone include/ LICENSE.txt "${{ matrix.dlss }}"
+          ls "$RUNNER_TEMP/dlss/${{ matrix.dlss }}"
 
       - name: Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3

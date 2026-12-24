@@ -78,33 +78,23 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL }}
 
-      # One layer at a time: every parallel upload starts with a 401 challenge, and the server's
-      # fail2ban bans an address after 15 of them in ten minutes (it answers 429 then).
-      - name: Upload one layer at a time
-        run: |
-          echo '{"max-concurrent-uploads": 1}' | sudo tee /etc/docker/daemon.json
-          sudo systemctl restart docker
-
-      - name: Log in to the Gitea container registry
-        run: echo "$PACKAGE_TOKEN" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin
-        env:
-          PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
-
       - name: Build image
         run: docker build --build-arg "SITE_URL=$SITE_URL" -t "$IMAGE:page" -t "$IMAGE:${GITHUB_SHA::7}" site
         env:
           SITE_URL: ${{ vars.SITE_URL }}
 
+      # With skopeo, not docker push: docker checks all layers at once, each check first gets a
+      # 401 challenge, and the server's fail2ban bans an address after 15 of them in ten minutes
+      # (it answers 429 then). skopeo fetches one token and reuses it.
       - name: Push image
         run: |
           for tag in "${GITHUB_SHA::7}" page; do
             for try in 1 2 3; do
-              docker push "$IMAGE:$tag" && break
+              skopeo copy --dest-creds "$REGISTRY_USER:$PACKAGE_TOKEN" \
+                "docker-daemon:$IMAGE:$tag" "docker://$IMAGE:$tag" && break
               [ "$try" = 3 ] && exit 1
               sleep 30
             done
           done
-
-      - name: Log out
-        if: always()
-        run: docker logout "$REGISTRY"
+        env:
+          PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
