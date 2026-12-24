@@ -62,12 +62,12 @@ setting, so the same command still makes the same pictures.
    titles in English and German (`social/`), and the trailer at 4K and 1080p (`trailer/`), on
    the title theme with every cut on a strong beat. `--draft` makes the trailer only at 1080p.
 4. **`docs/tapes/*.tape`** are VHS recordings: installing the release (`install.tape`, needs
-   `tools/package.sh linux` first) and a short tour for developers (`dev_tour.tape`, needs a build).
+   the Linux package of the release unpacked in `target/package/` first) and a short tour for developers (`dev_tour.tape`, needs a build).
    They write GIF and MP4 files to `target/media/tapes/`.
 5. **`tools/media/site.py`** fills the marketing page in `site/` (see below): names, titles, wishes
    and Damnations in English and German from the game files, busts, portraits, arena pictures, the
    screenshots and silent loops listed in `[site]` of `cuts.toml`, the trailer, and the download
-   parts of `target/package`. `--no-video` skips the clips.
+   links of the GitHub release (`gh release view`). `--no-video` skips the clips.
 
 ## The marketing page
 
@@ -83,9 +83,10 @@ pnpm dev                          # http://localhost:4321
 pnpm build && pnpm e2e            # build, then browser and accessibility tests
 ```
 
-A push to `main` that touches `site/` runs `.gitea/workflows/site.yml`: it tests the page and pushes
-the image `dev.pivoine.art/valknar/devilish:page`, which updates the `devilish` stack on the server.
-The download links point to the release `vVERSION` on Gitea, so publish the release before the page.
+A push to `main` that touches `site/` runs `.github/workflows/site.yml` on GitHub: it tests the page
+and pushes the image `dev.pivoine.art/valknar/devilish:page` to the Gitea registry (secret
+`PACKAGE_TOKEN`), which updates the `devilish` stack on the server. The download links point to the
+GitHub release `vVERSION`, so publish the release before the page.
 
 ## Rules
 
@@ -100,7 +101,7 @@ The download links point to the release `vVERSION` on Gitea, so publish the rele
 
 | Use | Files |
 |---|---|
-| README, Gitea release | `docs/images/*.png`, loops `gifs/*.gif`, `web/*.mp4`, trailer |
+| README, GitHub release | `docs/images/*.png`, loops `gifs/*.gif`, `web/*.mp4`, trailer |
 | itch.io | `store/itch/cover.jpg` 630x500, `banner.jpg` 960x240, `store/screens/*.jpg` 1920x1080 |
 | Steam page | `store/steam/`: header 920x430, small 462x174, main 1232x706, vertical 748x896, library 600x900, hero 3840x1240, logo 1280x720 (transparent) |
 | Social media | `social/*_en.mp4`, `*_de.mp4` (1080x1920 and 1080x1080), `store/social/profile.png` 400x400, `banner.jpg` 1500x500 |

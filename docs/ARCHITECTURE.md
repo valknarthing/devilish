@@ -165,14 +165,24 @@ simulation crate, so tests play complete Arcade runs without graphics.
 ## Releases
 
 1. Set the version in `Cargo.toml` and the heading in `CHANGELOG.md`.
-2. Run all checks from `AGENTS.md`, then `DLSS_SDK=... tools/package.sh`. It builds both systems in a container
-   with an old C library, adds the licences of all libraries, puts DLSS into the Linux package
-   (`docs/DLSS.md`), and writes `target/package/`. Gitea accepts files up
-   to 100 MB, so every package is split into parts that unpack into the same folder.
-3. Commit, push, and create the release with the packages and `SHA256SUMS`.
+2. Run all checks from `AGENTS.md`, commit and push.
+3. Tag and push the tag: `git tag -a vX.Y.Z -m "Devilish X.Y.Z" && git push origin vX.Y.Z`.
 
-The server can do the same build (`build.yml`), but only by hand, because it shares its machine with
-production services.
+The repository lives on GitHub (`github.com/valknarthing/devilish`), and GitHub builds every
+package; nothing is packaged by hand. A tag runs `.github/workflows/release.yml`:
+
+- Linux in Debian 12 (an old C library, so it runs on most systems) and Windows with MSVC, both
+  with DLSS (`docs/DLSS.md`). The Windows program links the C runtime statically.
+- macOS as one program for Apple silicon and Intel, in `Devilish.app`, on a disk image, signed
+  only ad hoc: players allow it once in System Settings (see `tools/package/README.txt`).
+- `tools/package/assemble.py` puts each program together with the assets, the read-me, the
+  licences of all libraries (`licences.py`) and NVIDIA's terms. Then the workflow publishes the
+  GitHub release with the three files, `SHA256SUMS`, and the version's section of `CHANGELOG.md`
+  as notes. Versions before 1.0 are marked as trial versions (prerelease).
+
+Started by hand, the workflow only builds and keeps the files for a week, to try a build first.
+`ci.yml` checks every push: the simulation on Linux and under Wine, then the whole workspace with
+lints, tests and `cargo xtask check-assets`.
 
 ## Changing the simulation
 

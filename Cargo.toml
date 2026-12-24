@@ -9,7 +9,7 @@ edition = "2024"
 rust-version = "1.97.1"
 publish = false
 license = "PolyForm-Noncommercial-1.0.0"
-repository = "https://dev.pivoine.art/valknar/devilish"
+repository = "https://github.com/valknarthing/devilish"
 
 [workspace.dependencies]
 devilish_sim = { path = "crates/devilish_sim" }

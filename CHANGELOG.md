@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- macOS: one app for Apple silicon and Intel Macs, on a disk image. Saves go to
+  `~/Library/Application Support/Devilish`
+- DLSS on Windows too: the Windows package is now built with MSVC and needs no Visual C++ runtime
+- The project moved to GitHub (`github.com/valknarthing/devilish`). GitHub Actions builds all three
+  packages from a version tag and publishes the release, one file per system instead of parts;
+  the marketing page offers macOS and still deploys to the server
+- `tools/package.sh` and its container are gone; `tools/package/assemble.py` puts a package
+  together on any system
+
 ## 0.11.0 (2026-12-23)
 
 - Film mode for marketing media: `--film DIR` advances time by exactly 1/60 s per picture and saves

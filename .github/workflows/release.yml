@@ -1,0 +1,172 @@
+# Builds the game for Linux, Windows and macOS and, on a version tag, publishes the release.
+#
+#   git tag -a v0.12.0 -m "Devilish 0.12.0" && git push origin v0.12.0
+#
+# Started by hand (Actions › Release › Run workflow), it only builds: the files are kept as
+# workflow artifacts for a week, to try a build before tagging it.
+#
+# Linux and Windows carry NVIDIA DLSS. The workflow fetches the SDK from NVIDIA's public repository;
+# its licence was accepted for this project (docs/DLSS.md). macOS has no DLSS: one program for Apple
+# silicon and Intel, in Devilish.app, signed only ad hoc (see README.txt for the first start).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  DLSS_VERSION: "310.9.1"
+
+jobs:
+  build:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Debian 12 has an old C library, so the program runs on most Linux systems.
+          - system: linux
+            runner: ubuntu-latest
+            container: rust:1.97.1-bookworm
+            dlss: lib/Linux_x86_64/
+          - system: windows
+            runner: windows-latest
+            dlss: lib/Windows_x86_64/
+          - system: macos
+            runner: macos-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install Linux libraries
+        if: matrix.system == 'linux'
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git-lfs pkg-config libasound2-dev libudev-dev \
+            libwayland-dev libxkbcommon-dev python3 libclang-dev libvulkan-dev
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Only the game's assets, and from the cache when they did not change: GitHub counts every
+      # download of large files against a monthly allowance.
+      - name: List assets
+        run: git lfs ls-files -l -I "assets/**" | cut -d " " -f 1 | sort > .assets.txt
+
+      - name: Cache assets
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs
+          key: assets-${{ hashFiles('.assets.txt') }}
+          restore-keys: assets-
+
+      - name: Get assets
+        run: git lfs pull -I "assets/**"
+
+      - name: Cache DLSS SDK
+        if: matrix.dlss
+        id: dlss
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/dlss
+          key: dlss-${{ env.DLSS_VERSION }}-${{ matrix.system }}
+
+      - name: Get DLSS SDK
+        if: matrix.dlss && steps.dlss.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "v$DLSS_VERSION" --filter=blob:none --sparse \
+            https://github.com/NVIDIA/DLSS "$RUNNER_TEMP/dlss"
+          git -C "$RUNNER_TEMP/dlss" sparse-checkout set --no-cone /include/ /LICENSE.txt "/${{ matrix.dlss }}"
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.system }}
+
+      - name: Build for Linux
+        if: matrix.system == 'linux'
+        run: |
+          cargo build --locked --release -p devilish_game --features dlss
+          python3 -I tools/package/assemble.py linux target/release/devilish "$DLSS_SDK"
+        env:
+          DLSS_SDK: ${{ runner.temp }}/dlss
+          VULKAN_SDK: /usr
+
+      # Natively, without --target, so that the static C runtime also reaches the build scripts:
+      # dlss_wgpu picks NVIDIA's library to match it. Static, so players need no Visual C++ runtime.
+      - name: Build for Windows
+        if: matrix.system == 'windows'
+        run: |
+          git clone --depth 1 --branch vulkan-sdk-1.4.370.0 https://github.com/KhronosGroup/Vulkan-Headers "$RUNNER_TEMP/vulkan"
+          cargo build --locked --release -p devilish_game --features dlss
+          python -I tools/package/assemble.py windows target/release/devilish.exe "$DLSS_SDK"
+        env:
+          DLSS_SDK: ${{ runner.temp }}/dlss
+          VULKAN_SDK: ${{ runner.temp }}/vulkan
+          LIBCLANG_PATH: C:\Program Files\LLVM\bin
+          RUSTFLAGS: -C target-feature=+crt-static
+
+      - name: Build for macOS
+        if: matrix.system == 'macos'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --locked --release -p devilish_game --target "$target"
+          done
+          lipo -create -output "$RUNNER_TEMP/devilish" \
+            target/aarch64-apple-darwin/release/devilish target/x86_64-apple-darwin/release/devilish
+          folder=$(python3 -I tools/package/assemble.py macos "$RUNNER_TEMP/devilish")
+          codesign --force --deep --sign - "$folder/Devilish.app"
+          ln -s /Applications "$folder/Applications"
+          hdiutil create -volname Devilish -srcfolder "$folder" -format UDZO -ov "$folder.dmg"
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+      - name: Keep the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: devilish-${{ matrix.system }}
+          path: |
+            target/package/*.tar.gz
+            target/package/*.zip
+            target/package/*.dmg
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Get the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      # The notes are this version's section of CHANGELOG.md. Versions before 1.0 are trial versions.
+      - name: Publish the release
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          cd dist && sha256sum * > SHA256SUMS && cd ..
+          awk -v v="$version" '$0 ~ "^## " v "( |$)" {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
+          trial=; title="Devilish $version"
+          case $version in 0.*) trial=--prerelease title="$title (trial version)" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --title "$title" --notes-file notes.md $trial --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

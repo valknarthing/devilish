@@ -158,6 +158,9 @@ fn folder() -> Option<PathBuf> {
     if cfg!(windows) {
         return Some(PathBuf::from(var("APPDATA")?).join("Devilish"));
     }
+    if cfg!(target_os = "macos") {
+        return Some(PathBuf::from(var("HOME")?).join("Library/Application Support/Devilish"));
+    }
     let base = var("XDG_DATA_HOME")
         .map(PathBuf::from)
         .or_else(|| Some(PathBuf::from(var("HOME")?).join(".local/share")))?;

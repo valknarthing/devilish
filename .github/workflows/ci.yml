@@ -1,0 +1,92 @@
+# Light checks for every push. The simulation runs on Linux and, through Wine, as a Windows
+# program: both must compute exactly the same matches.
+#
+# The game job builds the whole workspace once more with lints, runs every test and checks that
+# the assets fit together. Release packages come from release.yml.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  simulation:
+    name: Simulation
+    runs-on: ubuntu-latest
+    container: rust:1.97.1-trixie
+    steps:
+      - name: Install git, Node and the Windows toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git nodejs gcc-mingw-w64-x86-64 wine wine64
+          rustup target add x86_64-pc-windows-gnu
+          rustup component add rustfmt clippy
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy --locked -p devilish_sim -p xtask --all-targets -- -D warnings
+
+      - name: Documentation
+        run: cargo doc --locked -p devilish_sim --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+      - name: Test on Linux
+        run: cargo test --locked -p devilish_sim
+
+      - name: Test on Windows
+        run: cargo test --locked -p devilish_sim --target x86_64-pc-windows-gnu
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER: wine
+          WINEDEBUG: -all
+
+  game:
+    name: Game
+    runs-on: ubuntu-latest
+    container: rust:1.97.1-trixie
+    steps:
+      - name: Install libraries
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git-lfs pkg-config libasound2-dev libudev-dev \
+            libwayland-dev libxkbcommon-dev
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: List assets
+        run: git lfs ls-files -l -I "assets/**" | cut -d " " -f 1 | sort > .assets.txt
+
+      - name: Cache assets
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs
+          key: assets-${{ hashFiles('.assets.txt') }}
+          restore-keys: assets-
+
+      - name: Get assets
+        run: git lfs pull -I "assets/**"
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Lint
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --workspace
+
+      - name: Assets
+        run: cargo xtask check-assets

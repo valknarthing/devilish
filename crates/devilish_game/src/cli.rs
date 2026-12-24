@@ -277,15 +277,19 @@ impl Options {
     }
 }
 
-/// Finds the assets: an override, next to the program, or in the source tree.
+/// Finds the assets: an override, next to the program, in the `Resources` of a macOS app
+/// (`Devilish.app/Contents/MacOS/devilish` beside `Contents/Resources/assets`), or in the
+/// source tree.
 pub fn asset_root() -> PathBuf {
     if let Some(path) = std::env::var_os("DEVILISH_ASSETS") {
         return path.into();
     }
-    let packaged = std::env::current_exe()
-        .ok()
-        .and_then(|exe| Some(exe.parent()?.join("assets")))
-        .filter(|path| path.is_dir());
+    let packaged = std::env::current_exe().ok().and_then(|exe| {
+        let folder = exe.parent()?;
+        [folder.join("assets"), folder.join("../Resources/assets")]
+            .into_iter()
+            .find(|path| path.is_dir())
+    });
     packaged.unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets"))
 }
 

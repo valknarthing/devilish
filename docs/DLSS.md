@@ -7,7 +7,7 @@ the engine's depth blur, ambient occlusion and contact shadows do not yet work w
 picture. DLSS costs a little more than TAA (about 18 against 22 pictures a second at 3840x2160 on
 Ultra on a GeForce RTX 3060) and keeps hair, chains and feathers the calmest.
 
-DLSS is a cargo feature, off by default. Builds without it, and the Windows package, offer SMAA
+DLSS is a cargo feature, off by default. Builds without it, and the macOS package, offer SMAA
 and TAA only.
 
 ## Building with DLSS
@@ -24,13 +24,13 @@ and TAA only.
 4. Copy `$DLSS_SDK/lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.310.9.1` next to the program. NGX
    looks for it there, and also in `$DLSS_SDK` while that is set.
 
-`tools/package.sh` does all of this for the Linux package when `DLSS_SDK` is set. It also copies
-NVIDIA's licence, the notices from section 9.5 of the programming guide and
-`tools/package/dlss/README.txt` to `docs/NVIDIA-DLSS/`.
+On Windows the build needs MSVC, LLVM (for libclang) and the Vulkan headers in `VULKAN_SDK`, and
+`nvngx_dlss.dll` from `lib/Windows_x86_64/rel/` goes next to `devilish.exe`.
 
-The Windows package has no DLSS: NVIDIA's Windows library (`nvsdk_ngx_d.lib`) is built for MSVC
-and does not link with the MinGW toolchain of the package container. Offering it would need an
-MSVC build of the game.
+The release workflow (`.github/workflows/release.yml`) does all of this for the Linux and Windows
+packages: it fetches the SDK from NVIDIA's repository, and `tools/package/assemble.py` copies the
+library, NVIDIA's licence, the notices from section 9.5 of the programming guide and
+`tools/package/dlss/README.txt` to `docs/NVIDIA-DLSS/`. macOS has no DLSS.
 
 ## What the code does
 

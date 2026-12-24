@@ -2,14 +2,17 @@ DEVILISH
 A dark 1v1 fighting game
 
 START
-  The game comes in several parts: unpack all of them into the same folder.
   Windows: devilish.exe. Windows may warn about an unknown publisher:
            choose "More info", then "Run anyway".
   Linux:   ./devilish
   Keep the program and the folder "assets" together.
+  macOS:   drag Devilish into Applications and open it. The app is not notarized by
+           Apple, so the first time macOS refuses it: open System Settings, Privacy &
+           Security, and choose "Open Anyway" next to Devilish (on macOS 14 and older:
+           right-click the app, Open). Afterwards it opens normally.
 
 NEEDS
-  A graphics card with Vulkan and current drivers.
+  A graphics card with Vulkan and current drivers; on a Mac, macOS 11 or newer.
   Linux: the usual desktop libraries (ALSA, Wayland, udev), glibc 2.35 or newer.
   If it is slow: Options, Picture quality.
 
@@ -33,4 +36,5 @@ MORE
 
 SAVES
   Windows: %APPDATA%\Devilish        Linux: ~/.local/share/devilish
+  macOS:   ~/Library/Application Support/Devilish
   If the game crashes, crash.txt in this folder says why.

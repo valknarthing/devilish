@@ -1,6 +1,6 @@
 # Notice
 
-Required Notice: Copyright 2026 Sebastian Krüger (https://dev.pivoine.art/valknar/devilish)
+Required Notice: Copyright 2026 Sebastian Krüger (https://github.com/valknarthing/devilish)
 
 Devilish is source-available, not open source. It is licensed under the
 [PolyForm Noncommercial License 1.0.0](LICENSE.md): you may read, build, play, change and share it,

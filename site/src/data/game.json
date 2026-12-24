@@ -342,7 +342,8 @@
         "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part6of6.zip",
         "bytes": 89815049
       }
-    ]
+    ],
+    "macos": []
   },
   "screens": [
     "fight_lucifer_hel_00600",

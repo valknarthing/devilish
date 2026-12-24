@@ -33,9 +33,10 @@ a last shot of the winner. Gore is full, reduced or off.
 
 ![Choosing a fighter](docs/images/select.png)
 
-Packages for Linux and Windows are on the
-[release page](https://dev.pivoine.art/valknar/devilish/releases). Unpack all parts of your system into the same folder and start `devilish`. It needs a
-graphics card with Vulkan. From the source, with Rust and Git LFS:
+Packages for Linux, Windows and macOS are on the
+[release page](https://github.com/valknarthing/devilish/releases). Unpack yours and start
+`devilish`, or open the disk image on a Mac and drag Devilish into Applications. It needs a graphics
+card with Vulkan, or Metal on a Mac. From the source, with Rust and Git LFS:
 
 ```bash
 cargo run                                # the game, starting at the title screen
@@ -95,7 +96,6 @@ the fighters, and a calm picture without flashes and shaking. The rules are expl
 | `cargo xtask trials hel` | Look for combos that work, for `assets/trials.ron` |
 | `cargo xtask moves hel` | Frame data of a fighter |
 | `cargo xtask docs` | Write `docs/fighters/` from the fighter files |
-| `tools/package.sh` | Build the packages of a release in a container |
 | `cargo xtask check-assets` | Find missing clips, sounds, pictures |
 | `cargo run -- --record a.ron` | Save a replay, play it with `--replay a.ron` |
 

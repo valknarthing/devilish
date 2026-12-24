@@ -21,8 +21,10 @@ const megabytes = (bytes: number) => `${Math.round(bytes / 1e6)} MB`;
 const systems = [
   { id: 'linux', name: t.get.linux, parts: game.downloads.linux },
   { id: 'windows', name: t.get.windows, parts: game.downloads.windows },
-] as const;
-const source = 'https://dev.pivoine.art/valknar/devilish';
+  { id: 'macos', name: t.get.macos, parts: game.downloads.macos },
+  // Releases before 0.12 had no Mac version.
+].filter((system) => system.id !== 'macos' || system.parts.length > 0);
+const source = 'https://github.com/valknarthing/devilish';
 ---
 
 <!doctype html>
@@ -251,7 +253,7 @@ const source = 'https://dev.pivoine.art/valknar/devilish';
                       {system.parts.map((part, i) => (
                         <li>
                           <a href={part.url} download>
-                            {t.get.part(i + 1, system.parts.length)}
+                            {system.parts.length > 1 ? t.get.part(i + 1, system.parts.length) : t.get.file}
                           </a>
                           <span>{megabytes(part.bytes)}</span>
                         </li>
@@ -280,9 +282,9 @@ const source = 'https://dev.pivoine.art/valknar/devilish';
       <img src="/media/icon-32.png" width="32" height="32" alt="" />
       <p>{t.footer.made}</p>
       <a href={source}>{t.footer.source}</a>
-      <a href={`${source}/src/branch/main/docs/CREDITS.md`}>{t.footer.credits}</a>
-      <a href={`${source}/src/branch/main/CHANGELOG.md`}>{t.footer.changes}</a>
-      <a href={`${source}/src/branch/main/NOTICE.md`}>{t.footer.licence}</a>
+      <a href={`${source}/blob/main/docs/CREDITS.md`}>{t.footer.credits}</a>
+      <a href={`${source}/blob/main/CHANGELOG.md`}>{t.footer.changes}</a>
+      <a href={`${source}/blob/main/NOTICE.md`}>{t.footer.licence}</a>
     </footer>
 
     <script>

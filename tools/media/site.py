@@ -7,7 +7,8 @@ Writes `site/src/data/game.json` (fighters, arenas and lines in English and Germ
 fighter files, `assets/stories.ron`, `assets/words/de.ron` and `crates/devilish_game/src/arena.rs`)
 and `site/public/media/` (busts, arena pictures, logo, icons, screenshots and the clips named in
 `[site]` of `tools/media/cuts.toml`). The clips come from the masters of `shoot.py` and the trailer
-of `cut.py`, so run those first. Needs ffmpeg and ImageMagick.
+of `cut.py`, so run those first. The download links come from the GitHub release `vVERSION`, so publish
+it first. Needs ffmpeg, ImageMagick and a logged-in `gh`.
 """
 
 import argparse
@@ -78,18 +79,23 @@ def arenas(words):
     return [{"id": arena, "name": both(name, words), "home": owner} for arena, name, owner in found]
 
 
-RELEASES = "https://dev.pivoine.art/valknar/devilish/releases"
+REPOSITORY = "valknarthing/devilish"
+SYSTEMS = ("linux", "windows", "macos")
 
 
 def downloads(version):
-    """The parts of the release for each system, from `tools/package.sh` in `target/package`."""
-    folder = ROOT / "target" / "package"
-    result = {"page": f"{RELEASES}/tag/v{version}"}
-    for system, ending in (("linux", "tar.gz"), ("windows", "zip")):
-        parts = sorted(folder.glob(f"devilish-{version}-{system}-x86_64-part*of*.{ending}"),
-                       key=lambda p: int(re.search(r"part(\d+)of", p.name).group(1)))
-        result[system] = [{"file": p.name, "url": f"{RELEASES}/download/v{version}/{p.name}",
-                           "bytes": p.stat().st_size} for p in parts]
+    """The files of the published GitHub release `vVERSION` for each system (`gh` must be logged in).
+
+    One file per system since the releases moved to GitHub; older releases came in parts."""
+    answer = subprocess.run(["gh", "release", "view", f"v{version}", "-R", REPOSITORY, "--json", "url,assets"],
+                            check=True, capture_output=True, text=True)
+    release = json.loads(answer.stdout)
+    part = lambda name: int(m.group(1)) if (m := re.search(r"part(\d+)of", name)) else 0
+    result = {"page": release["url"]}
+    for system in SYSTEMS:
+        files = sorted((a for a in release["assets"] if a["name"].startswith(f"devilish-{version}-{system}")),
+                       key=lambda a: part(a["name"]))
+        result[system] = [{"file": a["name"], "url": a["url"], "bytes": a["size"]} for a in files]
     return result
 
 
