@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- All media on the marketing page are filmed with DLSS: the screenshots, clips, trailer and the
+  arena pictures (which the game's arena selection uses too). Films honour DLSS when it is chosen
+  (`shoot.py` always chooses it); `shoot.py --smaa` films without it. The media are filmed without
+  motion blur, so that pictures of hits stay sharp
+
 ## 0.12.0 (2026-12-24)
 
 - macOS: one app for Apple silicon and Intel Macs, on a disk image. Saves go to

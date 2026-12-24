@@ -14,6 +14,13 @@ pictures named in `stills` are kept in `.../stills`, and the frames are deleted 
 
 A shot that is done is skipped, unless its options changed or `--again` is given. `--gore full`
 films only one gore level.
+
+Everything is filmed without motion blur, so that stills of hits stay sharp, and with NVIDIA DLSS, by the game built with it (docs/DLSS.md):
+
+    DLSS_SDK=... VULKAN_SDK=/usr CARGO_TARGET_DIR=target/dlss cargo build -p devilish_game --features dlss
+
+A take stops when DLSS does not work. `--smaa` films with the plain game (`target/debug`) and SMAA
+instead, on machines without an RTX card.
 Needs ffmpeg (with NVENC, or libx264 with --cpu) and numpy.
 """
 
@@ -38,7 +45,8 @@ TOOLS = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import mix  # noqa: E402
 
-GAME = ROOT / "target" / "debug" / "devilish"
+GAME = ROOT / "target" / "dlss" / "debug" / "devilish"
+PLAIN = ROOT / "target" / "debug" / "devilish"
 
 
 def version():
@@ -51,7 +59,7 @@ def version():
 class Take:
     """One version of a shot."""
 
-    def __init__(self, shot, defaults, displays, gore, preview):
+    def __init__(self, shot, defaults, displays, gore, preview, smoothing="Dlss"):
         self.shot = shot
         self.name = shot["name"]
         if displays == "clean" and shot.get("displays", defaults["displays"]) == "both":
@@ -71,13 +79,14 @@ class Take:
         self.quality = "High" if preview else shot.get("quality", defaults["quality"])
         self.size = (960, 540) if preview else tuple(shot.get("size", defaults["size"]))
         self.stills = shot.get("stills", [])
+        self.smoothing = smoothing
 
     def key(self):
-        text = json.dumps([self.args, self.quality, self.size], sort_keys=True)
+        text = json.dumps([self.args, self.quality, self.size, self.smoothing, "no blur"], sort_keys=True)
         return hashlib.sha1(text.encode()).hexdigest()[:12]
 
 
-def takes(plan, patterns, preview, gores=None):
+def takes(plan, patterns, preview, gores=None, smoothing="Dlss"):
     defaults = plan["defaults"]
     for shot in plan["shot"]:
         if patterns and not any(fnmatch.fnmatch(shot["name"], p) for p in patterns):
@@ -87,7 +96,7 @@ def takes(plan, patterns, preview, gores=None):
             for gore in shot.get("gore", [None]):
                 if gores and gore and gore not in gores:
                     continue
-                yield Take(shot, defaults, shown, gore, preview)
+                yield Take(shot, defaults, shown, gore, preview, smoothing)
 
 
 def screen_scale():
@@ -106,15 +115,34 @@ def png_size(path):
     return struct.unpack(">II", head[16:24])
 
 
+def build(dlss):
+    """Builds the game; with DLSS into target/dlss, with NVIDIA's library next to the program,
+    where the game finds it also when Hyprland starts it without our environment."""
+    if not dlss:
+        subprocess.run(["cargo", "build", "-p", "devilish_game"], cwd=ROOT, check=True)
+        return
+    sdk = os.environ.get("DLSS_SDK")
+    if not sdk:
+        raise SystemExit("set DLSS_SDK to the NVIDIA DLSS SDK (docs/DLSS.md), or film with --smaa")
+    env = dict(os.environ, CARGO_TARGET_DIR=str(ROOT / "target" / "dlss"),
+               VULKAN_SDK=os.environ.get("VULKAN_SDK", "/usr"))
+    subprocess.run(["cargo", "build", "-p", "devilish_game", "--features", "dlss"], cwd=ROOT,
+                   env=env, check=True)
+    for library in pathlib.Path(sdk).glob("lib/Linux_x86_64/rel/libnvidia-ngx-dlss.so.*"):
+        shutil.copy2(library, GAME.parent / library.name)
+
+
 def film(take, frames, logs, scale, hidden):
     """Runs the game and waits until it is done. Returns the number of pictures."""
     if frames.exists():
         shutil.rmtree(frames)
     frames.mkdir(parents=True)
     data = pathlib.Path(tempfile.mkdtemp(prefix="devilish-film-"))
-    (data / "save.json").write_text(json.dumps({"version": 1, "settings": {"quality": take.quality}}))
+    settings = {"quality": take.quality, "smoothing": take.smoothing, "motion_blur": False}
+    (data / "save.json").write_text(json.dumps({"version": 1, "settings": settings}))
     width, height = (round(side / scale) for side in take.size)
-    command = [str(GAME), "--size", f"{width}x{height}", *take.args, "--film", str(frames)]
+    game = GAME if take.smoothing == "Dlss" else PLAIN
+    command = [str(game), "--size", f"{width}x{height}", *take.args, "--film", str(frames)]
     log, done = logs / f"{take.name}.log", logs / f"{take.name}.done"
     done.unlink(missing_ok=True)
     count = take.last - take.first + 1
@@ -143,6 +171,8 @@ def film(take, frames, logs, scale, hidden):
         code = done.read_text().strip()
         if code != "0":
             raise RuntimeError(f"{take.name}: the game ended with {code}, see {log}")
+        if take.smoothing == "Dlss" and "DLSS works" not in log.read_text(errors="replace"):
+            raise RuntimeError(f"{take.name}: DLSS did not work, see {log} (or film with --smaa)")
     finally:
         shutil.rmtree(data, ignore_errors=True)
     pictures = sorted(frames.glob("[0-9]*.png"))
@@ -201,17 +231,19 @@ def main():
     parser.add_argument("--plan", type=pathlib.Path, default=TOOLS / "shots.toml",
                         help="another list of shots, for example for checks")
     parser.add_argument("--gore", nargs="*", default=[], help="only these gore levels, for example full")
+    parser.add_argument("--smaa", action="store_true", help="without DLSS, for cards without it")
     args = parser.parse_args()
 
     plan = tomllib.loads(args.plan.read_text())
-    todo = list(takes(plan, args.only, args.preview, args.gore))
+    smoothing = "Smaa" if args.smaa else "Dlss"
+    todo = list(takes(plan, args.only, args.preview, args.gore, smoothing))
     out = ROOT / "target" / "media" / ("preview" if args.preview else version())
     if args.list:
         for take in todo:
             print(f"{take.name:32} {take.last - take.first + 1:5} pictures  {shlex.join(take.args)}")
         return
     if not args.no_build:
-        subprocess.run(["cargo", "build", "-p", "devilish_game"], cwd=ROOT, check=True)
+        build(smoothing == "Dlss")
     scale, hidden = screen_scale()
     logs = ROOT / "target" / "media" / "logs"
     logs.mkdir(parents=True, exist_ok=True)

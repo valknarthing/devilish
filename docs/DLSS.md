@@ -38,7 +38,8 @@ library, NVIDIA's licence, the notices from section 9.5 of the programming guide
   and adds or removes it on the camera. When the camera jumps, it starts DLSS and TAA over, so
   nothing of the old view smears into the new one.
 - `optics::smoothing` falls back to SMAA when DLSS is chosen but not available, and always uses
-  SMAA for film mode and probes.
+  SMAA for probes. Film mode uses DLSS when it is chosen, else SMAA: the marketing media are
+  filmed with DLSS (`docs/MEDIA.md`).
 - `patches/dlss_wgpu` is dlss_wgpu 6.0.1 with one fix: it shuts NGX down again when DLSS turns out
   to be missing. Without it the game crashed on exit on such machines. See `patches/README.md`.
 

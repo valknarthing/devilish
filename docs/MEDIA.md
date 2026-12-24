@@ -12,7 +12,7 @@ Everything goes to `target/media/VERSION/` and is not part of git, except the pi
 copied into `docs/images` for the README. Open `target/media/VERSION/index.html` to see all of it on
 one page.
 
-Needs: Python 3.11 with numpy, ffmpeg (NVENC, or `shoot.py --cpu`), ImageMagick 7, and
+Needs: an NVIDIA RTX card and the DLSS SDK (all media are filmed with DLSS), Python 3.11 with numpy, ffmpeg (NVENC, or `shoot.py --cpu`), ImageMagick 7, and
 [VHS](https://github.com/charmbracelet/vhs) for the tapes. Filming at 4K needs a graphics card that
 plays the game on Ultra; it does not have to be fast.
 
@@ -38,13 +38,15 @@ its picture; `tools/media/mix.py` makes the sound track from that.
 All of these work without `--film` too, except `--film-from`, `--film-to` and `--slow`.
 
 Films use the settings of their data folder: on high and ultra quality with motion blur on (the
-default), fast strikes smear a little. Edge smoothing is always SMAA in films, whatever the
-setting, so the same command still makes the same pictures.
+default), fast strikes smear. `shoot.py` turns motion blur off, so that stills of hits stay sharp. Edge smoothing in films is DLSS when it is chosen and works,
+otherwise always SMAA.
 
 ## The steps
 
-1. **`tools/media/shoot.py`** films every shot of `tools/media/shots.toml` at 3840x2160 on Ultra,
-   with its own data folder (no save is touched). On Hyprland the window opens on a hidden workspace.
+1. **`tools/media/shoot.py`** films every shot of `tools/media/shots.toml` at 3840x2160 on Ultra
+   with DLSS, with its own data folder (no save is touched). It builds the game with DLSS into
+   `target/dlss` and needs `DLSS_SDK` (`docs/DLSS.md`) and an RTX card; a take stops if DLSS does
+   not work. `--smaa` films without DLSS. On Hyprland the window opens on a hidden workspace.
    Shots with `displays = "both"` are filmed twice, with displays and clean (`NAME_clean`);
    Damnations once with full and once with reduced gore (`NAME_reduced`). Each take becomes
    `masters/NAME.mp4` (4K, with sound), `NAME.plain.wav` (the sounds without music, for the

@@ -70,12 +70,15 @@ pub fn set_dlss_ready(ready: bool) {
     DLSS.store(ready, Ordering::Relaxed);
 }
 
-/// The edge smoothing in use: what was chosen, if it works here. Films always use SMAA, so that
-/// takes stay alike.
+/// The edge smoothing in use: what was chosen, if it works here. Probes always use SMAA. Films
+/// use SMAA too, or DLSS when it was chosen and works: the marketing media are filmed with DLSS
+/// (`tools/media/shoot.py`), which keeps hair, chains and feathers calm.
 pub fn smoothing(save: &Save, options: &Options) -> Smoothing {
     match save.settings.smoothing {
-        _ if options.film.is_some() || options.probe.is_some() => Smoothing::Smaa,
+        _ if options.probe.is_some() => Smoothing::Smaa,
         Smoothing::Dlss if !dlss_ready() => Smoothing::Smaa,
+        Smoothing::Dlss => Smoothing::Dlss,
+        _ if options.film.is_some() => Smoothing::Smaa,
         chosen => chosen,
     }
 }
