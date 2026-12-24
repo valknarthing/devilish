@@ -6,7 +6,7 @@ export type Lang = 'en' | 'de';
 
 export const words = {
   en: {
-    title: 'Devilish, a dark fighting game for Linux and Windows',
+    title: 'Devilish, a dark fighting game for Linux, Windows and macOS',
     description:
       'Seven cursed fighters fight their way down through the circles of hell, and the Devil waits at the bottom. A one-on-one fighting game with combos, Infernal Wrath and sixteen Damnations.',
     skip: 'Skip to the content',
@@ -17,7 +17,7 @@ export const words = {
     download: 'Download the free trial',
     trailer: 'Watch the trailer',
     close: 'Close',
-    edition: (version: string) => `Version ${version}, free trial, for Linux and Windows`,
+    edition: (version: string) => `Version ${version}, free trial, for Linux, Windows and macOS`,
     fight: {
       heading: 'The fight',
       combos: {
@@ -63,11 +63,11 @@ export const words = {
     get: {
       heading: 'Download',
       text: (version: string) =>
-        `Version ${version} is a trial version: free, complete and still changing. The release comes in parts, because single files may not be larger.`,
+        `Version ${version} is a trial version: free, complete and still changing.`,
       steps: [
-        'Download all parts for your system.',
-        'Unpack them into the same folder.',
-        'Start devilish, or devilish.exe on Windows.',
+        'Download the file for your system.',
+        'Unpack it and start devilish, or devilish.exe on Windows.',
+        'On a Mac, open the disk image and drag Devilish into Applications. The first time, macOS refuses the app: allow it under System Settings, Privacy & Security, "Open Anyway".',
       ],
       linux: 'Linux',
       windows: 'Windows',
@@ -78,12 +78,12 @@ export const words = {
       soon: 'Coming with this version',
       needs: 'What it needs',
       requirements: [
-        'Linux or Windows 10 and newer, 64 bit',
-        'A graphics card with Vulkan',
+        'Linux, Windows 10 and newer (64 bit), or macOS 11 and newer',
+        'A graphics card with Vulkan, or any Mac with Metal',
         'Keyboard or gamepad',
         'About 1.5 GB of free space',
       ],
-      untested: 'The Windows version and real gamepads have been tested less than Linux and the keyboard so far.',
+      untested: 'The Windows and Mac versions and real gamepads have been tested less than Linux and the keyboard so far.',
     },
     footer: {
       made: 'Made with Rust and Bevy.',
@@ -94,7 +94,7 @@ export const words = {
     },
   },
   de: {
-    title: 'Devilish, ein düsteres Kampfspiel für Linux und Windows',
+    title: 'Devilish, ein düsteres Kampfspiel für Linux, Windows und macOS',
     description:
       'Sieben verfluchte Kämpfer kämpfen sich durch die Kreise der Hölle hinab, und unten wartet der Teufel. Ein Eins-gegen-eins-Kampfspiel mit Kombos, Höllenzorn und sechzehn Verdammnissen.',
     skip: 'Zum Inhalt springen',
@@ -105,7 +105,7 @@ export const words = {
     download: 'Kostenlose Testversion laden',
     trailer: 'Trailer ansehen',
     close: 'Schließen',
-    edition: (version: string) => `Version ${version}, kostenlose Testversion, für Linux und Windows`,
+    edition: (version: string) => `Version ${version}, kostenlose Testversion, für Linux, Windows und macOS`,
     fight: {
       heading: 'Der Kampf',
       combos: {
@@ -151,11 +151,11 @@ export const words = {
     get: {
       heading: 'Download',
       text: (version: string) =>
-        `Version ${version} ist eine Testversion: kostenlos, vollständig und noch in Arbeit. Sie kommt in Teilen, weil einzelne Dateien nicht größer sein dürfen.`,
+        `Version ${version} ist eine Testversion: kostenlos, vollständig und noch in Arbeit.`,
       steps: [
-        'Lade alle Teile für dein System.',
-        'Entpacke sie in denselben Ordner.',
-        'Starte devilish, unter Windows devilish.exe.',
+        'Lade die Datei für dein System.',
+        'Entpacke sie und starte devilish, unter Windows devilish.exe.',
+        'Auf dem Mac: Öffne das Disk-Image und zieh Devilish in Programme. Beim ersten Mal lehnt macOS die App ab: Erlaube sie unter Systemeinstellungen, Datenschutz & Sicherheit, „Trotzdem öffnen“.',
       ],
       linux: 'Linux',
       windows: 'Windows',
@@ -166,12 +166,12 @@ export const words = {
       soon: 'Kommt mit dieser Version',
       needs: 'Was es braucht',
       requirements: [
-        'Linux oder Windows 10 und neuer, 64 Bit',
-        'Eine Grafikkarte mit Vulkan',
+        'Linux, Windows 10 und neuer (64 Bit) oder macOS 11 und neuer',
+        'Eine Grafikkarte mit Vulkan oder ein Mac mit Metal',
         'Tastatur oder Gamepad',
         'Etwa 1,5 GB freier Speicher',
       ],
-      untested: 'Die Windows-Version und echte Gamepads sind bisher weniger getestet als Linux und die Tastatur.',
+      untested: 'Die Windows- und Mac-Versionen und echte Gamepads sind bisher weniger getestet als Linux und die Tastatur.',
     },
     footer: {
       made: 'Gemacht mit Rust und Bevy.',

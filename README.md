@@ -1,6 +1,6 @@
 # Devilish
 
-A dark 1v1 fighting game for Linux and Windows, written in Rust with
+A dark 1v1 fighting game for Linux, Windows and macOS, written in Rust with
 [Bevy](https://bevyengine.org). Seven cursed fighters climb a ladder that ends at the Devil.
 Trailer, fighters and arenas: [devilish.pivoine.art](https://devilish.pivoine.art).
 

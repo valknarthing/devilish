@@ -1,5 +1,5 @@
 {
-  "version": "0.11.0",
+  "version": "0.12.0",
   "tagline": {
     "en": "Seven keys. Seven fools. One door.",
     "de": "Sieben Schlüssel. Sieben Narren. Eine Tür."
@@ -273,77 +273,28 @@
     }
   ],
   "downloads": {
-    "page": "https://dev.pivoine.art/valknar/devilish/releases/tag/v0.11.0",
+    "page": "https://github.com/valknarthing/devilish/releases/tag/v0.12.0",
     "linux": [
       {
-        "file": "devilish-0.11.0-linux-x86_64-part1of7.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part1of7.tar.gz",
-        "bytes": 93188761
-      },
-      {
-        "file": "devilish-0.11.0-linux-x86_64-part2of7.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part2of7.tar.gz",
-        "bytes": 94114365
-      },
-      {
-        "file": "devilish-0.11.0-linux-x86_64-part3of7.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part3of7.tar.gz",
-        "bytes": 94250479
-      },
-      {
-        "file": "devilish-0.11.0-linux-x86_64-part4of7.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part4of7.tar.gz",
-        "bytes": 94265528
-      },
-      {
-        "file": "devilish-0.11.0-linux-x86_64-part5of7.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part5of7.tar.gz",
-        "bytes": 94651770
-      },
-      {
-        "file": "devilish-0.11.0-linux-x86_64-part6of7.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part6of7.tar.gz",
-        "bytes": 94875179
-      },
-      {
-        "file": "devilish-0.11.0-linux-x86_64-part7of7.tar.gz",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-linux-x86_64-part7of7.tar.gz",
-        "bytes": 12907899
+        "file": "devilish-0.12.0-linux-x86_64.tar.gz",
+        "url": "https://github.com/valknarthing/devilish/releases/download/v0.12.0/devilish-0.12.0-linux-x86_64.tar.gz",
+        "bytes": 578753332
       }
     ],
     "windows": [
       {
-        "file": "devilish-0.11.0-windows-x86_64-part1of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part1of6.zip",
-        "bytes": 95009276
-      },
-      {
-        "file": "devilish-0.11.0-windows-x86_64-part2of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part2of6.zip",
-        "bytes": 95010263
-      },
-      {
-        "file": "devilish-0.11.0-windows-x86_64-part3of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part3of6.zip",
-        "bytes": 95002866
-      },
-      {
-        "file": "devilish-0.11.0-windows-x86_64-part4of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part4of6.zip",
-        "bytes": 95006496
-      },
-      {
-        "file": "devilish-0.11.0-windows-x86_64-part5of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part5of6.zip",
-        "bytes": 78715560
-      },
-      {
-        "file": "devilish-0.11.0-windows-x86_64-part6of6.zip",
-        "url": "https://dev.pivoine.art/valknar/devilish/releases/download/v0.11.0/devilish-0.11.0-windows-x86_64-part6of6.zip",
-        "bytes": 89815049
+        "file": "devilish-0.12.0-windows-x86_64.zip",
+        "url": "https://github.com/valknarthing/devilish/releases/download/v0.12.0/devilish-0.12.0-windows-x86_64.zip",
+        "bytes": 574456605
       }
     ],
-    "macos": []
+    "macos": [
+      {
+        "file": "devilish-0.12.0-macos.dmg",
+        "url": "https://github.com/valknarthing/devilish/releases/download/v0.12.0/devilish-0.12.0-macos.dmg",
+        "bytes": 592999699
+      }
+    ]
   },
   "screens": [
     "fight_lucifer_hel_00600",
