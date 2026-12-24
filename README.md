@@ -8,7 +8,7 @@ Trailer, fighters and arenas: [devilish.pivoine.art](https://devilish.pivoine.ar
 > playable. Still missing: tests with real
 > gamepads, on Windows and on macOS. See [CHANGELOG.md](CHANGELOG.md).
 
-![The Lord throws Hel into the air with their greatsword in front of the gates of Helheim](docs/images/fight.png)
+![Lucifer strikes Hel at the gates of Helheim while grave hands break through the floor](docs/images/fight.png)
 
 ## Play
 
