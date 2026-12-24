@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0 (2026-12-24)
 
 - macOS: one app for Apple silicon and Intel Macs, on a disk image. Saves go to
   `~/Library/Application Support/Devilish`
